@@ -1,0 +1,4 @@
+[default]
+# Abbreviated commit hashes are hex, so letter runs such as `ba` inside them
+# read as misspellings.
+extend-ignore-re = ["`[0-9a-f]{7,40}`"]

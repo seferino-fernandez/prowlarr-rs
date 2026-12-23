@@ -1,0 +1,15 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "id": 1,
+    "name": "prowlarr_backup_v2.0.0_2026.07.14_03.00.00.zip",
+    "path": "/backup/scheduled/prowlarr_backup.zip",
+    "size": 1048576,
+    "time": "2026-07-14T03:00:00Z",
+    "type": "scheduled"
+  }
+]
+---END---

@@ -1,0 +1,10 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
++--------------------+-------------+-------+--------+
+| Operation          | Indexer IDs | Count | Queued |
++===================================================+
+| indexers_bulk_edit | 4, 5        | 2     | No     |
++--------------------+-------------+-------+--------+
+---END---

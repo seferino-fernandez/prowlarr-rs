@@ -1,0 +1,6 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+id,name,verdict,reasons,failed_queries,failed_grabs,disabled_till
+---END---

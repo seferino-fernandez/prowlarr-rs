@@ -1,0 +1,6 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{out}{MARKER}\\n{err}\")"
+---
+---END---
+prowlarr: cannot reach Prowlarr: connection refused

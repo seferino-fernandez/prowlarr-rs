@@ -1,0 +1,42 @@
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-dbg-in-tests = true
+doc-valid-idents = [
+  "..",
+  "API",
+  "APIs",
+  "CLI",
+  "GiB",
+  "HTTP",
+  "JSON",
+  "LLM",
+  "MCP",
+  "MiB",
+  "OpenAPI",
+  "PowerShell",
+  "PROWLARR",
+  "Prowlarr",
+  "Radarr",
+  "Sonarr",
+  "URL",
+  "URLs",
+  "UUID",
+]
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 15
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 5
+max-fn-params-bools = 2
+max-struct-bools = 3
+
+# Every tool result is built by `crate::tools::catalogue::tool_result`, which
+# masks secrets once and builds the text block from the masked value.
+disallowed-types = [
+  { path = "rmcp::handler::server::wrapper::Json", reason = "return through `crate::tools::catalogue::tool_result`, which masks secrets once and mirrors the masked value as text" },
+]
+disallowed-methods = [
+  { path = "rmcp::model::CallToolResult::structured", reason = "`crate::tools::catalogue::tool_result` is the only place a structured result is built" },
+  { path = "rmcp::model::CallToolResult::structured_error", reason = "`crate::tools::catalogue::tool_result` is the only place a structured result is built" },
+]

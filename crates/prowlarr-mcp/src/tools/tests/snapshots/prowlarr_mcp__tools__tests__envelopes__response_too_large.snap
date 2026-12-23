@@ -1,0 +1,13 @@
+---
+source: crates/prowlarr-mcp/src/tools/tests/envelopes.rs
+expression: result
+---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"bytes\":2512,\"error\":\"response_too_large\",\"hint\":\"narrow: use page_size, a filter, or a get tool\",\"limit\":512}"
+    }
+  ],
+  "isError": true
+}

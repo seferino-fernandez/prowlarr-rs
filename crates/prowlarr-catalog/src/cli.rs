@@ -1,0 +1,304 @@
+//! The CLI face of an operation: its clap arguments, how they become the
+//! operation's parameters, and how its output maps to an exit outcome.
+
+use std::io::Read;
+
+use prowlarr_core::models::{CommandOutcome, CommandStatus, Page, PageSize};
+use serde_json::Value;
+
+use crate::{Failure, Operation, View};
+
+/// An operation the `prowlarr` CLI exposes.
+pub trait CliOperation: Operation<Params: 'static> {
+    /// The leaf command's arguments.
+    type Args: clap::Args + clap::FromArgMatches + Send + 'static;
+
+    /// Rejects argument combinations clap cannot express, before any
+    /// configuration is loaded or request sent.
+    ///
+    /// # Errors
+    ///
+    /// Returns the usage message to report as an argument conflict.
+    fn check(_args: &Self::Args) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Converts parsed arguments into parameters, reading any body from its
+    /// file or from `stdin`, without configuration or network I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Input`] when a body cannot be read or parsed.
+    fn params(args: &Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure>;
+
+    /// Classifies the redacted output for the exit status.
+    fn outcome(_args: &Self::Args, _output: &Value) -> Outcome {
+        Outcome::Success
+    }
+
+    /// The view of an output whose shape the arguments decide; `None` keeps
+    /// the CLI face's view.
+    fn view(_args: &Self::Args) -> Option<View> {
+        None
+    }
+
+    /// What the operation acts on, such as `7` or `8, 6`, for the
+    /// confirmation prompt of a destructive operation; `None` when its title
+    /// says it all.
+    fn target(_params: &Self::Params) -> Option<String> {
+        None
+    }
+}
+
+/// Joins ids for [`CliOperation::target`].
+///
+/// # Examples
+///
+/// ```
+/// use prowlarr_catalog::cli::id_list;
+///
+/// assert_eq!(id_list([7, 8, 6]), "7, 8, 6");
+/// ```
+#[must_use]
+pub fn id_list(ids: impl IntoIterator<Item = impl std::fmt::Display>) -> String {
+    ids.into_iter()
+        .map(|id| id.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Command status to report after its data has been written.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// The operation succeeded.
+    Success,
+    /// The operation completed and reported failure.
+    Failed(String),
+    /// The waited-for operation has no known final outcome.
+    Pending(String),
+}
+
+/// Most records one page of a paged read asks for.
+pub const MAX_PAGE_SIZE: i32 = 1000;
+
+/// `--page` and `--page-size`, shared by every paged read.
+#[derive(Debug, clap::Args)]
+pub struct PageArgs {
+    /// One-based page number.
+    #[arg(long)]
+    pub page: Option<Page>,
+    /// Number of records per page, from 1 through 1000.
+    #[arg(long, default_value_t = PageSize::new_const::<50>())]
+    pub page_size: PageSize<MAX_PAGE_SIZE>,
+}
+
+/// Arguments of a leaf command that takes none.
+#[derive(Debug, clap::Args)]
+pub struct NoArgs {}
+
+/// A leaf command whose only argument is a complete JSON body.
+#[derive(Debug, clap::Args)]
+pub struct SourceArgs {
+    /// JSON source path, or `-` for stdin.
+    pub source: String,
+}
+
+/// Reads one complete JSON document from the file `source`, or from `stdin`
+/// when `source` is `-`, then deserializes it into `T`.
+///
+/// # Errors
+///
+/// Returns [`Failure::Input`] naming the source, but never echoing the body,
+/// when it cannot be read or parsed.
+pub fn read_json<T: serde::de::DeserializeOwned>(
+    source: &str,
+    stdin: &mut dyn Read,
+) -> Result<T, Failure> {
+    let (raw, named) = if source == "-" {
+        let mut buffer = String::new();
+        stdin
+            .read_to_string(&mut buffer)
+            .map_err(|error| Failure::Input(format!("reading JSON from stdin: {error}")))?;
+        (buffer, "stdin".to_owned())
+    } else {
+        let raw = std::fs::read_to_string(source)
+            .map_err(|error| Failure::Input(format!("reading JSON file '{source}': {error}")))?;
+        (raw, format!("'{source}'"))
+    };
+    serde_json::from_str(&raw)
+        .map_err(|_error| Failure::Input(format!("parsing JSON from {named}")))
+}
+
+/// Classifies a waited-for command with [`CommandStatus::outcome`], reading
+/// the status from its already redacted representation.
+///
+/// `label` names the work in the message; `timeout` is the wait in seconds.
+#[must_use]
+pub fn command_outcome(command: &Value, label: &str, timeout: u64) -> Outcome {
+    let follow_up = command
+        .get("id")
+        .and_then(Value::as_i64)
+        .map_or_else(String::new, |id| {
+            format!("; check with prowlarr commands get {id}")
+        });
+    let timeout_label = if label == "command" {
+        String::new()
+    } else {
+        format!("{label} ")
+    };
+    if let Some(status) = command.get("status").and_then(Value::as_str) {
+        let Ok(parsed) = status.parse::<CommandStatus>();
+        match parsed.outcome() {
+            CommandOutcome::Succeeded => Outcome::Success,
+            CommandOutcome::Failed => {
+                let message = match command.get("message").and_then(Value::as_str) {
+                    Some(message) if !message.is_empty() => {
+                        format!("{label} {status}: {message}")
+                    }
+                    _ => format!("{label} {status}"),
+                };
+                Outcome::Failed(message)
+            }
+            CommandOutcome::Pending => Outcome::Pending(format!(
+                "{timeout_label}still {status} after {timeout}s{follow_up}"
+            )),
+        }
+    } else {
+        let has = if label == "command" { "" } else { "has " };
+        Outcome::Pending(format!(
+            "{timeout_label}{has}no status after {timeout}s{follow_up}"
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_json;
+    use prowlarr_core::models::{DownloadProtocol, Indexer, PrivacyLevel, ProviderField, Release};
+    use std::io::{Cursor, Write as _};
+
+    const SENTINEL: &str = "sentinel-provider-secret";
+
+    fn message(failure: crate::Failure) -> String {
+        match failure {
+            crate::Failure::Input(message) => message,
+            other @ (crate::Failure::Core(_) | crate::Failure::Serialize(_)) => {
+                panic!("expected an input failure, got {other:?}")
+            }
+        }
+    }
+
+    #[test]
+    fn reads_complete_json_from_a_file() {
+        let expected = Indexer {
+            id: Some(prowlarr_core::models::IndexerId::new(7).unwrap()),
+            name: Some("Synthetic indexer".to_string()),
+            fields: Some(vec![ProviderField {
+                name: Some("apiKey".to_string()),
+                value: Some(serde_json::json!("test-key")),
+                privacy: Some(PrivacyLevel::ApiKey),
+                ..ProviderField::default()
+            }]),
+            implementation_name: Some("Synthetic".to_string()),
+            implementation: Some("Synthetic".to_string()),
+            config_contract: Some("SyntheticSettings".to_string()),
+            enable: Some(true),
+            supports_search: Some(true),
+            app_profile_id: Some(prowlarr_core::models::AppProfileId::new(1).unwrap()),
+            protocol: Some(DownloadProtocol::Usenet),
+            added: Some(
+                "2026-07-17T12:34:56Z"
+                    .parse()
+                    .expect("synthetic timestamp is valid"),
+            ),
+            ..Indexer::default()
+        };
+        let mut file = tempfile::NamedTempFile::new().expect("create temporary input file");
+        serde_json::to_writer(&mut file, &expected).expect("serialize synthetic indexer");
+        file.flush().expect("flush synthetic indexer");
+
+        let actual: Indexer = read_json(
+            file.path().to_str().expect("temporary path is UTF-8"),
+            &mut std::io::empty(),
+        )
+        .expect("load typed indexer");
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn read_json_reads_complete_json_from_stdin() {
+        let document = serde_json::json!({
+            "guid": "single-input",
+            "title": "Ubuntu 26.04 amd64",
+            "indexerId": 7,
+            "size": 1024,
+            "protocol": "usenet",
+            "downloadUrl": "https://indexer.invalid/download?apikey=sentinel-release-api-key&release=ubuntu"
+        });
+        let mut stdin = Cursor::new(document.to_string());
+
+        let actual: Release = read_json("-", &mut stdin).expect("load typed release from stdin");
+
+        assert_eq!(
+            serde_json::to_value(&actual).expect("serialize typed release"),
+            document
+        );
+    }
+
+    #[test]
+    fn read_json_malformed_stdin_names_the_source_but_never_echoes_the_body() {
+        let mut stdin = Cursor::new(format!("{{\"apiKey\":\"{SENTINEL}\""));
+
+        let message =
+            message(read_json::<Release>("-", &mut stdin).expect_err("malformed JSON must fail"));
+
+        assert_eq!(message, "parsing JSON from stdin");
+        assert!(!message.contains(SENTINEL), "input body leaked: {message}");
+    }
+
+    #[test]
+    fn malformed_json_names_the_source_but_never_echoes_the_body() {
+        let mut file = tempfile::NamedTempFile::new().expect("create temporary input file");
+        write!(file, "{{\"apiKey\":\"{SENTINEL}\"").expect("write malformed synthetic JSON");
+        file.flush().expect("flush malformed synthetic JSON");
+        let source = file.path().to_str().expect("temporary path is UTF-8");
+
+        let message = message(
+            read_json::<Indexer>(source, &mut std::io::empty())
+                .expect_err("malformed JSON must fail"),
+        );
+
+        assert!(message.contains(source), "source path missing: {message}");
+        assert!(
+            message.contains("parsing JSON"),
+            "parse context missing: {message}"
+        );
+        assert!(!message.contains(SENTINEL), "input body leaked: {message}");
+    }
+
+    #[test]
+    fn semantically_invalid_json_never_echoes_the_submitted_scalar() {
+        let mut file = tempfile::NamedTempFile::new().expect("create temporary input file");
+        write!(file, "{{\"id\":\"{SENTINEL}\"}}")
+            .expect("write semantically invalid synthetic JSON");
+        file.flush()
+            .expect("flush semantically invalid synthetic JSON");
+        let source = file.path().to_str().expect("temporary path is UTF-8");
+
+        let message = message(
+            read_json::<Indexer>(source, &mut std::io::empty())
+                .expect_err("invalid typed JSON must fail"),
+        );
+
+        assert!(message.contains(source), "source path missing: {message}");
+        assert!(
+            message.contains("parsing JSON"),
+            "parse context missing: {message}"
+        );
+        assert!(
+            !message.contains(SENTINEL),
+            "input scalar leaked: {message}"
+        );
+    }
+}

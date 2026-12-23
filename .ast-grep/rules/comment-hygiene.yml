@@ -1,0 +1,14 @@
+id: comment-hygiene
+language: Rust
+severity: error
+message: Comments explain a non-obvious why only; no ticket numbers, plans, history or TODO markers.
+rule:
+  all:
+    - any:
+        - kind: line_comment
+        - kind: block_comment
+    - any:
+        - regex: '#[0-9]+\b'
+        - regex: '(?i)\b(stage (one|two|[0-9])|later stages?|follow[- ]up|for now)\b'
+        - regex: '(?i)\b(previously|was changed to|used to be)\b'
+        - regex: '(?i)\b(TODO|FIXME|XXX)\b'

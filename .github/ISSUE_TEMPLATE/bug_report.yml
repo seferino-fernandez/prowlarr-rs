@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in prowlarr-core, the prowlarr CLI or prowlarr-mcp does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security problems privately instead: see SECURITY.md.
+        Remove API keys, hostnames and other private details from anything you paste.
+  - type: dropdown
+    id: crate
+    attributes:
+      label: Which part?
+      options:
+        - prowlarr (CLI)
+        - prowlarr-mcp (MCP server)
+        - prowlarr-core (library)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: prowlarr-rs version
+      description: Output of `prowlarr --version` or `prowlarr-mcp --version`, or the crate version
+    validations:
+      required: true
+  - type: input
+    id: prowlarr-version
+    attributes:
+      label: Prowlarr version
+      description: The `Version` line of `prowlarr status`
+  - type: input
+    id: install
+    attributes:
+      label: How you installed it and on what OS
+      placeholder: Homebrew on macOS 15, cargo binstall on Debian 13, ...
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The command or tool call, what you expected, and what you got. Run with `-vvv` for debug logs.
+      render: shell
+    validations:
+      required: true

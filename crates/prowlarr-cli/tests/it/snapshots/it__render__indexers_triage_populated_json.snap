@@ -1,0 +1,49 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+{
+  "evaluatedAt": "[now]",
+  "healthChecks": [
+    {
+      "message": "Indexers unavailable: Example Indexer",
+      "source": "IndexerStatusCheck",
+      "type": "warning"
+    }
+  ],
+  "indexers": [
+    {
+      "averageResponseTime": 215,
+      "disabledTill": "2026-07-18T00:00:00Z",
+      "enabled": false,
+      "failedGrabs": null,
+      "failedQueries": 1,
+      "grabs": 2,
+      "id": 4,
+      "mostRecentFailure": "2026-07-17T11:00:00Z",
+      "name": "Example Indexer",
+      "queries": 12,
+      "reasons": [
+        "indexer is not enabled"
+      ],
+      "recentHistory": [
+        {
+          "data": {
+            "elapsedTime": "215",
+            "query": "ubuntu",
+            "successful": "True"
+          },
+          "date": "2026-07-15T19:20:30Z",
+          "eventType": "indexerQuery",
+          "id": 90,
+          "indexerId": 4,
+          "successful": true
+        }
+      ],
+      "verdict": "disabled"
+    }
+  ],
+  "windowEnd": "2026-07-17T12:00:00Z",
+  "windowStart": "2026-07-16T12:00:00Z"
+}
+---END---

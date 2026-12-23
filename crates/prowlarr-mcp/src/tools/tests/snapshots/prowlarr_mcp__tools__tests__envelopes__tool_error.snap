@@ -1,0 +1,13 @@
+---
+source: crates/prowlarr-mcp/src/tools/tests/envelopes.rs
+expression: result
+---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "tag 9 was not found; use the matching list tool to find valid ids"
+    }
+  ],
+  "isError": true
+}

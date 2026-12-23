@@ -1,0 +1,7 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+operation,app_profile_ids,count,queued
+app_profiles_delete,1,1,false
+---END---

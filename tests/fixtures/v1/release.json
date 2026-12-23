@@ -1,0 +1,10 @@
+{
+  "guid": "example-guid",
+  "title": "Ubuntu 26.04 amd64",
+  "indexerId": 4,
+  "publishDate": "2025-07-15T19:30:00Z",
+  "size": 4294967296,
+  "protocol": "torrent",
+  "seeders": 42,
+  "categories": [{"id": 2000, "name": "Movies"}]
+}

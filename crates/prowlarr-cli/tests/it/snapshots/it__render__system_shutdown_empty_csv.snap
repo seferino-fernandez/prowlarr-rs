@@ -1,0 +1,6 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+---END---
+prowlarr: Prowlarr returned an unexpected response; the request may have reached Prowlarr

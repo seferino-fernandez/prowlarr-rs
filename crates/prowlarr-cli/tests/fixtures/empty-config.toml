@@ -1,0 +1,1 @@
+# Empty config so the CLI tests never load the host's ~/.config/prowlarr/config.toml.

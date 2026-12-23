@@ -1,0 +1,6 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+id,name,task_name,interval,last_execution,next_execution,last_duration
+---END---

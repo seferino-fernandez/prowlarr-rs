@@ -1,0 +1,14 @@
+{
+  "id": 4,
+  "name": "Example Indexer",
+  "fields": [
+    {"name": "apiKey", "value": "test-key", "privacy": "apiKey"},
+    {"name": "vipExpiration", "privacy": "normal"},
+    {"name": "seedRatio", "value": 1.5, "privacy": "normal"}
+  ],
+  "implementationName": "Newznab",
+  "appProfileId": 1,
+  "protocol": "torrent",
+  "privacy": "semiPrivate",
+  "added": "2026-07-15T12:20:30-07:00"
+}

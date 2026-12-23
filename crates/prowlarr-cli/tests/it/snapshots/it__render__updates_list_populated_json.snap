@@ -1,0 +1,26 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "branch": "master",
+    "changes": {
+      "fixed": [
+        "Indexer paging"
+      ],
+      "new": [
+        "Faster searches"
+      ]
+    },
+    "fileName": "Prowlarr.master.2.0.1.5101.linux-core-x64.tar.gz",
+    "hash": "abc123",
+    "installable": true,
+    "installed": false,
+    "latest": true,
+    "releaseDate": "2026-07-16T00:00:00Z",
+    "url": "https://prowlarr.servarr.com/v1/update/master/updatefile",
+    "version": "2.0.1.5101"
+  }
+]
+---END---

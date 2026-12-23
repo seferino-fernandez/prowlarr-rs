@@ -1,0 +1,10 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
++--------+-----------+-------+-----------+------------------+
+| Name   | SyncLevel | Test  | Tags      | EligibleIndexers |
++===========================================================+
+| Sonarr | fullSync  | valid | movies, 2 | 0                |
++--------+-----------+-------+-----------+------------------+
+---END---

@@ -1,0 +1,14 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+{
+  "operation": "indexers_bulk_delete",
+  "indexerIds": [
+    4,
+    5
+  ],
+  "count": 2,
+  "queued": false
+}
+---END---

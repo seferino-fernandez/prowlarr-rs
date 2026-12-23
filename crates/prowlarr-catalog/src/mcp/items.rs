@@ -1,0 +1,81 @@
+//! Result envelopes: a collection with its paging, and an opaque body.
+
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use super::views::Projection;
+
+/// Structured MCP result for a collection, with the upstream paging of a
+/// paged read.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Items<T> {
+    /// Returned collection items.
+    pub items: Vec<T>,
+    /// Number of returned items.
+    pub count: usize,
+    /// One-based page number of a paged read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
+    /// Requested page size of a paged read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Records matching a paged read across every page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_records: Option<u64>,
+}
+
+impl<T> From<Vec<T>> for Items<T> {
+    fn from(items: Vec<T>) -> Self {
+        Self {
+            count: items.len(),
+            items,
+            page: None,
+            page_size: None,
+            total_records: None,
+        }
+    }
+}
+
+impl<T> Items<T> {
+    /// These items with the paging Prowlarr reported; a negative value is
+    /// left out.
+    #[must_use]
+    pub fn paged(
+        self,
+        page: Option<i32>,
+        page_size: Option<i32>,
+        total_records: Option<i32>,
+    ) -> Self {
+        Self {
+            page: page.and_then(|value| u32::try_from(value).ok()),
+            page_size: page_size.and_then(|value| u32::try_from(value).ok()),
+            total_records: total_records.and_then(|value| u64::try_from(value).ok()),
+            ..self
+        }
+    }
+}
+
+impl<S: From<F>, F> Items<Projection<S, F>> {
+    /// Each record as its summary, or whole when `verbose`.
+    #[must_use]
+    pub fn project(records: Vec<F>, verbose: bool) -> Self {
+        records
+            .into_iter()
+            .map(|record| {
+                if verbose {
+                    Projection::Full(record)
+                } else {
+                    Projection::Summary(record.into())
+                }
+            })
+            .collect::<Vec<_>>()
+            .into()
+    }
+}
+
+/// Structured MCP result for an upstream provider action with an opaque body.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct OpaqueResult {
+    /// Redacted provider action result.
+    pub result: serde_json::Value,
+}

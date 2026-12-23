@@ -1,0 +1,31 @@
+//! Indexer queries and grabs recorded in Prowlarr's history.
+//!
+//! Nullable properties treat missing values and JSON `null` alike.
+
+use crate::models;
+use serde::{Deserialize, Serialize};
+
+#[serde_with::skip_serializing_none]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// Records an indexer query or grab event in Prowlarr's history.
+pub struct History {
+    /// Upstream `id` property.
+    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
+    pub id: Option<super::HistoryId>,
+    /// Upstream `indexerId` property.
+    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
+    pub indexer_id: Option<models::IndexerId>,
+    /// Upstream `date` UTC date-time property.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<super::TimestampSchema>"))]
+    pub date: Option<jiff::Timestamp>,
+    /// Upstream `downloadId` property; missing and null both mean absent.
+    pub download_id: Option<String>,
+    /// Upstream `successful` property.
+    pub successful: Option<bool>,
+    /// Upstream `eventType` property.
+    pub event_type: Option<models::HistoryEventType>,
+    /// Upstream `data` heterogeneous JSON; missing and null both mean absent.
+    pub data: Option<std::collections::HashMap<String, serde_json::Value>>,
+}

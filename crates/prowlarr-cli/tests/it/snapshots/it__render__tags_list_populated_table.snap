@@ -1,0 +1,12 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
++----+------------+
+| ID | Label      |
++=================+
+| 1  | movies     |
+|----+------------|
+| 2  | line break |
++----+------------+
+---END---

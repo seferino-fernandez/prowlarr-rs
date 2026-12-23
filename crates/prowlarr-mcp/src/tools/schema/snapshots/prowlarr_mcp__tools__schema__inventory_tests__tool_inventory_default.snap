@@ -1,0 +1,473 @@
+---
+source: crates/prowlarr-mcp/src/tools/schema/inventory_tests.rs
+expression: inventory(&tools).await
+---
+tool: prowlarr_bulk_delete_providers
+cli: indexers bulk-delete, applications bulk-delete, download-clients bulk-delete
+title: Bulk delete Prowlarr providers
+read_only: false
+destructive: true
+idempotent: true
+open_world: false
+properties: [body, kind]
+required: [body, kind]
+
+tool: prowlarr_bulk_edit_providers
+cli: indexers bulk-edit, applications bulk-edit, download-clients bulk-edit
+title: Bulk update Prowlarr providers
+read_only: false
+destructive: false
+idempotent: true
+open_world: false
+properties: [body, kind]
+required: [body, kind]
+
+tool: prowlarr_check_application_sync
+cli: applications sync-check
+title: Check Prowlarr application sync
+read_only: false
+destructive: false
+idempotent: false
+open_world: true
+properties: [force_sync, sync, timeout_secs]
+required: []
+
+tool: prowlarr_create_app_profile
+cli: app-profiles create
+title: Create Prowlarr app profile
+read_only: false
+destructive: false
+idempotent: false
+open_world: false
+properties: [body]
+required: [body]
+
+tool: prowlarr_create_provider
+cli: indexers create, indexer-proxies create, applications create, download-clients create, notifications create
+title: Create Prowlarr provider
+read_only: false
+destructive: false
+idempotent: false
+open_world: true
+properties: [body, force_save, kind]
+required: [body, kind]
+
+tool: prowlarr_delete_app_profile
+cli: app-profiles delete
+title: Delete Prowlarr app profile
+read_only: false
+destructive: true
+idempotent: true
+open_world: false
+properties: [id]
+required: [id]
+
+tool: prowlarr_delete_provider
+cli: indexers delete, indexer-proxies delete, applications delete, download-clients delete, notifications delete
+title: Delete Prowlarr provider
+read_only: false
+destructive: true
+idempotent: true
+open_world: false
+properties: [id, kind]
+required: [id, kind]
+
+tool: prowlarr_get_app_profile
+cli: app-profiles get
+title: Get Prowlarr app profile
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [id]
+required: [id]
+
+tool: prowlarr_get_app_profile_schema
+cli: app-profiles schema
+title: Get Prowlarr app profile schema
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_get_command
+cli: commands get
+title: Get Prowlarr command
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [id]
+required: [id]
+
+tool: prowlarr_get_host_config
+cli: settings get
+title: Get Prowlarr host configuration
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_get_indexer_stats
+cli: indexers stats
+title: Get Prowlarr indexer statistics
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [end, indexers, protocols, start, tags]
+required: []
+
+tool: prowlarr_get_log_file
+cli: log-files get
+title: Get Prowlarr log file
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [filename, tail_lines]
+required: [filename]
+
+tool: prowlarr_get_provider
+cli: indexers get, indexer-proxies get, applications get, download-clients get, notifications get
+title: Get Prowlarr provider
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [id, kind]
+required: [id, kind]
+
+tool: prowlarr_get_provider_schema
+cli: indexers schema, indexer-proxies schema, applications schema, download-clients schema, notifications schema
+title: Get Prowlarr provider schema
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [implementation, kind, verbose]
+required: [kind]
+
+tool: prowlarr_get_system_status
+cli: system status
+title: Get Prowlarr system status
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_get_system_task
+cli: tasks get
+title: Get Prowlarr scheduled task
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [id]
+required: [id]
+
+tool: prowlarr_get_tag
+cli: tags get
+title: Get Prowlarr tag
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [id]
+required: [id]
+
+tool: prowlarr_get_tag_details
+cli: tag-details get
+title: Get Prowlarr tag details
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [id]
+required: [id]
+
+tool: prowlarr_grab_release
+cli: releases grab
+title: Grab Prowlarr release
+read_only: false
+destructive: false
+idempotent: false
+open_world: true
+properties: [body]
+required: [body]
+
+tool: prowlarr_grab_releases
+cli: releases bulk-grab
+title: Grab Prowlarr releases
+read_only: false
+destructive: false
+idempotent: false
+open_world: true
+properties: [body]
+required: [body]
+
+tool: prowlarr_list_app_profiles
+cli: app-profiles list
+title: List Prowlarr app profiles
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_list_backups
+cli: backups list
+title: List Prowlarr backups
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [verbose]
+required: []
+
+tool: prowlarr_list_health_checks
+cli: health-checks list
+title: List Prowlarr health checks
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [verbose]
+required: []
+
+tool: prowlarr_list_history
+cli: history list
+title: List Prowlarr history
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [download_id, event_types, indexer_ids, page, page_size, sort_direction, successful, verbose]
+required: []
+
+tool: prowlarr_list_history_since
+cli: history since
+title: List Prowlarr history since a date
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [date, event_type, verbose]
+required: [date]
+
+tool: prowlarr_list_indexer_categories
+cli: indexers categories
+title: List Prowlarr indexer categories
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_list_indexer_history
+cli: history indexer
+title: List Prowlarr indexer history
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [event_type, indexer_id, limit, verbose]
+required: [indexer_id]
+
+tool: prowlarr_list_indexer_statuses
+cli: indexers status
+title: List Prowlarr indexer statuses
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [verbose]
+required: []
+
+tool: prowlarr_list_log_files
+cli: log-files list
+title: List Prowlarr log files
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_list_logs
+cli: logs list
+title: List Prowlarr logs
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [level, page, page_size, sort_direction, verbose]
+required: []
+
+tool: prowlarr_list_providers
+cli: indexers list, indexer-proxies list, applications list, download-clients list, notifications list
+title: List Prowlarr providers
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [kind, verbose]
+required: [kind]
+
+tool: prowlarr_list_system_tasks
+cli: tasks list
+title: List Prowlarr scheduled tasks
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [verbose]
+required: []
+
+tool: prowlarr_list_tag_details
+cli: tag-details list
+title: List Prowlarr tag details
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_list_tags
+cli: tags list
+title: List Prowlarr tags
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [verbose]
+required: []
+
+tool: prowlarr_list_updates
+cli: updates list
+title: List Prowlarr updates
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [verbose]
+required: []
+
+tool: prowlarr_ping_system
+cli: system ping
+title: Ping Prowlarr
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_restart_system
+cli: system restart
+title: Restart Prowlarr system
+read_only: false
+destructive: true
+idempotent: false
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_run_command
+cli: commands run
+title: Run Prowlarr command
+read_only: false
+destructive: true
+idempotent: false
+open_world: true
+properties: [command, force_sync, wait_seconds]
+required: [command]
+
+tool: prowlarr_run_provider_action
+cli: indexers action, indexer-proxies action, applications action, download-clients action, notifications action
+title: Run Prowlarr provider action
+read_only: false
+destructive: false
+idempotent: false
+open_world: true
+properties: [body, kind, name]
+required: [body, kind, name]
+
+tool: prowlarr_search_releases
+cli: releases search
+title: Search Prowlarr releases
+read_only: true
+destructive: false
+idempotent: true
+open_world: true
+properties: [categories, indexer_ids, limit, offset, query, type]
+required: []
+
+tool: prowlarr_shutdown_system
+cli: system shutdown
+title: Shut down Prowlarr system
+read_only: false
+destructive: true
+idempotent: false
+open_world: false
+properties: []
+required: []
+
+tool: prowlarr_test_all_providers
+cli: indexers test-all, indexer-proxies test-all, applications test-all, download-clients test-all, notifications test-all
+title: Test all Prowlarr providers
+read_only: false
+destructive: false
+idempotent: false
+open_world: true
+properties: [kind]
+required: [kind]
+
+tool: prowlarr_test_provider
+cli: indexers test, indexer-proxies test, applications test, download-clients test, notifications test
+title: Test Prowlarr provider
+read_only: false
+destructive: false
+idempotent: false
+open_world: true
+properties: [body, force_test, kind]
+required: [body, kind]
+
+tool: prowlarr_triage_indexers
+cli: indexers triage
+title: Triage Prowlarr indexers
+read_only: true
+destructive: false
+idempotent: true
+open_world: false
+properties: [end, history_limit, start]
+required: []
+
+tool: prowlarr_update_app_profile
+cli: app-profiles update
+title: Update Prowlarr app profile
+read_only: false
+destructive: false
+idempotent: true
+open_world: false
+properties: [body, id]
+required: [body, id]
+
+tool: prowlarr_update_provider
+cli: indexers update, indexer-proxies update, applications update, download-clients update, notifications update
+title: Update Prowlarr provider
+read_only: false
+destructive: false
+idempotent: true
+open_world: true
+properties: [body, force_save, id, kind]
+required: [body, id, kind]

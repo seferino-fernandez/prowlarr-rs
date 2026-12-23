@@ -1,0 +1,13 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+{
+  "operation": "indexer_proxies_delete",
+  "indexerProxyIds": [
+    5
+  ],
+  "count": 1,
+  "queued": false
+}
+---END---

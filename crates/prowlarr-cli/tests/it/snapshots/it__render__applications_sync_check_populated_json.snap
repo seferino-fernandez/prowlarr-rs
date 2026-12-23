@@ -1,0 +1,32 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+{
+  "applications": [
+    {
+      "eligibleIndexers": [],
+      "id": 3,
+      "implementation": "Sonarr",
+      "name": "Sonarr",
+      "syncLevel": "fullSync",
+      "tags": [
+        {
+          "id": 1,
+          "label": "movies"
+        },
+        {
+          "id": 2,
+          "label": null
+        }
+      ],
+      "test": {
+        "isValid": true,
+        "validationFailures": []
+      }
+    }
+  ],
+  "sync": null,
+  "unsyncedIndexers": []
+}
+---END---

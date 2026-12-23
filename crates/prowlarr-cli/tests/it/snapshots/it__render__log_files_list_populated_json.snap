@@ -1,0 +1,14 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "contentsUrl": "/api/v1/log/file/prowlarr.txt",
+    "downloadUrl": "/logfile/prowlarr.txt",
+    "filename": "prowlarr.txt",
+    "id": 1,
+    "lastWriteTime": "2026-07-15T19:20:30Z"
+  }
+]
+---END---

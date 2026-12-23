@@ -1,0 +1,29 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+{
+  "appData": "/config",
+  "appName": "Prowlarr",
+  "authentication": "forms",
+  "branch": "master",
+  "buildTime": "2026-07-01T10:00:00Z",
+  "databaseType": "sqLite",
+  "databaseVersion": "3.45.1",
+  "instanceName": "Prowlarr",
+  "isAdmin": false,
+  "isDebug": false,
+  "isDocker": true,
+  "isProduction": true,
+  "isUserInteractive": false,
+  "mode": "console",
+  "osName": "ubuntu",
+  "osVersion": "24.04",
+  "runtimeName": ".NET",
+  "runtimeVersion": "8.0.12",
+  "startTime": "2026-07-15T08:00:00Z",
+  "startupPath": "/app/prowlarr/bin",
+  "urlBase": "",
+  "version": "2.0.0.5094"
+}
+---END---

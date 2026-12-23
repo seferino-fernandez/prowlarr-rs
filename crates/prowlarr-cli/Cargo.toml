@@ -1,0 +1,61 @@
+[package]
+name = "prowlarr-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Terminal CLI for the Prowlarr indexer manager API"
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords = ["cli", "indexer", "mcp", "prowlarr", "servarr"]
+categories = ["command-line-utilities"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/prowlarr-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[[bin]]
+name = "prowlarr"
+path = "src/main.rs"
+
+[dependencies]
+anstream.workspace = true
+anstyle.workspace = true
+clap = { workspace = true }
+clap_complete = { workspace = true }
+clap_complete_nushell = { workspace = true }
+clap_mangen = { workspace = true }
+clap-verbosity-flag = { workspace = true }
+comfy-table.workspace = true
+prowlarr-catalog = { workspace = true, features = ["cli"] }
+prowlarr-core = { workspace = true, features = ["clap"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+assert_cmd.workspace = true
+insta.workspace = true
+predicates.workspace = true
+# The tool inventory test pairs each CLI path with its MCP tool name.
+prowlarr-catalog = { workspace = true, features = ["cli", "mcp"] }
+prowlarr-core = { workspace = true, features = ["test-util"] }
+reqwest.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

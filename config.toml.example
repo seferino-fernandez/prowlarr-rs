@@ -1,0 +1,51 @@
+# Prowlarr example configuration
+#
+# Copy to ~/.config/prowlarr/config.toml, or pass --config / PROWLARR_CONFIG.
+#
+# Every key is resolved on its own, highest first:
+#   CLI flag > PROWLARR_* env > PROWLARR_*_FILE env > this file > defaults
+# Only the winning API-key source is read, and a blank winning API key is an
+# error instead of falling through. Unknown keys are ignored.
+
+# Prowlarr base URL. Env: PROWLARR_BASE_URL
+base_url = "http://localhost:9696"
+
+# API key sent as the X-Api-Key header. Env: PROWLARR_API_KEY
+# api_key = "your-api-key"
+
+# File holding the API key, trimmed on read. Setting both api_key and
+# api_key_file here is an error unless a higher layer supplies the key.
+# Env: PROWLARR_API_KEY_FILE
+# api_key_file = "/run/secrets/prowlarr-api-key"
+
+[log]
+# trace, debug, info, warn or error. Env: PROWLARR_LOG_LEVEL
+# Unset: the CLI reports only errors and the MCP server logs at info.
+# level = "info"
+
+[http]
+# Seconds allowed for one API request. Env: PROWLARR_HTTP_TIMEOUT_SECS
+timeout_secs = 30
+# Seconds allowed for a request that may run long or move a large body:
+# restoring a backup (by id or by upload) and reading a log file. It replaces
+# timeout_secs for those requests.
+# Env: PROWLARR_HTTP_TRANSFER_TIMEOUT_SECS
+transfer_timeout_secs = 300
+
+[mcp]
+# Hide write tools and refuse their calls before validation.
+# Env: PROWLARR_MCP_READ_ONLY (1/true/yes/on or 0/false/no/off).
+# CLI: --read-only, which only turns it on.
+read_only = false
+
+# When destructive tools ask the client for confirmation.
+#   "auto"    confirm when the client can show a form, otherwise run
+#   "require" confirm when the client can show a form, otherwise refuse
+#   "off"     never confirm
+# Env: PROWLARR_MCP_CONFIRM_DESTRUCTIVE
+confirm_destructive = "auto"
+
+# Largest tool result in bytes; a larger result becomes a
+# `response_too_large` error telling the agent how to narrow the call.
+# Env: PROWLARR_MCP_MAX_RESPONSE_BYTES
+max_response_bytes = 65536

@@ -1,0 +1,38 @@
+[package]
+name = "prowlarr-catalog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Internal operation catalog crate shared by prowlarr-cli and prowlarr-mcp"
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords = ["cli", "indexer", "mcp", "prowlarr", "servarr"]
+categories = ["command-line-utilities"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+# The CLI face of every operation: clap arguments, body files and exit outcomes.
+cli = ["dep:clap", "prowlarr-core/clap"]
+# The MCP face of every operation: JSON parameters, result shapes and schemas.
+mcp = ["dep:schemars", "prowlarr-core/schema"]
+
+[dependencies]
+clap = { workspace = true, optional = true }
+jiff.workspace = true
+prowlarr-core.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+prowlarr-core = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

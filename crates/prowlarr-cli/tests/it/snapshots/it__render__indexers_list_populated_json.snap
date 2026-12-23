@@ -1,0 +1,32 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "added": "2026-07-15T19:20:30Z",
+    "appProfileId": 1,
+    "fields": [
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "********"
+      },
+      {
+        "name": "vipExpiration",
+        "privacy": "normal"
+      },
+      {
+        "name": "seedRatio",
+        "privacy": "normal",
+        "value": 1.5
+      }
+    ],
+    "id": 4,
+    "implementationName": "Newznab",
+    "name": "Example Indexer",
+    "privacy": "semiPrivate",
+    "protocol": "torrent"
+  }
+]
+---END---

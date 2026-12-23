@@ -1,0 +1,23 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "id": 2,
+    "isValid": true,
+    "validationFailures": []
+  },
+  {
+    "id": 99,
+    "isValid": false,
+    "validationFailures": [
+      {
+        "errorMessage": "Unable to connect",
+        "propertyName": "BaseUrl"
+      }
+    ]
+  }
+]
+---END---
+prowlarr: download-client validation failed

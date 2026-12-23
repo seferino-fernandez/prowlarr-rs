@@ -1,0 +1,64 @@
+[package]
+name = "prowlarr-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Async Rust client library for the Prowlarr indexer manager API"
+documentation = "https://docs.rs/prowlarr-core"
+readme = "README.md"
+homepage.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords = ["api-client", "indexer", "mcp", "prowlarr", "servarr"]
+categories = ["api-bindings", "web-programming::http-client"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["config"]
+# Expose known wire enum values for strict CLI argument parsing.
+clap = ["dep:clap"]
+# Load a `Config` from `config.toml`, `PROWLARR_*` variables and secret files,
+# and build a client from it with `ProwlarrClient::from_config`.
+config = ["dep:dirs", "dep:toml"]
+# Derive `schemars::JsonSchema` on the public API models so MCP/rmcp consumers
+# can advertise tool output schemas. Off by default to keep the core client free
+# of the schemars dependency.
+schema = ["dep:schemars"]
+# `testing::InMemory`, a transport that answers from memory and records every
+# request, for tests of code built on the client. Not covered by semver.
+test-util = []
+
+[dependencies]
+aho-corasick.workspace = true
+bytes.workspace = true
+clap = { workspace = true, optional = true }
+dirs = { workspace = true, optional = true }
+futures-util.workspace = true
+jiff.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+schemars = { workspace = true, optional = true }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_urlencoded.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml = { workspace = true, optional = true }
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+# The integration tests drive the client through `testing::InMemory`.
+prowlarr-core = { path = ".", features = ["test-util"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+tracing-subscriber.workspace = true
+wiremock.workspace = true
+
+[lints]
+workspace = true

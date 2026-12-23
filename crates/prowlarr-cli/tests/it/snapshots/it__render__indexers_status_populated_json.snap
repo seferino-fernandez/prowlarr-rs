@@ -1,0 +1,14 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "disabledTill": "2026-07-18T00:00:00Z",
+    "id": 1,
+    "indexerId": 4,
+    "initialFailure": "2026-07-17T09:00:00Z",
+    "mostRecentFailure": "2026-07-17T11:00:00Z"
+  }
+]
+---END---

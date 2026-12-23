@@ -1,0 +1,26 @@
+id: comment-hygiene
+snapshots:
+  "/* TODO: page through results */\nfn todo() {}":
+    labels:
+    - source: "/* TODO: page through results */"
+      style: primary
+      start: 0
+      end: 32
+  "// previously this was Y\nfn previously() {}":
+    labels:
+    - source: // previously this was Y
+      style: primary
+      start: 0
+      end: 24
+  "// see #68\nfn ticket() {}":
+    labels:
+    - source: "// see #68"
+      style: primary
+      start: 0
+      end: 10
+  "// stage two adds X\nfn stage() {}":
+    labels:
+    - source: // stage two adds X
+      style: primary
+      start: 0
+      end: 19

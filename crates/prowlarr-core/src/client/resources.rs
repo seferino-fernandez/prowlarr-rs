@@ -1,0 +1,368 @@
+//! Serves every CRUD resource through one generic handle.
+//!
+//! [`Resources`] writes `list`, `get`, `create`, `update`, and `delete` once
+//! for any [`Resource`]. The five providers, application profiles, and tags
+//! are its instances. Capabilities only some resources have are layered on
+//! top: provider tests, actions, and schemas for any
+//! [`ProviderResource`](super::ProviderResource), bulk operations for any
+//! [`BulkProvider`](super::BulkProvider), and resource-specific reads in
+//! inherent impls on the concrete handle, such as
+//! [`Tags::list_details`](super::Tags::list_details).
+
+use std::fmt;
+use std::marker::PhantomData;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use super::ProwlarrClient;
+use super::request::{QueryPair, RequestBody};
+use super::route::Route;
+use crate::Method;
+use crate::models::{
+    AppProfile, AppProfileId, Application, ApplicationId, DownloadClient, DownloadClientId,
+    Indexer, IndexerId, IndexerProxy, IndexerProxyId, Notification, NotificationId, Tag, TagId,
+};
+use crate::{ForceSave, Result};
+
+mod sealed {
+    /// Seals [`super::Resource`]. A resource is decoded like every other
+    /// success body, so the request's secrets are masked in its unknown
+    /// fields.
+    ///
+    /// The route templates are spelled out per resource so tracing and
+    /// deserialization errors name the concrete route.
+    pub trait Sealed: crate::models::SuccessBody {
+        /// `/api/v1/{PATH}`
+        const COLLECTION_ROUTE: &'static str;
+        /// `/api/v1/{PATH}/{id}`
+        const ITEM_ROUTE: &'static str;
+        /// `/api/v1/{PATH}/schema`
+        const SCHEMA_ROUTE: &'static str;
+        /// `/api/v1/{PATH}/test`
+        const TEST_ROUTE: &'static str;
+        /// `/api/v1/{PATH}/testall`
+        const TEST_ALL_ROUTE: &'static str;
+        /// `/api/v1/{PATH}/action/{name}`
+        const ACTION_ROUTE: &'static str;
+        /// `/api/v1/{PATH}/bulk`
+        const BULK_ROUTE: &'static str;
+    }
+
+    /// Seals [`super::SaveOptions`] and turns the options into the query
+    /// pairs a create or update sends.
+    pub trait SealedSaveOptions {
+        fn query_pairs(self) -> Vec<(&'static str, String)>;
+    }
+}
+
+/// Options a resource's create and update send as query pairs.
+///
+/// The trait is sealed: only [`ForceSave`], which sends
+/// `forceSave={true|false}`, and `()`, which sends no query, implement it.
+pub trait SaveOptions: sealed::SealedSaveOptions + Copy + Send + Sync {}
+
+impl sealed::SealedSaveOptions for ForceSave {
+    fn query_pairs(self) -> Vec<QueryPair> {
+        vec![("forceSave", bool::from(self).to_string())]
+    }
+}
+
+impl SaveOptions for ForceSave {}
+
+impl sealed::SealedSaveOptions for () {
+    fn query_pairs(self) -> Vec<QueryPair> {
+        Vec::new()
+    }
+}
+
+impl SaveOptions for () {}
+
+/// A resource served by the generic [`Resources`] handle.
+///
+/// Every route is `/api/v1/{PATH}...`. Create and update send the query pairs
+/// of [`Resource::SaveOptions`]: the five providers take [`ForceSave`] and
+/// send `forceSave`, while application profiles and tags take `()` and send
+/// no query.
+///
+/// The trait is sealed: only [`Indexer`], [`IndexerProxy`], [`Application`],
+/// [`DownloadClient`], [`Notification`], [`AppProfile`], and [`Tag`]
+/// implement it.
+pub trait Resource: sealed::Sealed + Serialize + DeserializeOwned + Send + Sync {
+    /// Typed identifier of a persisted resource.
+    type Id: Copy + fmt::Display + DeserializeOwned + Send + Sync;
+
+    /// Options create and update send as query pairs: [`ForceSave`] for
+    /// providers, `()` for resources whose saves take no options.
+    type SaveOptions: SaveOptions;
+
+    /// Route segment after `/api/v1/`, such as `indexer` or `tag`.
+    const PATH: &'static str;
+
+    /// Human-readable resource name, the `kind` of a
+    /// [`crate::Error::NotFound`].
+    const NOUN: &'static str;
+}
+
+macro_rules! resource {
+    ($resource:ty, $id:ty, $options:ty, $path:literal, $noun:literal) => {
+        impl sealed::Sealed for $resource {
+            const COLLECTION_ROUTE: &'static str = concat!("/api/v1/", $path);
+            const ITEM_ROUTE: &'static str = concat!("/api/v1/", $path, "/{id}");
+            const SCHEMA_ROUTE: &'static str = concat!("/api/v1/", $path, "/schema");
+            const TEST_ROUTE: &'static str = concat!("/api/v1/", $path, "/test");
+            const TEST_ALL_ROUTE: &'static str = concat!("/api/v1/", $path, "/testall");
+            const ACTION_ROUTE: &'static str = concat!("/api/v1/", $path, "/action/{name}");
+            const BULK_ROUTE: &'static str = concat!("/api/v1/", $path, "/bulk");
+        }
+
+        impl Resource for $resource {
+            type Id = $id;
+            type SaveOptions = $options;
+            const PATH: &'static str = $path;
+            const NOUN: &'static str = $noun;
+        }
+    };
+}
+
+resource!(Indexer, IndexerId, ForceSave, "indexer", "indexer");
+resource!(
+    IndexerProxy,
+    IndexerProxyId,
+    ForceSave,
+    "indexerproxy",
+    "indexer proxy"
+);
+resource!(
+    Application,
+    ApplicationId,
+    ForceSave,
+    "applications",
+    "application"
+);
+resource!(
+    DownloadClient,
+    DownloadClientId,
+    ForceSave,
+    "downloadclient",
+    "download client"
+);
+resource!(
+    Notification,
+    NotificationId,
+    ForceSave,
+    "notification",
+    "notification"
+);
+resource!(
+    AppProfile,
+    AppProfileId,
+    (),
+    "appprofile",
+    "application profile"
+);
+resource!(Tag, TagId, (), "tag", "tag");
+
+/// Reads and persistence operations for resource `R`.
+///
+/// Every route is `/api/v1/{PATH}...`, where `{PATH}` is [`Resource::PATH`].
+/// Every operation borrows its request body.
+pub struct Resources<'a, R> {
+    pub(super) client: &'a ProwlarrClient,
+    resource: PhantomData<fn() -> R>,
+}
+
+impl<R> Clone for Resources<'_, R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R> Copy for Resources<'_, R> {}
+
+impl<R> fmt::Debug for Resources<'_, R> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Resources")
+            .field("resource", &std::any::type_name::<R>())
+            .field("client", self.client)
+            .finish()
+    }
+}
+
+impl<'a, R> Resources<'a, R> {
+    pub(crate) const fn new(client: &'a ProwlarrClient) -> Self {
+        Self {
+            client,
+            resource: PhantomData,
+        }
+    }
+}
+
+impl<R: Resource> Resources<'_, R> {
+    /// Reads every persisted resource without contacting an external service.
+    ///
+    /// `GET /api/v1/{PATH}`
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::Api`] for
+    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
+    /// successful response does not match its documented JSON shape.
+    ///
+    /// # Cancel safety
+    ///
+    /// This method is cancel safe. Dropping its future only discards the response.
+    pub async fn list(&self) -> Result<Vec<R>> {
+        self.client
+            .call(
+                Method::GET,
+                Route::fixed(R::COLLECTION_ROUTE),
+                &[],
+                RequestBody::None,
+            )
+            .await?
+            .json()
+    }
+
+    /// Reads one persisted resource without contacting an external service.
+    ///
+    /// `GET /api/v1/{PATH}/{id}`
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
+    /// HTTP 404, [`crate::Error::Api`] for
+    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
+    /// successful response does not match its documented JSON shape.
+    ///
+    /// # Cancel safety
+    ///
+    /// This method is cancel safe. Dropping its future only discards the response.
+    pub async fn get(&self, id: R::Id) -> Result<R> {
+        self.client
+            .call(
+                Method::GET,
+                Route::new(R::ITEM_ROUTE, [id.to_string()]),
+                &[],
+                RequestBody::None,
+            )
+            .await?
+            .targeting(R::NOUN, &id)
+            .json()
+    }
+
+    /// Persists a new resource. A provider may test its external service
+    /// before saving.
+    ///
+    /// `POST /api/v1/{PATH}`, with the query pairs of `options`:
+    /// `?forceSave={force}` for providers, none for application profiles and
+    /// tags.
+    ///
+    /// The SDK does not confirm or retry this persistence operation.
+    ///
+    /// Request secrets are masked in error bodies and in the returned resource's
+    /// unknown fields. Known typed fields are preserved: a secret echoed in a
+    /// known non-sensitive field such as `name` remains as an accepted residual.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::InvalidInput`] for locally invalid endpoint data,
+    /// [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
+    /// HTTP 404, [`crate::Error::Api`] for
+    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
+    /// successful response does not match its documented JSON shape.
+    ///
+    /// # Cancel safety
+    ///
+    /// This method is not cancel safe. Prowlarr may persist the resource after
+    /// the request is sent even if the future is dropped.
+    pub async fn create(&self, body: &R, options: R::SaveOptions) -> Result<R> {
+        self.client
+            .call(
+                Method::POST,
+                Route::fixed(R::COLLECTION_ROUTE),
+                &sealed::SealedSaveOptions::query_pairs(options),
+                RequestBody::json(body),
+            )
+            .await?
+            .json()
+    }
+
+    /// Replaces a persisted resource. A provider may test its external
+    /// service before saving.
+    ///
+    /// `PUT /api/v1/{PATH}/{id}`, with the query pairs of `options`:
+    /// `?forceSave={force}` for providers, none for application profiles and
+    /// tags.
+    ///
+    /// The SDK does not confirm or retry this persistence operation.
+    ///
+    /// Request secrets are masked in error bodies and in the returned resource's
+    /// unknown fields. Known typed fields are preserved: a secret echoed in a
+    /// known non-sensitive field such as `name` remains as an accepted residual.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::InvalidInput`] for locally invalid endpoint data,
+    /// [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
+    /// HTTP 404, [`crate::Error::Api`] for
+    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
+    /// successful response does not match its documented JSON shape.
+    ///
+    /// # Cancel safety
+    ///
+    /// This method is not cancel safe. Prowlarr may replace the resource after
+    /// the request is sent even if the future is dropped.
+    pub async fn update(&self, id: R::Id, body: &R, options: R::SaveOptions) -> Result<R> {
+        self.client
+            .call(
+                Method::PUT,
+                Route::new(R::ITEM_ROUTE, [id.to_string()]),
+                &sealed::SealedSaveOptions::query_pairs(options),
+                RequestBody::json(body),
+            )
+            .await?
+            .targeting(R::NOUN, &id)
+            .json()
+    }
+
+    /// Permanently deletes one persisted resource.
+    ///
+    /// `DELETE /api/v1/{PATH}/{id}`
+    ///
+    /// The SDK does not confirm or retry this deletion.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
+    /// HTTP 404, or [`crate::Error::Api`] for
+    /// other non-success statuses.
+    ///
+    /// # Cancel safety
+    ///
+    /// This method is not cancel safe. Prowlarr may delete the resource after
+    /// the request is sent even if the future is dropped.
+    pub async fn delete(&self, id: R::Id) -> Result<()> {
+        self.client
+            .call(
+                Method::DELETE,
+                Route::new(R::ITEM_ROUTE, [id.to_string()]),
+                &[],
+                RequestBody::None,
+            )
+            .await?
+            .targeting(R::NOUN, &id)
+            .empty()
+    }
+}

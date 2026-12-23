@@ -1,0 +1,15 @@
+{
+  "id": 1,
+  "indexers": [
+    {
+      "indexerId": 4,
+      "indexerName": "Example Indexer",
+      "averageResponseTime": 215,
+      "numberOfQueries": 12,
+      "numberOfGrabs": 2,
+      "numberOfFailedQueries": 1
+    }
+  ],
+  "userAgents": [{"userAgent": "Sonarr/4", "numberOfQueries": 10, "numberOfGrabs": 2}],
+  "hosts": [{"host": "sonarr", "numberOfQueries": 10, "numberOfGrabs": 2}]
+}

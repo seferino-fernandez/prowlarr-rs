@@ -1,0 +1,10 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
++----------------------+------------------+-------+--------+
+| Operation            | Notification IDs | Count | Queued |
++==========================================================+
+| notifications_delete | 3                | 1     | No     |
++----------------------+------------------+-------+--------+
+---END---

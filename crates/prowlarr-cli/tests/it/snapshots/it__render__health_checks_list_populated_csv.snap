@@ -1,0 +1,8 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+source,message,wiki_url
+IndexerStatusCheck,Indexers unavailable: Example,https://wiki.servarr.com/prowlarr/system#indexers-are-unavailable-due-to-failures
+UpdateCheck,New update is available,
+---END---

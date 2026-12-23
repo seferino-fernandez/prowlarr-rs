@@ -1,0 +1,7 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+options.0.name,options.0.value
+Movies,1
+---END---

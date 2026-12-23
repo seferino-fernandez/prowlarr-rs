@@ -1,0 +1,177 @@
+name: Pull Request Validation
+
+on:
+  push:
+    branches:
+      - main
+    # Runs CI for every change except root markdown, while still running it
+    # for markdown under crates/, which is compiled in with include_str! (each
+    # crate's README.md and the MCP server's instructions.md).
+    paths:
+      - "**"
+      - "!**.md"
+      - "crates/**"
+  pull_request:
+    paths:
+      - "**"
+      - "!**.md"
+      - "crates/**"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUSTFLAGS: -D warnings
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust toolchain
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install
+          rustc --version
+      - name: Install cargo nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-nextest@0.9.152
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Run tests with default features
+        run: cargo nextest run --locked --profile ci --workspace --all-targets
+      - name: Run tests with all features
+        run: cargo nextest run --locked --profile ci --workspace --all-targets --all-features
+      - name: Run documentation tests with default features
+        run: cargo test --locked --workspace --doc
+      - name: Run documentation tests with all features
+        run: cargo test --locked --workspace --doc --all-features
+      - name: Run core documentation tests without default features
+        run: cargo test --locked --doc -p prowlarr-core --no-default-features
+      - name: Run catalog documentation tests without default features
+        run: cargo test --locked --doc -p prowlarr-catalog --no-default-features
+      - name: Run catalog documentation tests with cli feature
+        run: cargo test --locked --doc -p prowlarr-catalog --features cli
+      - name: Run catalog documentation tests with mcp feature
+        run: cargo test --locked --doc -p prowlarr-catalog --features mcp
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust toolchain
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install
+          rustc --version
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-deny@0.22.3,typos@1.53.0,ast-grep@0.51.3,cargo-shear@1.14.1
+      - uses: tombi-toml/setup-tombi@8b065414db3c89093b6300c6910167ffe30cd621 # v1.12.0
+        with:
+          version: '1.12.0'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Run cargo deny
+        run: cargo deny check
+      - name: Check unused dependencies
+        run: cargo shear
+      - name: Run cargo fmt
+        run: cargo fmt --all --check
+      - name: Run typos
+        run: typos
+      - name: Check TOML formatting
+        run: tombi format --check
+      - name: Lint TOML
+        run: tombi lint --error-on-warnings
+      - name: Check structural rules
+        run: ast-grep scan . .github
+      - name: Test structural rules
+        run: ast-grep test
+      - name: Run cargo clippy with all features
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Run cargo clippy with default features
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Run cargo clippy on the core library without default features
+        run: cargo clippy --locked -p prowlarr-core --lib --no-default-features -- -D warnings
+
+  doc:
+    runs-on: ubuntu-latest
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust toolchain
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install
+          rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build docs with default features
+        run: cargo doc --locked --no-deps --workspace
+      - name: Build docs with all features
+        run: cargo doc --locked --no-deps --workspace --all-features
+      - name: Build docs with private items and all features
+        run: cargo doc --locked --document-private-items --no-deps --workspace --all-features
+      - name: Build the core docs without default features
+        run: cargo doc --locked --no-deps -p prowlarr-core --no-default-features
+      - name: Build the catalog docs without default features
+        run: cargo doc --locked --no-deps -p prowlarr-catalog --no-default-features
+      - name: Build the catalog docs with cli feature
+        run: cargo doc --locked --no-deps -p prowlarr-catalog --features cli
+      - name: Build the catalog docs with mcp feature
+        run: cargo doc --locked --no-deps -p prowlarr-catalog --features mcp
+
+  mutants:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install Rust toolchain
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install
+          rustc --version
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-mutants@27.1.0,cargo-nextest@0.9.152
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Test mutants in the PR diff
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "origin/${BASE_REF}...HEAD" > pr.diff
+          cargo mutants --in-diff pr.diff
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants-out
+          path: mutants.out/

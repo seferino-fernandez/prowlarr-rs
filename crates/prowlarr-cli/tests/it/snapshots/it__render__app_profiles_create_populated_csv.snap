@@ -1,0 +1,7 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+enable_automatic_search,enable_interactive_search,enable_rss,id,minimum_seeders,name
+true,true,true,1,1,Standard
+---END---

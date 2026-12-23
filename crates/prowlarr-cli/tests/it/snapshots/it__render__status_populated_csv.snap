@@ -1,0 +1,7 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+app_name,instance_name,version,build_time,is_debug,is_production,is_admin,is_user_interactive,startup_path,app_data,os_name,os_version,is_net_core,is_linux,is_osx,is_windows,is_docker,mode,branch,database_type,database_version,authentication,migration_version,url_base,runtime_version,runtime_name,start_time,package_version,package_author,package_update_mechanism,package_update_mechanism_message
+Prowlarr,Prowlarr,2.0.0.5094,2026-07-01T10:00:00Z,false,true,false,false,/app/prowlarr/bin,/config,ubuntu,24.04,,,,,true,console,master,sqLite,3.45.1,forms,,,8.0.12,.NET,2026-07-15T08:00:00Z,,,,
+---END---

@@ -1,0 +1,10 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
++----------------+------------+-------+--------+
+| Operation      | System IDs | Count | Queued |
++==============================================+
+| system_restart |            | 0     | No     |
++----------------+------------+-------+--------+
+---END---

@@ -1,0 +1,20 @@
+{
+  "page": 1,
+  "pageSize": 20,
+  "sortDirection": "descending",
+  "totalRecords": 1,
+  "records": [
+    {
+      "id": 90,
+      "indexerId": 4,
+      "date": "2026-07-15T19:20:30Z",
+      "successful": true,
+      "eventType": "indexerQuery",
+      "data": {
+        "elapsedTime": "215",
+        "successful": "True",
+        "query": "ubuntu"
+      }
+    }
+  ]
+}

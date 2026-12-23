@@ -1,0 +1,11 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
++--------------+-------------+-------+--------+
+| Operation    | Command IDs | Count | Queued |
++=============================================+
+| commands_run |             | 0     | Yes    |
++--------------+-------------+-------+--------+
+---END---
+prowlarr: queued; check with prowlarr commands get

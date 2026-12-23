@@ -1,0 +1,12 @@
+id: comment-hygiene
+valid:
+  - "#[derive(Debug)]\nstruct Item;"
+  - "#![forbid(unsafe_code)]\nfn root() {}"
+  - "fn note() -> &'static str { \"issue #12\" }"
+  - "// used to sort indexer lists\nfn sort() {}"
+  - "/// Retries once because the server drops the first idle connection.\nfn connect() {}"
+invalid:
+  - "// see #68\nfn ticket() {}"
+  - "// stage two adds X\nfn stage() {}"
+  - "// previously this was Y\nfn previously() {}"
+  - "/* TODO: page through results */\nfn todo() {}"

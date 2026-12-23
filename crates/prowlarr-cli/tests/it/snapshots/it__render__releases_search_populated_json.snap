@@ -1,0 +1,37 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "categories": [
+      {
+        "id": 2000,
+        "name": "Movies"
+      }
+    ],
+    "guid": "one",
+    "indexerId": 4,
+    "protocol": "torrent",
+    "publishDate": "2025-07-15T19:30:00Z",
+    "seeders": 42,
+    "size": 4294967296,
+    "title": "Ubuntu 26.04 amd64"
+  },
+  {
+    "categories": [
+      {
+        "id": 2000,
+        "name": "Movies"
+      }
+    ],
+    "guid": "two",
+    "indexerId": 4,
+    "protocol": "torrent",
+    "publishDate": "2025-07-15T19:30:00Z",
+    "seeders": 42,
+    "size": 4294967296,
+    "title": "Ubuntu 26.04 amd64"
+  }
+]
+---END---

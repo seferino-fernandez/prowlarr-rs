@@ -1,0 +1,29 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+[
+  {
+    "fields": [
+      {
+        "name": "baseUrl",
+        "privacy": "normal",
+        "value": "http://sonarr:8989"
+      },
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "********"
+      }
+    ],
+    "id": 3,
+    "implementation": "Sonarr",
+    "name": "Sonarr",
+    "syncLevel": "fullSync",
+    "tags": [
+      1,
+      2
+    ]
+  }
+]
+---END---

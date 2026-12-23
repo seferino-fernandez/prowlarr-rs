@@ -1,0 +1,7 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+id,name,implementation,protocol,enable,priority
+2,QBittorrent 2,QBittorrent,,true,25
+---END---

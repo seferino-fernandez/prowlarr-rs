@@ -1,0 +1,7 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
+---
+operation,application_ids,count,queued
+applications_bulk_edit,3;4,2,false
+---END---

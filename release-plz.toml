@@ -1,0 +1,14 @@
+[workspace]
+changelog_update = false
+git_release_enable = false
+git_tag_enable = false
+
+[[package]]
+name = "prowlarr-cli"
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = ["prowlarr-core", "prowlarr-catalog", "prowlarr-mcp"]
+git_release_enable = true
+git_release_name = "prowlarr v{{ version }}"
+git_tag_enable = true
+git_tag_name = "v{{ version }}"

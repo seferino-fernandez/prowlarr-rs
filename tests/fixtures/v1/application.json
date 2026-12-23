@@ -1,0 +1,11 @@
+{
+  "id": 3,
+  "name": "Sonarr",
+  "implementation": "Sonarr",
+  "fields": [
+    {"name": "baseUrl", "value": "http://sonarr:8989", "privacy": "normal"},
+    {"name": "apiKey", "value": "test-key", "privacy": "apiKey"}
+  ],
+  "syncLevel": "fullSync",
+  "tags": [1, 2]
+}

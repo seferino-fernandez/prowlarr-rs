@@ -1,0 +1,26 @@
+---
+source: crates/prowlarr-mcp/src/tools/tests/envelopes.rs
+expression: result
+---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"count\":2,\"items\":[{\"id\":1,\"label\":\"tag 1\"},{\"id\":2,\"label\":\"tag 2\"}]}"
+    }
+  ],
+  "structuredContent": {
+    "count": 2,
+    "items": [
+      {
+        "id": 1,
+        "label": "tag 1"
+      },
+      {
+        "id": 2,
+        "label": "tag 2"
+      }
+    ]
+  },
+  "isError": false
+}
