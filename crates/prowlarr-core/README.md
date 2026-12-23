@@ -161,9 +161,9 @@ reports for a failed one: read the resource back before retrying.
 - [`redact`] provides presentation-boundary secret masking.
 - [`testing`] provides the in-memory transport (`test-util` feature).
 
-[`ProwlarrClient`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/struct.ProwlarrClient.html
-[`BaseUrl`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/struct.BaseUrl.html
-[`Error::outcome_unknown`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/enum.Error.html#method.outcome_unknown
+[`ProwlarrClient`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/client/struct.ProwlarrClient.html
+[`BaseUrl`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/base_url/struct.BaseUrl.html
+[`Error::outcome_unknown`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/error/enum.Error.html#method.outcome_unknown
 [`base_url`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/base_url/index.html
 [`client`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/client/index.html
 [`config`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/config/index.html
@@ -171,13 +171,13 @@ reports for a failed one: read the resource back before retrying.
 [`error`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/error/index.html
 [`models`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/index.html
 [`models::SearchType`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/enum.SearchType.html
-[`models::SearchLimit`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/struct.SearchLimit.html
-[`models::Offset`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/struct.Offset.html
-[`models::Page`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/struct.Page.html
-[`models::PageSize`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/struct.PageSize.html
-[`models::HistoryEventFilter`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/enum.HistoryEventFilter.html
-[`models::HistoryLimit`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/struct.HistoryLimit.html
-[`models::TriageHistoryLimit`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/struct.TriageHistoryLimit.html
+[`models::SearchLimit`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/query_value/struct.SearchLimit.html
+[`models::Offset`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/query_value/struct.Offset.html
+[`models::Page`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/query_value/struct.Page.html
+[`models::PageSize`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/query_value/struct.PageSize.html
+[`models::HistoryEventFilter`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/history_event_type/enum.HistoryEventFilter.html
+[`models::HistoryLimit`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/query_value/struct.HistoryLimit.html
+[`models::TriageHistoryLimit`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/models/query_value/struct.TriageHistoryLimit.html
 [`prelude`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/prelude/index.html
 [`redact`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/redact/index.html
 [`testing`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/testing/index.html
