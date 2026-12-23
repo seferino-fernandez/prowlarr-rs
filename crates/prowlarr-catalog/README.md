@@ -80,6 +80,6 @@ binary carries the other's text.
 [`Policy::needs_confirmation`]: https://docs.rs/prowlarr-catalog/latest/prowlarr_catalog/struct.Policy.html#method.needs_confirmation
 [`Receipt`]: https://docs.rs/prowlarr-catalog/latest/prowlarr_catalog/struct.Receipt.html
 [`visit`]: https://docs.rs/prowlarr-catalog/latest/prowlarr_catalog/fn.visit.html
-[`View`]: https://docs.rs/prowlarr-catalog/latest/prowlarr_catalog/enum.View.html
+[`View`]: https://docs.rs/prowlarr-catalog/latest/prowlarr_catalog/view/enum.View.html
 [`CliFace`]: https://docs.rs/prowlarr-catalog/latest/prowlarr_catalog/struct.CliFace.html
 [`McpFace`]: https://docs.rs/prowlarr-catalog/latest/prowlarr_catalog/struct.McpFace.html
