@@ -176,7 +176,7 @@ where
     let err: &mut dyn Write = &mut err;
     let out: &mut (dyn Write + 'static) = out;
     let mut data = Data {
-        stream: BufWriter::new(AutoStream::new(out, out_color)),
+        stream: BufWriter::with_capacity(OUTPUT_BUFFER_BYTES, AutoStream::new(out, out_color)),
         style,
     };
     let result = try_run(argv, source, &mut data, err, stdin).and_then(|outcome| {
@@ -190,6 +190,11 @@ where
         Err(error) => report_error(err, error),
     }
 }
+
+/// Size of the output buffer. The JSON writer writes a few bytes at a time and
+/// a long list runs to megabytes, so the default 8 KiB would mean thousands
+/// of small writes.
+const OUTPUT_BUFFER_BYTES: usize = 64 * 1024;
 
 /// The stream command data goes to, and the table style that suits it.
 struct Data<W> {
