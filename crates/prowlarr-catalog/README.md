@@ -32,6 +32,12 @@ per verb, such as `prowlarr_list_providers`, serves every family; its
 `McpFace::covers` lists the per-family operations it serves, and those are
 hidden from MCP.
 
+An operation is declared separately for each surface only when the two need
+different output. Prowlarr has no paging for history since a date, so
+`prowlarr history since` prints the whole list while
+`prowlarr_list_history_since` returns one page that fits an agent's context.
+Decode only the page in such a tool, with a paged method in `prowlarr-core`.
+
 ## Example
 
 ```rust

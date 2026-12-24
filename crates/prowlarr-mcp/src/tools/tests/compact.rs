@@ -75,14 +75,25 @@ mod tests {
 
     #[tokio::test]
     async fn history_since_lists_history_summaries_unless_verbose() {
-        assert_compact_unless_verbose_with(
-            "/api/v1/history/since",
-            "prowlarr_list_history_since",
-            json!({ "date": "2026-07-01T00:00:00Z" }),
-            history_record(),
-            history_summary(),
-        )
-        .await;
+        for (verbose, item) in [(false, history_summary()), (true, history_record())] {
+            let page = listed(
+                "/api/v1/history/since",
+                json!([history_record()]),
+                "prowlarr_list_history_since",
+                json!({ "date": "2026-07-01T00:00:00Z", "verbose": verbose }),
+            )
+            .await;
+            assert_eq!(
+                page,
+                json!({
+                    "items": [item],
+                    "count": 1,
+                    "page": 1,
+                    "page_size": 25,
+                    "total_records": 1
+                })
+            );
+        }
     }
 
     #[tokio::test]

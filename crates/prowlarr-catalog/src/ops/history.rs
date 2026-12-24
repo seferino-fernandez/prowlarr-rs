@@ -1,7 +1,9 @@
 //! Paged, date-bounded and per-indexer history reads.
 
 use jiff::Timestamp;
-use prowlarr_core::models::{History, HistoryEventFilter, HistoryLimit, HistoryPage, IndexerId};
+use prowlarr_core::models::{
+    History, HistoryEventFilter, HistoryLimit, HistoryPage, IndexerId, Page, PageSize, RecordPage,
+};
 use prowlarr_core::{HistoryQuery, ProwlarrClient};
 
 #[cfg(feature = "mcp")]
@@ -69,10 +71,7 @@ impl Operation for Since {
             "List history recorded at or after a UTC timestamp",
             views::HISTORY
         ),
-        mcp(
-            "prowlarr_list_history_since",
-            "List Prowlarr history recorded at or after the RFC 3339 `date`, optionally for one `event_type`, as compact summaries; set `verbose` for full records"
-        ),
+        hidden: "the MCP server reads it a page at a time",
     );
 
     async fn call(
@@ -80,6 +79,37 @@ impl Operation for Since {
         params: SinceParams,
     ) -> prowlarr_core::Result<Vec<History>> {
         client.history().since(params.date, params.event_type).await
+    }
+}
+
+/// Lists one page of the history recorded at or after a UTC timestamp.
+pub struct SincePage;
+
+impl Operation for SincePage {
+    type Params = (SinceParams, Page, PageSize);
+    type Output = RecordPage<History>;
+    const SPEC: Spec = spec!(
+        "history_since_page",
+        "List Prowlarr history since a date",
+        Policy::READ,
+        hidden: "the CLI prints the whole list",
+        crate::McpFace {
+            covers: &[Since::SPEC.id],
+            ..mcp(
+                "prowlarr_list_history_since",
+                "List one page of the Prowlarr history recorded at or after the RFC 3339 `date`, oldest first, optionally for one `event_type`, as compact summaries (`id`, `date`, `eventType`, `indexerId`, `successful`) with `page`, `page_size` (default 25, at most 100) and `total_records`; set `verbose` for full records. The newest records are on the last page"
+            )
+        },
+    );
+
+    async fn call(
+        client: &ProwlarrClient,
+        (since, page, page_size): Self::Params,
+    ) -> prowlarr_core::Result<RecordPage<History>> {
+        client
+            .history()
+            .since_page(since.date, since.event_type, page, page_size)
+            .await
     }
 }
 
@@ -112,7 +142,7 @@ impl Operation for Indexer {
         ),
         mcp(
             "prowlarr_list_indexer_history",
-            "List one Prowlarr indexer's most recent history, optionally for one `event_type`, as compact summaries; `limit` defaults to 25 (at most 100), and `verbose` returns full records"
+            "List one Prowlarr indexer's most recent history, optionally for one `event_type`, as compact summaries (`id`, `date`, `eventType`, `indexerId`, `successful`); `limit` defaults to 25 (at most 100), and `verbose` returns full records"
         ),
     );
 
@@ -248,7 +278,7 @@ mod mcp_args {
     use prowlarr_core::HistoryQuery;
     use prowlarr_core::models::{
         History, HistoryEventFilter, HistoryLimit, HistoryPage, IndexerId, Page, PageSize,
-        SortDirection,
+        RecordPage, SortDirection,
     };
     use schemars::JsonSchema;
     use serde::Deserialize;
@@ -260,8 +290,9 @@ mod mcp_args {
 
     type HistoryItems = Items<Projection<HistorySummary, History>>;
 
-    /// Most records one `prowlarr_list_history` page returns, so the page fits
-    /// the MCP response budget.
+    /// Most records one `prowlarr_list_history` or
+    /// `prowlarr_list_history_since` page returns, so the page fits the MCP
+    /// response budget.
     const MAX_HISTORY_PAGE_SIZE: i32 = 100;
 
     /// Most records one `prowlarr_list_indexer_history` call returns, so the
@@ -303,6 +334,11 @@ mod mcp_args {
         date: Timestamp,
         /// Optional event type to include.
         event_type: Option<HistoryEventFilter>,
+        /// Optional positive one-based page number.
+        page: Option<Page>,
+        /// Number of records per page, from 1 through 100.
+        #[serde(default = "default_history_page_size")]
+        page_size: PageSize<MAX_HISTORY_PAGE_SIZE>,
         /// Return full records instead of compact summaries.
         #[serde(default)]
         verbose: bool,
@@ -371,21 +407,20 @@ mod mcp_args {
         }
     }
 
-    impl McpOperation for super::Since {
+    impl McpOperation for super::SincePage {
         type Args = ListHistorySinceParams;
         type Shape = bool;
         type Result = HistoryItems;
-        fn params(params: ListHistorySinceParams) -> Result<(SinceParams, bool), Failure> {
-            Ok((
-                SinceParams {
-                    date: params.date,
-                    event_type: params.event_type,
-                },
-                params.verbose,
-            ))
+        fn params(params: ListHistorySinceParams) -> Result<(Self::Params, bool), Failure> {
+            let since = SinceParams {
+                date: params.date,
+                event_type: params.event_type,
+            };
+            let page = params.page.unwrap_or(Page::new_const::<1>());
+            Ok(((since, page, params.page_size.uncapped()), params.verbose))
         }
-        fn result(output: Vec<History>, verbose: bool) -> HistoryItems {
-            Items::project(output, verbose)
+        fn result(output: RecordPage<History>, verbose: bool) -> HistoryItems {
+            Items::project_page(output, verbose)
         }
     }
 

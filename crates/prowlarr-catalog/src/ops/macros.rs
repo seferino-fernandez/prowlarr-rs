@@ -2,18 +2,28 @@
 //! without parameters or by id.
 
 /// Declares a [`Spec`](crate::Spec) both adapters expose: id, title, policy,
-/// CLI face, MCP face. Each face expression is compiled only with its
-/// adapter's feature, so one adapter's text never reaches the other's binary.
+/// CLI face, MCP face. Either face can be `hidden: "reason"` instead. Each
+/// face expression is compiled only with its adapter's feature, so one
+/// adapter's text never reaches the other's binary.
 macro_rules! spec {
+    ($id:expr, $title:expr, $policy:expr, hidden: $reason:expr, $mcp:expr $(,)?) => {
+        spec!(@ $id, $title, $policy, $crate::Exposure::Hidden { reason: $reason }, $crate::Exposure::Exposed($mcp))
+    };
+    ($id:expr, $title:expr, $policy:expr, $cli:expr, hidden: $reason:expr $(,)?) => {
+        spec!(@ $id, $title, $policy, $crate::Exposure::Exposed($cli), $crate::Exposure::Hidden { reason: $reason })
+    };
     ($id:expr, $title:expr, $policy:expr, $cli:expr, $mcp:expr $(,)?) => {
+        spec!(@ $id, $title, $policy, $crate::Exposure::Exposed($cli), $crate::Exposure::Exposed($mcp))
+    };
+    (@ $id:expr, $title:expr, $policy:expr, $cli:expr, $mcp:expr) => {
         $crate::Spec {
             id: $id,
             title: $title,
             policy: $policy,
             #[cfg(feature = "cli")]
-            cli: $crate::Exposure::Exposed($cli),
+            cli: $cli,
             #[cfg(feature = "mcp")]
-            mcp: $crate::Exposure::Exposed($mcp),
+            mcp: $mcp,
         }
     };
 }

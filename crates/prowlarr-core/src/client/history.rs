@@ -7,11 +7,11 @@ use jiff::Timestamp;
 use jiff::tz::Offset;
 
 use super::ProwlarrClient;
-use super::request::RequestBody;
+use super::request::{RequestBody, Response};
 use super::route::Route;
 use crate::Method;
 use crate::models::{
-    History, HistoryEventFilter, HistoryLimit, HistoryPage, IndexerId, Page, PageSize,
+    History, HistoryEventFilter, HistoryLimit, HistoryPage, IndexerId, Page, PageSize, RecordPage,
     SortDirection,
 };
 
@@ -166,7 +166,8 @@ impl<'a> HistoryRecords<'a> {
             .json()
     }
 
-    /// Reads history recorded at or after `date`, optionally for one event type.
+    /// Reads history recorded at or after `date`, optionally for one event
+    /// type, oldest first.
     ///
     /// `GET /api/v1/history/since`
     ///
@@ -187,6 +188,51 @@ impl<'a> HistoryRecords<'a> {
         date: Timestamp,
         event_type: Option<HistoryEventFilter>,
     ) -> crate::Result<Vec<History>> {
+        self.since_response(date, event_type).await?.json()
+    }
+
+    /// Reads one page of the history recorded at or after `date`, optionally
+    /// for one event type, oldest first.
+    ///
+    /// `GET /api/v1/history/since`
+    ///
+    /// Prowlarr has no paging for this route and always sends every record.
+    /// Only the records on the page are decoded, which makes this much cheaper
+    /// than [`Self::since`] for a long history.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
+    /// [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::Forbidden`] for HTTP 403,
+    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::Api`] for
+    /// other non-success statuses, and [`crate::Error::Deserialization`] when
+    /// a successful response is not a JSON array or a record on the page does
+    /// not match its documented JSON shape.
+    ///
+    /// # Cancel safety
+    ///
+    /// This method is cancel safe. Dropping its future discards any partial
+    /// response without changing client state.
+    pub async fn since_page(
+        &self,
+        date: Timestamp,
+        event_type: Option<HistoryEventFilter>,
+        page: Page,
+        page_size: PageSize,
+    ) -> crate::Result<RecordPage<History>> {
+        self.since_response(date, event_type)
+            .await?
+            .json_page(page, page_size, |_| true)
+    }
+
+    async fn since_response(
+        &self,
+        date: Timestamp,
+        event_type: Option<HistoryEventFilter>,
+    ) -> crate::Result<Response> {
         let mut pairs = vec![("date", date.display_with_offset(Offset::UTC).to_string())];
         if let Some(value) = event_type {
             pairs.push(("eventType", value.to_string()));
@@ -198,8 +244,7 @@ impl<'a> HistoryRecords<'a> {
                 &pairs,
                 RequestBody::None,
             )
-            .await?
-            .json()
+            .await
     }
 
     /// Reads at most `limit` recent history records for one persisted indexer,
