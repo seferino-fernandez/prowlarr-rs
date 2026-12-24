@@ -24,10 +24,16 @@ not to be.
 
 ## In scope
 
-Anything that could expose a Prowlarr API key or other secret (in logs, error
-messages, process listings or MCP tool results), let an MCP client run a
-destructive tool that read-only mode or confirmation should have blocked, or
-send requests somewhere other than the configured Prowlarr server.
+Anything that could expose a Prowlarr API key or other secret in logs, error
+messages or process listings, let an MCP client run a destructive tool that
+read-only mode or confirmation should have blocked, or send requests somewhere
+other than the configured Prowlarr server. The two exceptions for logs and error
+messages are documented under [Logging](README.md#logging).
+
+Command output and MCP tool results are not masked: they carry the values
+Prowlarr returned, including API keys, passwords, cookies and download links
+that hold the API key. A secret there is expected, so give an MCP client access
+only if you trust it with your Prowlarr credentials.
 
 Vulnerabilities in Prowlarr itself belong to the
 [Prowlarr project](https://github.com/Prowlarr/Prowlarr).

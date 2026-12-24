@@ -1,9 +1,8 @@
-//! Writes a redacted result as a table, JSON or CSV.
+//! Writes a result as a table, JSON or CSV.
 
 use std::io::{self, Write};
 
 use prowlarr_catalog::view::Column;
-use prowlarr_core::redact::Redacted;
 use serde_json::Value;
 
 use super::card::write_card;
@@ -12,10 +11,10 @@ use super::receipt::{self, write_receipt};
 use super::table::{TableWidth, write_table};
 use super::{Outcome, OutputFormat, View, csv};
 
-/// A result that can only be constructed from redacted data.
+/// An operation's result and how to present it.
 pub(crate) struct Output {
-    /// The one redacted representation used by every format and outcome message.
-    pub data: Redacted<Value>,
+    /// The one JSON representation used by every format and outcome message.
+    pub data: Value,
     /// Presentation in table and CSV modes.
     pub view: View,
     /// Status reported after emitting the data.
@@ -23,12 +22,11 @@ pub(crate) struct Output {
 }
 
 impl Output {
-    /// Retypes the redacted representation without serializing or redacting
-    /// again. A queued receipt is pending; anything else succeeded.
-    pub(crate) fn new<T>(data: Redacted<T>, view: View) -> Self {
-        let data = data.erase();
+    /// Pairs `data` with its view. A queued receipt is pending; anything else
+    /// succeeded.
+    pub(crate) fn new(data: Value, view: View) -> Self {
         let outcome = if matches!(view, View::Receipt) {
-            receipt::outcome(data.as_value())
+            receipt::outcome(&data)
         } else {
             Outcome::Success
         };
@@ -40,7 +38,7 @@ impl Output {
     }
 }
 
-/// Writes a result once, deriving all cells from its redacted representation.
+/// Writes a result once, deriving all cells from its JSON representation.
 ///
 /// # Errors
 ///
@@ -52,7 +50,7 @@ pub(crate) fn emit(
     width: TableWidth,
     output: &Output,
 ) -> io::Result<()> {
-    let value = output.data.as_value();
+    let value = &output.data;
     if !format.supports(&output.view) {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,

@@ -186,7 +186,7 @@ fn route(kind: &KindCase, suffix: &str) -> String {
 }
 
 #[test]
-fn providers_list_get_and_schema_use_exact_routes_and_redact() {
+fn providers_list_get_and_schema_use_exact_routes_and_keep_field_values() {
     for kind in KINDS {
         let server = Prowlarr::new();
         for (verb, suffix) in [("list", ""), ("get", "/7"), ("schema", "/schema")] {
@@ -206,11 +206,9 @@ fn providers_list_get_and_schema_use_exact_routes_and_redact() {
                 serde_json::from_slice(&assertion.get_output().stdout).expect("JSON output");
             let item = if verb == "get" { &output } else { &output[0] };
             assert_eq!(item["name"], "Alpha");
-            assert_eq!(item["fields"][0]["value"], "********");
-            assert_eq!(item["presets"][0]["fields"][0]["value"], "********");
-            assertion
-                .stdout(contains(SENTINEL).not())
-                .stderr(contains(SENTINEL).not());
+            assert_eq!(item["fields"][0]["value"], SENTINEL);
+            assert_eq!(item["presets"][0]["fields"][0]["value"], SENTINEL);
+            assertion.stderr(contains(SENTINEL).not());
         }
         // Check that the runner selects this kind's view as well as testing emit in isolation.
         let assertion = server
@@ -218,10 +216,45 @@ fn providers_list_get_and_schema_use_exact_routes_and_redact() {
             .args(["--output", "csv", kind.command, "list"])
             .assert()
             .success();
-        let output = assertion.out.clone();
+        let output = assertion.out;
         assert_eq!(output.lines().next(), Some(kind.columns.join(",").as_str()));
-        assertion.stdout(contains(SENTINEL).not());
     }
+}
+
+#[test]
+fn an_indexer_read_and_saved_back_sends_every_value_unchanged() {
+    // Prowlarr stores a site's cookie as an ordinary field, so it returns the
+    // real value and saves whatever comes back.
+    let body = json!({
+        "id": 7, "name": "Tracker", "implementation": "Cardigann",
+        "fields": [
+            {"name": "cookie", "privacy": "normal", "value": "uid=42; token=abc123; lang=en"},
+            {"name": "baseUrl", "privacy": "normal", "value": "https://user:pass@tracker.invalid/"}
+        ]
+    });
+    let server = Prowlarr::new();
+    server
+        .on(Method::GET, "/api/v1/indexer/7")
+        .json(200, &body)
+        .expect(1);
+    server
+        .on(Method::PUT, "/api/v1/indexer/7")
+        .body_json(body.clone())
+        .json(202, &body)
+        .expect(1);
+
+    let read = server
+        .command()
+        .args(["--output", "json", "indexers", "get", "7"])
+        .output();
+    assert!(read.status.success());
+
+    server
+        .command()
+        .args(["--output", "json", "indexers", "update", "7", "-"])
+        .write_stdin(String::from_utf8(read.stdout).expect("UTF-8 output"))
+        .assert()
+        .success();
 }
 
 #[test]
@@ -254,7 +287,7 @@ fn providers_create_and_update_read_body_files_in_both_force_save_modes() {
             let header = output.lines().next().unwrap_or_default();
             assert!(header.contains("fields.0.value"), "{output}");
             assert_eq!(output.lines().count(), 2, "{output}");
-            assertion.stdout(contains("Alpha").and(contains(SENTINEL).not()));
+            assertion.stdout(contains("Alpha").and(contains(SENTINEL)));
         }
     }
 }
@@ -279,7 +312,7 @@ fn providers_delete_uses_the_exact_route_and_returns_a_receipt() {
 }
 
 #[test]
-fn providers_test_fails_on_an_invalid_result_without_leaking_secrets() {
+fn providers_test_fails_on_an_invalid_result_and_keeps_it_off_stderr() {
     for kind in KINDS {
         let body = (kind.body)(0);
         let file = json_file(&body);
@@ -301,8 +334,7 @@ fn providers_test_fails_on_an_invalid_result_without_leaking_secrets() {
                 .code(3)
                 .stdout(
                     contains("\"isValid\": false")
-                        .and(contains("********"))
-                        .and(contains(SENTINEL).not()),
+                        .and(contains(format!("invalid credential {SENTINEL}"))),
                 )
                 .stderr(contains(kind.validation_message).and(contains(SENTINEL).not()));
         }
@@ -349,9 +381,7 @@ fn providers_successful_tests_and_details_render_one_csv_card() {
             let output = assertion.out.clone();
             assert!(output.starts_with(header), "{verb}: {output}");
             assert_eq!(output.lines().count(), 2, "{verb}: {output}");
-            assertion
-                .stdout(contains(SENTINEL).not())
-                .stderr(contains(SENTINEL).not());
+            assertion.stderr(contains(SENTINEL).not());
         }
     }
 }
@@ -375,14 +405,14 @@ fn providers_test_all_fails_when_any_result_is_invalid() {
             .stdout(
                 contains("\"isValid\": true")
                     .and(contains("\"isValid\": false"))
-                    .and(contains(SENTINEL).not()),
+                    .and(contains(SENTINEL)),
             )
             .stderr(contains(kind.validation_message).and(contains(SENTINEL).not()));
     }
 }
 
 #[test]
-fn providers_action_routes_the_exact_name_then_redacts_the_result() {
+fn providers_action_routes_the_exact_name_and_prints_the_result() {
     for kind in KINDS {
         let server = Prowlarr::new();
         let body = (kind.body)(41);
@@ -412,8 +442,7 @@ fn providers_action_routes_the_exact_name_then_redacts_the_result() {
             .stdout(
                 starts_with("message,nested.token,status\n")
                     .and(contains("reachable"))
-                    .and(contains("********"))
-                    .and(contains(SENTINEL).not()),
+                    .and(contains(format!("credential {SENTINEL},{SENTINEL}"))),
             )
             .stderr(contains(SENTINEL).not());
     }

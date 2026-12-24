@@ -1,11 +1,9 @@
 use prowlarr_catalog::view::Column;
-use prowlarr_core::redact::Redacted;
 use serde_json::{Value, json};
 
 use super::{Output, OutputFormat, TableWidth, View, emit};
 use prowlarr_catalog::cli::Outcome;
 use prowlarr_catalog::{Receipt, views as rows};
-use prowlarr_core::models::{Indexer, PrivacyLevel, ProviderField};
 
 const SENTINEL: &str = "sentinel-provider-secret";
 
@@ -22,7 +20,7 @@ fn rendered(output: &Output, format: OutputFormat) -> String {
 }
 
 fn output(value: &Value, view: View) -> Output {
-    Output::new(Redacted::new(value).expect("redaction succeeds"), view)
+    Output::new(value.clone(), view)
 }
 
 const NAME_COLUMN: View = View::Columns {
@@ -228,12 +226,12 @@ fn a_detail_card_flattens_nested_values_into_field_rows() {
 #[test]
 fn a_receipt_renders_in_every_format() {
     let receipt = Output::new(
-        Redacted::new(&Receipt::new(
+        serde_json::to_value(Receipt::new(
             "download_clients_bulk_delete",
             "downloadClient",
             vec![7, 9],
         ))
-        .expect("receipt redacts"),
+        .expect("receipt serializes"),
         View::Receipt,
     );
 
@@ -259,8 +257,8 @@ fn a_receipt_renders_in_every_format() {
 #[test]
 fn a_queued_receipt_is_pending_with_a_follow_up() {
     let receipt = Output::new(
-        Redacted::new(&Receipt::queued("commands_run", "command", vec![42]))
-            .expect("receipt redacts"),
+        serde_json::to_value(Receipt::queued("commands_run", "command", vec![42]))
+            .expect("receipt serializes"),
         View::Receipt,
     );
 
@@ -287,56 +285,21 @@ fn lines_support_table_and_json_but_not_csv() {
 }
 
 #[test]
-fn output_masks_provider_fields_and_sensitive_keys() {
-    let data = serde_json::json!({
-        "fields": [ProviderField {
-            privacy: Some(PrivacyLevel::ApiKey),
-            value: Some(serde_json::json!(SENTINEL)),
-            ..ProviderField::default()
-        }],
-        "nested": { "secret": SENTINEL },
+fn json_output_is_the_data_as_prowlarr_sent_it() {
+    let data = json!({
+        "fields": [{"name": "apiKey", "privacy": "apiKey", "value": SENTINEL}],
+        "nested": {"secret": SENTINEL},
         "queryUrl": format!("https://example.invalid/release?apikey={SENTINEL}&name=visible#fragment"),
-        "pathUrl": format!("https://example.invalid/passkey/{SENTINEL}/download?name=visible#fragment"),
+        "pathUrl": format!("https://example.invalid/passkey/{SENTINEL}/download"),
+        "cookie": format!("uid=42; token={SENTINEL}; lang=en"),
     });
 
-    let output = Output::new(
-        Redacted::new(&data).expect("redaction succeeds"),
-        View::Lines,
-    );
-    let json = rendered(&output, OutputFormat::Json);
-    let value: Value = serde_json::from_str(&json).expect("emitted JSON decodes");
+    let json = rendered(&output(&data, View::Detail), OutputFormat::Json);
 
-    assert_eq!(value["fields"][0]["value"], "********");
-    assert_eq!(value["nested"]["secret"], "********");
     assert_eq!(
-        value["queryUrl"],
-        "https://example.invalid/release?apikey=********&name=visible#fragment"
+        serde_json::from_str::<Value>(&json).expect("emitted JSON decodes"),
+        data
     );
-    assert_eq!(
-        value["pathUrl"],
-        "https://example.invalid/passkey/********/********?name=visible#fragment"
-    );
-}
-
-#[test]
-fn output_masks_unknown_top_level_credentials_kept_on_resources() {
-    let indexer: Indexer = serde_json::from_value(serde_json::json!({
-        "id": 4,
-        "apiKey": SENTINEL,
-        "futureIndexerSetting": "visible"
-    }))
-    .expect("indexer decodes");
-
-    let output = Output::new(
-        Redacted::new(&indexer).expect("redaction succeeds"),
-        View::Lines,
-    );
-    let json = rendered(&output, OutputFormat::Json);
-    let value: Value = serde_json::from_str(&json).expect("emitted JSON decodes");
-
-    assert_eq!(value["apiKey"], "********");
-    assert_eq!(value["futureIndexerSetting"], "visible");
-    assert!(!value.to_string().contains(SENTINEL));
 }
 
 const INDEXER_SECRET: &str = "sentinel-indexer-secret";
@@ -359,7 +322,6 @@ struct Case {
     fixture: Value,
     csv: String,
     table: &'static [&'static str],
-    secret: Option<&'static str>,
 }
 
 impl Case {
@@ -370,19 +332,11 @@ impl Case {
             fixture,
             csv: csv.to_string(),
             table: &[],
-            secret: None,
         }
     }
 
     fn table(self, table: &'static [&'static str]) -> Self {
         Self { table, ..self }
-    }
-
-    fn secret(self, secret: &'static str) -> Self {
-        Self {
-            secret: Some(secret),
-            ..self
-        }
     }
 }
 
@@ -400,14 +354,11 @@ fn labels(view: &View) -> impl Iterator<Item = &'static str> {
 }
 
 /// Asserts the exact CSV, then that the table shows every column label and
-/// each listed cell, and that no format leaks the case's secret.
+/// each listed cell, and that JSON is the fixture unchanged.
 fn assert_cases(cases: Vec<Case>) {
     for case in cases {
         let name = case.name;
-        let output = Output::new(
-            Redacted::new(&case.fixture).expect("fixture redacts"),
-            case.view,
-        );
+        let output = output(&case.fixture, case.view);
         let csv = rendered(&output, OutputFormat::Csv);
         assert_eq!(csv, case.csv, "{name}: CSV");
         let table = rendered(&output, OutputFormat::Table);
@@ -417,12 +368,12 @@ fn assert_cases(cases: Vec<Case>) {
                 "{name}: table lacks {expected:?}\n{table}"
             );
         }
-        if let Some(secret) = case.secret {
-            let json = rendered(&output, OutputFormat::Json);
-            for text in [&csv, &table, &json] {
-                assert!(!text.contains(secret), "{name}: secret leaked\n{text}");
-            }
-        }
+        let json = rendered(&output, OutputFormat::Json);
+        assert_eq!(
+            serde_json::from_str::<Value>(&json).expect("emitted JSON decodes"),
+            case.fixture,
+            "{name}: JSON"
+        );
     }
 }
 
@@ -754,8 +705,7 @@ fn indexer_proxy_and_application_column_views_render_one_row_per_item() {
              7,Alpha,Newznab,true,usenet,25\n\
              8,Beta,Cardigann,true,usenet,25\n",
         )
-        .table(&["Alpha", "Cardigann"])
-        .secret(INDEXER_SECRET),
+        .table(&["Alpha", "Cardigann"]),
         Case::new(
             "INDEXERS_STATUSES",
             rows::INDEXERS_STATUSES,
@@ -777,16 +727,14 @@ fn indexer_proxy_and_application_column_views_render_one_row_per_item() {
              7,Alpha,Http,true,false\n\
              8,Beta,FlareSolverr,true,false\n",
         )
-        .table(&["Alpha", "FlareSolverr"])
-        .secret(PROXY_SECRET),
+        .table(&["Alpha", "FlareSolverr"]),
         Case::new(
             "INDEXER_PROXIES_SCHEMAS",
             rows::INDEXER_PROXIES_SCHEMAS,
             json!([proxy(0, "Http", "Http")]),
             "name,implementation,config_contract\nHttp,Http,HttpSettings\n",
         )
-        .table(&["HttpSettings"])
-        .secret(PROXY_SECRET),
+        .table(&["HttpSettings"]),
         Case::new(
             "APPLICATIONS",
             rows::APPLICATIONS,
@@ -796,8 +744,7 @@ fn indexer_proxy_and_application_column_views_render_one_row_per_item() {
             ]),
             "id,name,implementation,sync_level\n7,Alpha,Sonarr,fullSync\n8,Beta,Radarr,fullSync\n",
         )
-        .table(&["Alpha", "fullSync"])
-        .secret(APPLICATION_SECRET),
+        .table(&["Alpha", "fullSync"]),
         Case::new(
             "APPLICATIONS_SCHEMAS",
             rows::APPLICATIONS_SCHEMAS,
@@ -809,8 +756,7 @@ fn indexer_proxy_and_application_column_views_render_one_row_per_item() {
              Sonarr,Sonarr,SonarrSettings\n\
              Radarr,Radarr,RadarrSettings\n",
         )
-        .table(&["SonarrSettings"])
-        .secret(APPLICATION_SECRET),
+        .table(&["SonarrSettings"]),
     ]);
 }
 
@@ -835,16 +781,14 @@ fn profile_download_client_and_notification_column_views_render_one_row_per_item
              4,Alpha,Sabnzbd,usenet,true,1\n\
              5,Beta,Sabnzbd,usenet,true,1\n",
         )
-        .table(&["Alpha", "Beta"])
-        .secret(DOWNLOAD_CLIENT_SECRET),
+        .table(&["Alpha", "Beta"]),
         Case::new(
             "DOWNLOAD_CLIENTS_SCHEMAS",
             rows::DOWNLOAD_CLIENTS_SCHEMAS,
             json!([download_client(0, "SABnzbd")]),
             "name,implementation,protocol,config_contract\nSABnzbd,Sabnzbd,usenet,SabnzbdSettings\n",
         )
-        .table(&["SabnzbdSettings"])
-        .secret(DOWNLOAD_CLIENT_SECRET),
+        .table(&["SabnzbdSettings"]),
         Case::new(
             "NOTIFICATIONS",
             rows::NOTIFICATIONS,
@@ -853,16 +797,14 @@ fn profile_download_client_and_notification_column_views_render_one_row_per_item
              4,Alpha,PushBullet,true,true,false,true\n\
              5,Beta,PushBullet,true,true,false,true\n",
         )
-        .table(&["Alpha", "Beta"])
-        .secret(NOTIFICATION_SECRET),
+        .table(&["Alpha", "Beta"]),
         Case::new(
             "NOTIFICATIONS_SCHEMAS",
             rows::NOTIFICATIONS_SCHEMAS,
             json!([notification(0, "Pushbullet")]),
             "name,implementation,config_contract\nPushbullet,PushBullet,PushBulletSettings\n",
         )
-        .table(&["PushBulletSettings"])
-        .secret(NOTIFICATION_SECRET),
+        .table(&["PushBulletSettings"]),
     ]);
 }
 
@@ -877,8 +819,7 @@ fn release_health_command_and_log_file_column_views_render_one_row_per_item() {
             "title,indexer_id,protocol,size,age_hours,seeders,guid\n\
              Ubuntu 26.04 amd64,7,usenet,1024,,,search-result\n",
         )
-        .table(&["Ubuntu 26.04 amd64", "search-result"])
-        .secret(RELEASE_SECRET),
+        .table(&["Ubuntu 26.04 amd64", "search-result"]),
         Case::new(
             "HEALTH",
             rows::HEALTH,
@@ -1074,10 +1015,9 @@ fn nested_views_render_one_row_per_item_of_the_wrapped_array() {
             rows::LOGS,
             log_page(),
             "time,level,logger,message\n\
-             2026-10-19T18:00:00Z,error,HttpClient,GET http://operator:********@tracker.invalid/api failed\n",
+             2026-10-19T18:00:00Z,error,HttpClient,GET http://operator:hunter2-log-secret@tracker.invalid/api failed\n",
         )
-        .table(&["HttpClient", "operator:********@tracker.invalid"])
-        .secret(LOG_SECRET),
+        .table(&["HttpClient", "operator:hunter2-log-secret@tracker.invalid"]),
         Case::new(
             "INDEXERS_TRIAGE",
             rows::INDEXERS_TRIAGE,
@@ -1087,8 +1027,7 @@ fn nested_views_render_one_row_per_item_of_the_wrapped_array() {
              3,Charlie,failing,in backoff until 2099-01-01T00:00:00Z,,,2099-01-01T00:00:00Z\n\
              4,Delta,degraded,3 failed queries in the window; 1 failed grab in the window,3,1,\n",
         )
-        .table(&["healthy", "degraded", "failing"])
-        .secret(TRIAGE_SECRET),
+        .table(&["healthy", "degraded", "failing"]),
     ]);
 }
 
@@ -1221,25 +1160,24 @@ fn field_views_render_labelled_rows_and_one_wire_key_csv_row() {
                 "proxy-user",
                 "prowlarr.example.invalid",
                 "10.0.0.0/8",
-                "********",
+                HOST_SECRET,
             ],
             &[
                 "id,bind_address,port",
                 "allowed_hosts,trusted_networks",
-                "admin,********,********",
-                "proxy-user,********",
+                "admin,host-secret-sentinel,host-secret-sentinel",
+                "proxy-user,host-secret-sentinel",
                 "prowlarr.example.invalid,10.0.0.0/8",
             ],
         ),
     ];
     for (name, view, fixture, table, csv) in cases {
-        let output = Output::new(Redacted::new(&fixture).expect("fixture redacts"), view);
+        let output = output(&fixture, view);
         for (format, expected) in [(OutputFormat::Table, table), (OutputFormat::Csv, csv)] {
             let text = rendered(&output, format);
             for needle in expected {
                 assert!(text.contains(needle), "{name}: lacks {needle:?}\n{text}");
             }
-            assert!(!text.contains(HOST_SECRET), "{name}: secret leaked\n{text}");
         }
     }
 }
@@ -1272,102 +1210,78 @@ fn notification_action_fixture() -> Value {
 }
 
 #[test]
-fn detail_views_render_redacted_cards_in_table_and_csv() {
+fn detail_views_render_cards_in_table_and_csv() {
     let detail = |_resource: &'static str| View::Detail;
-    let cases: [(&str, View, Value, Expected, &str); 6] = [
+    let cases: [(&str, View, Value, Expected); 6] = [
         (
             "download client",
             detail("Download client"),
             download_client(4, "Alpha"),
-            &["Alpha", "nested preset", "********"],
-            DOWNLOAD_CLIENT_SECRET,
+            &["Alpha", "nested preset", DOWNLOAD_CLIENT_SECRET],
         ),
         (
             "notification",
             detail("Notification"),
             notification(4, "Alpha"),
-            &["Alpha", "nested preset", "********"],
-            NOTIFICATION_SECRET,
+            &["Alpha", "nested preset", NOTIFICATION_SECRET],
         ),
         (
             "application",
             detail("Application"),
             application(7, "Alpha", "Sonarr"),
-            &["Alpha", "nested preset", "********"],
-            APPLICATION_SECRET,
+            &["Alpha", "nested preset", APPLICATION_SECRET],
         ),
         (
             "app profile",
             detail("AppProfile"),
             profile(7, "Standard"),
             &["Standard", "minimum"],
-            APPLICATION_SECRET,
         ),
         (
             "notification action",
             detail("Notification"),
             notification_action_fixture(),
-            &["Pixel 8", "apikey=********"],
-            NOTIFICATION_SECRET,
+            &["Pixel 8", "apikey=sentinel-notification-secret"],
         ),
         (
             "indexer stats",
             View::Detail,
             indexer_stats_fixture(),
-            &["indexers.0.indexer", "Alpha", "apikey=********"],
-            INDEXER_SECRET,
+            &[
+                "indexers.0.indexer",
+                "Alpha",
+                "apikey=sentinel-indexer-secret",
+            ],
         ),
     ];
-    for (name, view, fixture, expected, secret) in cases {
-        let output = Output::new(Redacted::new(&fixture).expect("fixture redacts"), view);
+    for (name, view, fixture, expected) in cases {
+        let output = output(&fixture, view);
         for format in [OutputFormat::Table, OutputFormat::Csv] {
             let text = rendered(&output, format);
             for needle in expected {
                 assert!(text.contains(needle), "{name}: lacks {needle:?}\n{text}");
             }
-            assert!(!text.contains(secret), "{name}: secret leaked\n{text}");
         }
     }
 }
 
 #[test]
-fn lines_view_prints_each_line_redacted_on_its_own() {
-    let cases = [
-        (
-            "prowlarr.0.txt",
-            format!(
-                "2026-10-19 18:00:00.0|Info|Bootstrap|Starting Prowlarr\n\
-                 2026-10-19 18:00:01.0|Warn|HttpClient|GET https://operator:{LOG_SECRET}@tracker.invalid/api\n"
-            ),
-            "2026-10-19 18:00:00.0|Info|Bootstrap|Starting Prowlarr\n\
-             2026-10-19 18:00:01.0|Warn|HttpClient|GET https://operator:********@tracker.invalid/api\n",
-        ),
-        (
-            "prowlarr.txt",
-            "a|Debug|Api|[GET] /api/v1/system/status?apikey=(removed): 200.OK (3 ms)\n\
-             b|Info|Bootstrap|Second line\n\
-             c|Info|Bootstrap|Third line\n"
-                .to_string(),
-            "a|Debug|Api|[GET] /api/v1/system/status?apikey=******** 200.OK (3 ms)\n\
-             b|Info|Bootstrap|Second line\n\
-             c|Info|Bootstrap|Third line\n",
-        ),
-        (
-            "prowlarr.1.txt",
-            "x|see ?x=1\ny|GET /api/v1/indexer?apikey=SECRET3&t=1\n".to_string(),
-            "x|see ?x=1\ny|GET /api/v1/indexer?apikey=********&t=1\n",
-        ),
-    ];
-    for (filename, body, expected) in cases {
-        let file =
-            serde_json::json!({"filename": filename, "lines": body.lines().collect::<Vec<_>>()});
-        let output = Output::new(Redacted::new(&file).expect("fixture redacts"), View::Lines);
-        assert_eq!(
-            rendered(&output, OutputFormat::Table),
-            expected,
-            "{filename}"
-        );
-    }
+fn lines_view_prints_each_line_as_sent() {
+    let text = format!(
+        "a|Debug|Api|[GET] /api/v1/system/status?apikey=(removed): 200.OK (3 ms)\n\
+         b|Warn|HttpClient|GET https://operator:{LOG_SECRET}@tracker.invalid/api\n\
+         Authorization:\n\
+         next\n"
+    );
+    let file = json!({
+        "filename": "prowlarr.txt",
+        "lines": text.lines().collect::<Vec<_>>()
+    });
+
+    assert_eq!(
+        rendered(&output(&file, View::Lines), OutputFormat::Table),
+        text
+    );
 }
 
 #[test]
@@ -1399,22 +1313,21 @@ fn nested_view_reads_the_wrapped_array_or_a_bare_array_and_nothing_else() {
         key: "records",
         columns: &[Column::new("id", "ID")],
     };
-    let csv = |data: Redacted<Value>| rendered(&Output::new(data, VIEW), OutputFormat::Csv);
-    let page = Redacted::new(&serde_json::json!({"page": 1, "records": [{"id": 4}, {"id": 5}]}));
-    let bare = Redacted::new(&serde_json::json!([{"id": 6}]));
-    let history_without_records = Redacted::new(&HistoryPage {
+    let csv = |data: &Value| rendered(&output(data, VIEW), OutputFormat::Csv);
+    let history_without_records = serde_json::to_value(HistoryPage {
         page: Some(1),
         ..HistoryPage::default()
-    });
-    let logs_without_records = Redacted::new(&LogPage::default());
+    })
+    .expect("page serializes");
+    let logs_without_records = serde_json::to_value(LogPage::default()).expect("page serializes");
 
-    assert_eq!(csv(page.expect("redacts")), "id\n4\n5\n");
-    assert_eq!(csv(bare.expect("redacts")), "id\n6\n");
     assert_eq!(
-        csv(history_without_records.expect("redacts").erase()),
-        "id\n"
+        csv(&json!({"page": 1, "records": [{"id": 4}, {"id": 5}]})),
+        "id\n4\n5\n"
     );
-    assert_eq!(csv(logs_without_records.expect("redacts").erase()), "id\n");
+    assert_eq!(csv(&json!([{"id": 6}])), "id\n6\n");
+    assert_eq!(csv(&history_without_records), "id\n");
+    assert_eq!(csv(&logs_without_records), "id\n");
 }
 
 #[test]

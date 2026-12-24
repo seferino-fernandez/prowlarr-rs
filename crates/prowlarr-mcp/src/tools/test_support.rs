@@ -3,8 +3,8 @@
 //! Every tool test talks JSON-RPC to an [`AppTools`] served over an in-memory
 //! pipe, the way stdio serves it, and the core client answers from
 //! [`InMemory`]. A call therefore takes the path a real request takes: message
-//! framing, params decoding, the read-only gate, confirmation, redaction and
-//! the response budget.
+//! framing, params decoding, the read-only gate, confirmation and the
+//! response budget.
 
 use prowlarr_core::testing::InMemory;
 use prowlarr_core::{ProwlarrClient, SecretString};
@@ -20,7 +20,7 @@ use tokio::io::{
 use super::handler::AppTools;
 use crate::config::McpConfig;
 
-/// The API key every test client sends, and so the one redaction masks.
+/// The API key every test client sends, and so the one errors mask.
 pub(crate) const API_KEY: &str = "test-key";
 
 /// The legacy protocol version that introduced form elicitation.

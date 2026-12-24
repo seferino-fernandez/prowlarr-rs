@@ -36,7 +36,7 @@ pub mod error;
 pub mod models;
 /// Re-exports the types most programs that use the client need.
 pub mod prelude;
-/// Redacts credentials from provider resources and serialized values.
+/// Masks credentials in text bound for a log or a diagnostic.
 pub mod redact;
 /// Answers requests from memory, for tests of code built on the client.
 #[cfg(feature = "test-util")]

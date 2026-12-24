@@ -4,6 +4,7 @@
 use std::io::Read;
 
 use prowlarr_core::models::{CommandOutcome, CommandStatus, Page, PageSize};
+use prowlarr_core::redact::redact_text;
 use serde_json::Value;
 
 use crate::{Failure, Operation, View};
@@ -31,7 +32,7 @@ pub trait CliOperation: Operation<Params: 'static> {
     /// Returns [`Failure::Input`] when a body cannot be read or parsed.
     fn params(args: &Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure>;
 
-    /// Classifies the redacted output for the exit status.
+    /// Classifies the output for the exit status.
     fn outcome(_args: &Self::Args, _output: &Value) -> Outcome {
         Outcome::Success
     }
@@ -130,9 +131,11 @@ pub fn read_json<T: serde::de::DeserializeOwned>(
 }
 
 /// Classifies a waited-for command with [`CommandStatus::outcome`], reading
-/// the status from its already redacted representation.
+/// the status from its JSON output.
 ///
-/// `label` names the work in the message; `timeout` is the wait in seconds.
+/// `label` names the work in the message; `timeout` is the wait in seconds. A
+/// failed command's own message is a diagnostic, so credentials in it are
+/// masked; the command's output keeps it as sent.
 #[must_use]
 pub fn command_outcome(command: &Value, label: &str, timeout: u64) -> Outcome {
     let follow_up = command
@@ -153,7 +156,7 @@ pub fn command_outcome(command: &Value, label: &str, timeout: u64) -> Outcome {
             CommandOutcome::Failed => {
                 let message = match command.get("message").and_then(Value::as_str) {
                     Some(message) if !message.is_empty() => {
-                        format!("{label} {status}: {message}")
+                        format!("{label} {status}: {}", redact_text(message))
                     }
                     _ => format!("{label} {status}"),
                 };

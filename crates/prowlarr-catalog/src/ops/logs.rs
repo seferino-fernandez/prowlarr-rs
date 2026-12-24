@@ -63,8 +63,7 @@ impl Operation for Files {
 
 /// The text of one log file.
 ///
-/// It serializes as `{"filename": "...", "lines": [...]}`, one string per line, so
-/// a masked value never runs past the end of its line.
+/// It serializes as `{"filename": "...", "lines": [...]}`, one string per line.
 #[derive(Debug)]
 pub struct LogFileText {
     /// Requested log file.
@@ -106,7 +105,7 @@ impl Operation for File {
         ),
         mcp(
             "prowlarr_get_log_file",
-            "Get the redacted last `tail_lines` lines (default 200, at most 2000) of one Prowlarr log file by `filename`; `truncated` is true when earlier lines were dropped"
+            "Get the last `tail_lines` lines (default 200, at most 2000) of one Prowlarr log file by `filename`; `truncated` is true when earlier lines were dropped"
         ),
     );
 
@@ -308,7 +307,7 @@ mod mcp_args {
     pub struct LogFileTail {
         /// Requested log file name.
         filename: String,
-        /// Redacted last lines of the file, oldest first.
+        /// Last lines of the file, oldest first.
         lines: Vec<String>,
         /// Whether earlier lines were dropped to keep only the tail.
         truncated: bool,

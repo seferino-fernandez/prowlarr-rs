@@ -1,8 +1,7 @@
 //! Reads paged log entries, the log-file list, and log-file text.
 //!
 //! Log entries and file text can contain paths, URLs, provider responses, and
-//! credentials. These reads return them unredacted, so callers must redact
-//! them before display, for example with [`crate::redact::Redacted`].
+//! credentials. These reads return them as Prowlarr sent them.
 
 use super::ProwlarrClient;
 use super::request::RequestBody;
@@ -211,7 +210,7 @@ impl<'a> Logs<'a> {
             .json()
     }
 
-    /// Reads an updater log file as unredacted text.
+    /// Reads an updater log file as text, unchanged.
     ///
     /// `GET /api/v1/log/file/update/{filename}`
     ///

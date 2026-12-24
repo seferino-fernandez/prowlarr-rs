@@ -1,19 +1,15 @@
 //! Unit tests for structured, free-text and request-secret redaction.
 
 use std::borrow::Cow;
-use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use super::free_text::mask_free_text;
-use super::{
-    MASKED_VALUE, PreparedSecrets, Redacted, redact_json, redact_source_less_test_all_results,
-    redact_text, scrub_provider_test_result, source_secrets,
-};
+use super::json::redact_json;
+use super::{MASKED_VALUE, PreparedSecrets, redact_text, source_secrets};
 use crate::models::{
     Application, DownloadClient, Indexer, IndexerProxy, Notification, PrivacyLevel, ProviderField,
-    ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
 };
 
 const SENTINEL: &str = "sentinel-provider-secret";
@@ -27,12 +23,13 @@ fn field(privacy: PrivacyLevel, value: &str) -> ProviderField {
 }
 
 fn redacted_value<T: Serialize>(data: &T) -> serde_json::Value {
-    serde_json::to_value(Redacted::new(data).expect("redaction succeeds"))
-        .expect("redacted data serializes")
+    let mut value = serde_json::to_value(data).expect("data serializes");
+    redact_json(&mut value);
+    value
 }
 
 #[test]
-fn redacted_new_masks_every_kind_of_secret() {
+fn redact_json_masks_every_kind_of_secret() {
     let data = serde_json::json!({
         "apiKey": "S",
         "fields": [{"privacy": "password", "value": "S"}],
@@ -52,29 +49,27 @@ fn redacted_new_masks_every_kind_of_secret() {
 }
 
 #[test]
-fn redacted_new_masks_a_non_string_sensitive_value() {
+fn redact_json_masks_a_non_string_sensitive_value() {
     #[derive(Serialize)]
     struct Probe {
         token: u32,
     }
 
-    let redacted = Redacted::new(&Probe { token: 7_u32 }).expect("redaction succeeds");
-
     assert_eq!(
-        serde_json::to_string(&redacted).expect("redacted data serializes"),
-        r#"{"token":"********"}"#
+        redacted_value(&Probe { token: 7_u32 }),
+        serde_json::json!({ "token": "********" })
     );
 }
 
 #[test]
-fn redacted_new_keeps_a_present_null() {
+fn redact_json_keeps_a_present_null() {
     let data = serde_json::json!({ "name": null, "token": null });
 
     assert_eq!(redacted_value(&data), data);
 }
 
 #[test]
-fn redacted_new_masks_provider_fields_sensitive_keys_and_urls_at_any_depth() {
+fn redact_json_masks_provider_fields_sensitive_keys_and_urls_at_any_depth() {
     let data = serde_json::json!({
         "fields": [field(PrivacyLevel::ApiKey, SENTINEL)],
         "nested": { "token": SENTINEL },
@@ -93,7 +88,7 @@ fn redacted_new_masks_provider_fields_sensitive_keys_and_urls_at_any_depth() {
 }
 
 #[test]
-fn redacted_new_masks_password_and_api_key_fields_only() {
+fn redact_json_masks_password_and_api_key_fields_only() {
     let indexer = Indexer {
         fields: Some(vec![
             field(PrivacyLevel::Password, SENTINEL),
@@ -125,7 +120,7 @@ fn provider_fields_mask_unrecognized_privacy_levels() {
 }
 
 #[test]
-fn redacted_new_masks_nested_presets_of_every_provider_resource() {
+fn redact_json_masks_nested_presets_of_every_provider_resource() {
     let indexer = Indexer {
         fields: Some(vec![field(PrivacyLevel::Password, SENTINEL)]),
         presets: Some(vec![Indexer {
@@ -178,7 +173,7 @@ fn redacted_new_masks_nested_presets_of_every_provider_resource() {
 }
 
 #[test]
-fn redacted_new_masks_each_log_line_on_its_own() {
+fn redact_json_masks_each_log_line_on_its_own() {
     let data = serde_json::json!({
         "lines": ["token: S", "Authorization:", "next", "password=S", "keep this"]
     });
@@ -188,15 +183,6 @@ fn redacted_new_masks_each_log_line_on_its_own() {
         serde_json::json!({
             "lines": ["token: ********", "Authorization:", "next", "password=********", "keep this"]
         })
-    );
-}
-
-#[cfg(feature = "schema")]
-#[test]
-fn redacted_schema_is_the_inner_schema() {
-    assert_eq!(
-        schemars::schema_for!(Redacted<Indexer>),
-        schemars::schema_for!(Indexer)
     );
 }
 
@@ -240,76 +226,29 @@ fn source_secret_ranges_preserve_safe_messages_and_encoded_echo_context() {
             {"privacy": "normal", "value": "ordinary-field-value"}
         ]
     });
-    let failure = |message: &str| ProviderValidationFailure {
-        property_name: "ApiKey".to_string(),
-        error_message: message.to_string(),
-    };
-    let mut result = ProviderTestResult {
-        is_valid: false,
-        failures: vec![
-            failure("API key direct-api-secret was rejected"),
-            failure("encoded provider+password was rejected"),
-            failure("URL must use HTTP or HTTPS"),
-            failure("ordinary-provider-name and ordinary-field-value stay visible"),
-            failure("request to https://indexer.invalid/check?apiKey=returned-key failed"),
-        ],
-    };
+    let secrets = PreparedSecrets::new(&source_secrets(&source));
 
-    scrub_provider_test_result(&mut result, &PreparedSecrets::new(&source_secrets(&source)));
-    let target = redacted_value(&result);
-
-    assert_eq!(
-        target["validationFailures"][0]["errorMessage"],
-        "API key ******** was rejected"
-    );
-    assert_eq!(
-        target["validationFailures"][1]["errorMessage"],
-        "encoded ******** was rejected"
-    );
-    assert_eq!(
-        target["validationFailures"][2]["errorMessage"],
-        "URL must use HTTP or HTTPS"
-    );
-    assert_eq!(
-        target["validationFailures"][3]["errorMessage"],
-        "ordinary-provider-name and ordinary-field-value stay visible"
-    );
-    assert_eq!(
-        target["validationFailures"][4]["errorMessage"],
-        "request to https://indexer.invalid/check?apiKey=******** failed"
-    );
-}
-
-#[test]
-fn source_less_test_all_masks_sensitive_property_messages_and_preserves_safe_diagnostics() {
-    let mut results = vec![ProviderTestAllResult {
-        id: 7,
-        is_valid: false,
-        failures: vec![
-            ProviderValidationFailure {
-                property_name: "ApiKey".to_string(),
-                error_message: format!("plain validation secret: {SENTINEL}"),
-            },
-            ProviderValidationFailure {
-                property_name: "BaseUrl".to_string(),
-                error_message: "URL must use HTTP or HTTPS".to_string(),
-            },
-        ],
-    }];
-
-    redact_source_less_test_all_results(&mut results);
-
-    assert_eq!(results[0].id, 7);
-    assert!(!results[0].is_valid);
-    assert_eq!(results[0].failures[0].property_name, "ApiKey");
-    assert_eq!(results[0].failures[0].error_message, MASKED_VALUE);
-    assert_eq!(results[0].failures[1].property_name, "BaseUrl");
-    assert_eq!(
-        results[0].failures[1].error_message,
-        "URL must use HTTP or HTTPS"
-    );
-    let serialized = serde_json::to_string(&results).expect("test-all results serialize");
-    assert!(!serialized.contains(SENTINEL));
+    for (message, expected) in [
+        (
+            "API key direct-api-secret was rejected",
+            "API key ******** was rejected",
+        ),
+        (
+            "encoded provider+password was rejected",
+            "encoded ******** was rejected",
+        ),
+        ("URL must use HTTP or HTTPS", "URL must use HTTP or HTTPS"),
+        (
+            "ordinary-provider-name and ordinary-field-value stay visible",
+            "ordinary-provider-name and ordinary-field-value stay visible",
+        ),
+        (
+            "request to https://indexer.invalid/check?apiKey=returned-key failed",
+            "request to https://indexer.invalid/check?apiKey=******** failed",
+        ),
+    ] {
+        assert_eq!(secrets.mask(message, true), expected);
+    }
 }
 
 #[test]
@@ -380,22 +319,6 @@ fn compound_sensitive_names_are_request_secrets() {
     secrets.sort();
 
     assert_eq!(secrets, ["pw", "s3cret"]);
-}
-
-#[test]
-fn source_less_test_all_masks_compound_sensitive_property_messages() {
-    let mut results = vec![ProviderTestAllResult {
-        id: 7,
-        is_valid: false,
-        failures: vec![ProviderValidationFailure {
-            property_name: "access_token".to_string(),
-            error_message: format!("plain validation secret: {SENTINEL}"),
-        }],
-    }];
-
-    redact_source_less_test_all_results(&mut results);
-
-    assert_eq!(results[0].failures[0].error_message, MASKED_VALUE);
 }
 
 #[test]
@@ -470,43 +393,6 @@ fn free_text_redaction_is_linear_on_hostile_inputs() {
         );
         assert!(matches!(redact_text(&input), Cow::Borrowed(_)));
     }
-}
-
-#[test]
-fn search_sized_result_redacts_quickly() {
-    let releases = (1..=100)
-        .map(|release| {
-            let download = format!(
-                "http://prowlarr:9696/1/download?apikey=k&link={}&file=Some.Show.S01E{release:02}",
-                "A".repeat(600)
-            );
-            let trackers = (1..=15).fold(String::new(), |mut trackers, tracker| {
-                write!(trackers, "&tr=http://tracker{tracker}.example:80/announce").unwrap();
-                trackers
-            });
-            serde_json::json!({
-                "title": format!("Some.Show.S01E{release:02}.1080p.WEB-DL.x264-GROUP"),
-                "guid": download,
-                "downloadUrl": download,
-                "infoUrl": format!("https://indexer.example/details/{}", "A".repeat(600)),
-                "magnetUrl": format!("magnet:?xt=urn:btih:{}&dn=x{trackers}", "f".repeat(40)),
-            })
-        })
-        .collect::<Vec<_>>();
-    let releases = serde_json::Value::Array(releases);
-
-    let start = Instant::now();
-    let redacted = Redacted::new(&releases).expect("redaction succeeds");
-    let elapsed = start.elapsed();
-
-    assert!(
-        elapsed < Duration::from_secs(1),
-        "search result: {} bytes took {elapsed:?}",
-        releases.to_string().len()
-    );
-    let redacted = redacted.as_value().to_string();
-    assert_eq!(redacted.matches("apikey=********").count(), 200);
-    assert!(!redacted.contains("apikey=k"));
 }
 
 /// Free-text redaction cases: a name, an input and its expected output.

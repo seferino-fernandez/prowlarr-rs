@@ -76,7 +76,7 @@ fn indexer_categories_render_nested_subcategories_as_json() {
 }
 
 #[test]
-fn indexer_stats_sends_its_filters_and_renders_redacted_json() {
+fn indexer_stats_sends_its_filters_and_renders_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/indexerstats")
@@ -130,8 +130,7 @@ fn indexer_stats_sends_its_filters_and_renders_redacted_json() {
         .stdout(
             contains("\"id\": 9")
                 .and(contains("\"numberOfQueries\": 12"))
-                .and(contains("apikey=********"))
-                .and(contains(SENTINEL).not()),
+                .and(contains(format!("apikey={SENTINEL}"))),
         );
 }
 

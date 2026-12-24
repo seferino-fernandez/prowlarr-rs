@@ -44,8 +44,14 @@ what happens:
 Collections come back as `{ items, count }`; paged reads (history and logs)
 add `page`, `page_size` and `total_records`. List tools for large records
 return compact summaries unless called with `verbose: true`; get tools always
-return the full record. Every result is redacted, and every tool advertises
-an output schema describing what it returns.
+return the full record. Every tool advertises an output schema describing what
+it returns.
+
+Results are what Prowlarr returned, unmasked: `prowlarr_get_host_config`
+includes the API key and passwords, and release download links carry the API
+key. Connect only clients you trust with those credentials. Prowlarr itself
+sends `********` for the provider secrets it hides, and keeps the stored value
+when an update sends that back.
 
 ## Read-only mode
 
@@ -113,9 +119,9 @@ service.
 
 Clients receive the complete tool catalog through `tools/list` by default;
 read-only mode limits it to explicitly read-only tools. Results are
-structured JSON with recursive credential redaction and a configurable byte
-budget. Release grabs, provider tests, provider actions, process control, and
-delete operations can produce external side effects.
+structured JSON with a configurable byte budget. Release grabs, provider
+tests, provider actions, process control, and delete operations can produce
+external side effects.
 
 ## Shell completions
 

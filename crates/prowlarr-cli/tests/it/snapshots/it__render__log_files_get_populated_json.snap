@@ -6,7 +6,7 @@ expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
   "filename": "prowlarr.txt",
   "lines": [
     "2026-07-15 19:20:30.0|Info|Bootstrap|Starting Prowlarr",
-    "2026-07-15 19:20:31.0|Warn|Auth|apikey=******** rejected"
+    "2026-07-15 19:20:31.0|Warn|Auth|apikey=0123456789abcdef rejected"
   ]
 }
 ---END---

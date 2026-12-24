@@ -3,5 +3,5 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
 fields.0.name,fields.0.privacy,fields.0.value,fields.1.name,fields.1.privacy,fields.1.value,id,implementation,name,sync_level,tags
-baseUrl,normal,http://sonarr:8989,apiKey,apiKey,********,3,Sonarr,Sonarr,fullSync,"1, 2"
+baseUrl,normal,http://sonarr:8989,apiKey,apiKey,test-key,3,Sonarr,Sonarr,fullSync,"1, 2"
 ---END---

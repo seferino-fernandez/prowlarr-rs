@@ -13,7 +13,7 @@ use crate::common::{API_KEY, client_for, json_body, query};
 use prowlarr_core::client::{BulkProvider, ProviderResource, Resource};
 use prowlarr_core::models::{
     AppProfile, Application, ApplicationBulk, DownloadClient, DownloadClientBulk, Indexer,
-    IndexerBulk, IndexerProxy, Notification, Tag, UnknownFields,
+    IndexerBulk, IndexerProxy, Notification, Tag,
 };
 use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
 use prowlarr_core::{Error, ForceSave, ForceTest, Method, ProviderValidationFailure};
@@ -305,11 +305,11 @@ async fn exercise_test_all<R: ProviderResource>(routes: Routes) {
     }
 }
 
-/// Checks that a submitted body's secrets are scrubbed from test and action
-/// results, and that test-all masks sensitive property messages whole.
-async fn exercise_submitted_secret_scrubbing<R: ProviderResource>(routes: Routes) {
+/// Checks that test, action and test-all results are as Prowlarr sent them,
+/// even where they repeat a submitted secret.
+async fn exercise_results_as_sent<R: ProviderResource>(routes: Routes) {
     const SENTINEL: &str = "SENTINEL";
-    let body: R = serde_json::from_value(json!({"name": "Scrubbed", "apiKey": SENTINEL})).unwrap();
+    let body: R = serde_json::from_value(json!({"name": "Echoed", "apiKey": SENTINEL})).unwrap();
     let server = secret_echoes(routes, SENTINEL);
     let client = client_for(&server);
     let providers = client.providers::<R>();
@@ -318,29 +318,28 @@ async fn exercise_submitted_secret_scrubbing<R: ProviderResource>(routes: Routes
     assert!(!tested.is_valid);
     assert_eq!(
         tested.failures,
-        [failure_of("ApiKey", "invalid credential ********")]
+        [failure_of("ApiKey", "invalid credential SENTINEL")]
     );
-    // `attemptedValue` is never decoded, so the result cannot carry it.
-    let serialized = serde_json::to_string(&tested).unwrap();
-    assert!(!serialized.contains("attemptedValue"), "{serialized}");
-    assert!(!serialized.contains(SENTINEL), "{serialized}");
+    // A failure's `Debug` output can reach a log, so it hides the message.
+    assert!(!format!("{tested:?}").contains(SENTINEL), "{tested:?}");
 
     let acted = providers.action("checkCredential", &body).await.unwrap();
     assert_eq!(
         acted.as_value(),
         &json!({
-            "errorMessage": "invalid credential ********",
-            "attemptedValue": "********",
+            "errorMessage": "invalid credential SENTINEL",
+            "attemptedValue": SENTINEL,
             "count": 2
         })
     );
+    assert!(!format!("{acted:?}").contains(SENTINEL), "{acted:?}");
 
     let results = providers.test_all().await.unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(
         results.first().unwrap().failures,
         [
-            failure_of("ApiKey", "********"),
+            failure_of("ApiKey", "plain sensitive validation: SENTINEL"),
             failure_of("BaseUrl", "URL must use HTTP or HTTPS"),
         ]
     );
@@ -608,8 +607,8 @@ macro_rules! provider_suite {
                 }
 
                 #[tokio::test]
-                async fn results_are_scrubbed_of_submitted_secrets() {
-                    exercise_submitted_secret_scrubbing::<$resource>(routes!($path)).await;
+                async fn results_are_returned_as_prowlarr_sent_them() {
+                    exercise_results_as_sent::<$resource>(routes!($path)).await;
                 }
 
                 #[tokio::test]
@@ -902,11 +901,6 @@ async fn combined_free_text_and_secret_ranges_preserve_api_error_key() {
     assert_eq!(api.message(), "password=********");
 }
 
-#[tokio::test]
-async fn encoded_overlapping_secret_ranges_mask_success_body() {
-    assert_success_body_masked("abb%62", &["ab", "bb"]).await;
-}
-
 /// A submitted body carrying two request secrets, in containment order.
 fn overlapping_request_secrets() -> DownloadClient {
     serde_json::from_value(json!({
@@ -943,52 +937,17 @@ async fn check_action(
     result
 }
 
-async fn assert_success_body_masked(text: &str, secrets: &[&str]) {
-    assert_success_body_output(text, secrets, "********").await;
-}
-
-async fn assert_success_body_output(text: &str, secrets: &[&str], expected: &str) {
-    let candidate = download_client_with_passwords(secrets);
-    let result = check_action(&candidate, &json!({"message": text})).await;
-    assert_eq!(result.as_value().get("message"), Some(&json!(expected)));
-}
-
 #[tokio::test]
-async fn request_secret_form_ranges_mask_success_body_self_overlap() {
-    assert_success_body_output("value=aaa%61", &["aa"], "value=********").await;
-}
+async fn an_action_result_keeps_the_keys_and_values_that_echo_a_secret() {
+    let response = json!({
+        "message": "upstream said Xhunter2Y was refused",
+        "outer": {"Xhunter2Y": "safe"}
+    });
 
-#[tokio::test]
-async fn request_secret_recreated_by_mask_in_success_body() {
-    for secrets in [["X", "a********b"], ["a********b", "X"]] {
-        assert_success_body_masked("aXb", &secrets).await;
-    }
-}
+    let result = check_action(&overlapping_request_secrets(), &response).await;
 
-#[tokio::test]
-async fn request_secret_union_masks_success_body_containment() {
-    let result = check_action(
-        &overlapping_request_secrets(),
-        &json!({"message": "upstream said Xhunter2Y was refused"}),
-    )
-    .await;
-
-    assert_eq!(
-        result.as_value().get("message"),
-        Some(&json!("upstream said ******** was refused"))
-    );
-}
-
-#[tokio::test]
-async fn success_keys_mask_request_secrets() {
-    let result = check_action(
-        &overlapping_request_secrets(),
-        &json!({"outer": {"Xhunter2Y": "safe"}}),
-    )
-    .await;
-
-    assert_eq!(result.as_value(), &json!({"outer": {"********": "safe"}}));
-    assert!(!result.as_value().to_string().contains("hunter2"));
+    assert_eq!(result.as_value(), &response);
+    assert!(!format!("{result:?}").contains("hunter2"));
 }
 
 #[tokio::test]
@@ -1024,57 +983,14 @@ async fn create_errors_mask_request_secrets() {
 }
 
 #[tokio::test]
-async fn update_unknown_fields_mask_request_secrets() {
+async fn an_updated_resource_is_returned_as_sent_and_its_debug_output_is_masked() {
     let server = InMemory::new();
     let candidate = overlapping_request_secrets();
     let mut response = to_json(&candidate);
     response["id"] = json!(7);
-    response["Xhunter2Y"] = json!("safe");
-    response["hunter2"] = json!("later collision");
-    response["note"] = json!("upstream said Xhunter2Y was fine");
+    response["passkey"] = json!("Xhunter2Y");
+    response["note"] = json!(format!("echo {API_KEY} and Xhunter2Y"));
     response["nested"] = json!([{"Xhunter2Y": "prefix hunter2 suffix"}]);
-    server.respond_json(Method::PUT, DOWNLOAD_CLIENT.item, 200, &response);
-
-    let mut saved = client_for(&server)
-        .download_clients()
-        .update(typed_id::<DownloadClient>(7), &candidate, ForceSave::No)
-        .await
-        .unwrap();
-
-    assert_only_request(
-        &server,
-        &Method::PUT,
-        "/api/v1/downloadclient/7",
-        &[("forceSave", "false")],
-        Some(&to_json(&candidate)),
-    );
-    assert_eq!(
-        to_json(&saved.extra),
-        json!({
-            "********": "safe",
-            "note": "upstream said ******** was fine",
-            "nested": [{"********": "prefix ******** suffix"}]
-        })
-    );
-    assert!(!to_json(&saved.extra).to_string().contains("hunter2"));
-    assert!(!format!("{saved:?}").contains("hunter2"));
-    assert!(
-        !serde_json::to_string(&prowlarr_core::redact::Redacted::new(&saved).unwrap())
-            .unwrap()
-            .contains("hunter2")
-    );
-    let mut plain: DownloadClient = serde_json::from_value(response).unwrap();
-    saved.extra = UnknownFields::default();
-    plain.extra = UnknownFields::default();
-    assert_eq!(saved, plain);
-}
-
-#[tokio::test]
-async fn update_unknown_fields_mask_api_key() {
-    let server = InMemory::new();
-    let candidate = resource::<DownloadClient>(Some(7));
-    let mut response = to_json(&candidate);
-    response["note"] = json!(format!("echo {API_KEY}"));
     server.respond_json(Method::PUT, DOWNLOAD_CLIENT.item, 200, &response);
 
     let saved = client_for(&server)
@@ -1090,13 +1006,14 @@ async fn update_unknown_fields_mask_api_key() {
         &[("forceSave", "false")],
         Some(&to_json(&candidate)),
     );
-    assert!(!to_json(&saved.extra).to_string().contains(API_KEY));
-    assert!(
-        !serde_json::to_string(&prowlarr_core::redact::Redacted::new(&saved).unwrap())
-            .unwrap()
-            .contains(API_KEY)
-    );
-    assert_eq!(saved.extra.get("note"), Some(&json!("echo ********")));
+    assert_eq!(to_json(&saved), response);
+    let debug = format!("{saved:?}");
+    for key in ["passkey", "note", "nested"] {
+        let masked = format!(r#""{key}": String("********")"#);
+        assert!(debug.contains(&masked), "{debug}");
+    }
+    assert!(!debug.contains(API_KEY), "{debug}");
+    assert!(!debug.contains("hunter2"), "{debug}");
 }
 
 #[tokio::test]
@@ -1151,40 +1068,6 @@ async fn provider_saves_without_secret_echo_preserve_response() {
     }
 }
 
-#[tokio::test]
-async fn create_scrubs_only_unknown_fields() {
-    let server = InMemory::new();
-    let candidate = overlapping_request_secrets();
-    let mut response = to_json(&candidate);
-    response["id"] = json!(7);
-    response["name"] = json!("upstream named Xhunter2Y");
-    response["note"] = json!("upstream said Xhunter2Y was fine");
-    server.respond_json(Method::POST, DOWNLOAD_CLIENT.collection, 201, &response);
-
-    let mut saved = client_for(&server)
-        .download_clients()
-        .create(&candidate, ForceSave::No)
-        .await
-        .unwrap();
-
-    assert_only_request(
-        &server,
-        &Method::POST,
-        "/api/v1/downloadclient",
-        &[("forceSave", "false")],
-        Some(&to_json(&candidate)),
-    );
-    assert_eq!(
-        saved.extra.get("note"),
-        Some(&json!("upstream said ******** was fine"))
-    );
-    assert_eq!(saved.name.as_deref(), Some("upstream named Xhunter2Y"));
-    let mut plain: DownloadClient = serde_json::from_value(response).unwrap();
-    saved.extra = UnknownFields::default();
-    plain.extra = UnknownFields::default();
-    assert_eq!(saved, plain);
-}
-
 /// Runs an unforced download-client test of `candidate` against a server
 /// answering 400 with `failures`, and returns the test's result.
 async fn rejected_test(
@@ -1209,44 +1092,23 @@ async fn rejected_test(
 }
 
 #[tokio::test]
-async fn provider_property_names_mask_request_secrets() {
+async fn a_failed_test_keeps_the_names_and_messages_that_echo_a_secret() {
     let result = rejected_test(
         &overlapping_request_secrets(),
         &json!([
             {"propertyName": "Xhunter2Y", "errorMessage": "safe"},
-            {"propertyName": "prefix hunter2 suffix", "errorMessage": "safe"},
-            {"propertyName": "BaseUrl", "errorMessage": "safe"}
+            {"propertyName": "BaseUrl", "errorMessage": "upstream said Xhunter2Y was refused"}
         ]),
     )
     .await;
 
     assert!(!result.is_valid);
     assert_eq!(
-        result
-            .failures
-            .iter()
-            .map(|failure| failure.property_name.as_str())
-            .collect::<Vec<_>>(),
-        ["********", "prefix ******** suffix", "BaseUrl"]
-    );
-    assert!(!format!("{result:?}").contains("hunter2"));
-}
-
-#[tokio::test]
-async fn request_secret_union_masks_provider_test_containment() {
-    let result = rejected_test(
-        &overlapping_request_secrets(),
-        &json!([{
-            "propertyName": "BaseUrl",
-            "errorMessage": "upstream said Xhunter2Y was refused"
-        }]),
-    )
-    .await;
-
-    assert!(!result.is_valid);
-    assert_eq!(
-        result.failures.first().unwrap().error_message,
-        "upstream said ******** was refused"
+        result.failures,
+        [
+            failure_of("Xhunter2Y", "safe"),
+            failure_of("BaseUrl", "upstream said Xhunter2Y was refused"),
+        ]
     );
 }
 
@@ -1266,61 +1128,15 @@ async fn request_secret_union_masks_plain_text_api_containment() {
 
 #[tokio::test]
 async fn compound_sensitive_names_register_request_secrets() {
-    let server = InMemory::new();
     let candidate: DownloadClient = serde_json::from_value(json!({
         "name": "Sample", "implementation": "Sample", "client_secret_token": "s3cret"
     }))
     .unwrap();
-    server.respond_json(
-        Method::POST,
-        DOWNLOAD_CLIENT.test,
-        400,
-        &json!([{
-            "propertyName": "BaseUrl",
-            "errorMessage": "upstream said s3cret was refused"
-        }]),
-    );
-    server.respond_json(
-        Method::POST,
-        DOWNLOAD_CLIENT.action,
-        200,
-        &json!({"message": "echo s3cret"}),
-    );
-    let client = client_for(&server);
 
-    let tested = client
-        .download_clients()
-        .test(&candidate, ForceTest::No)
-        .await
-        .unwrap();
-    let acted = client
-        .download_clients()
-        .action("check", &candidate)
-        .await
-        .unwrap();
+    let error = test_error_for(&candidate, "upstream said s3cret was refused").await;
 
-    assert_eq!(
-        tested.failures.first().unwrap().error_message,
-        "upstream said ******** was refused"
-    );
-    assert_eq!(
-        acted.as_value().get("message"),
-        Some(&json!("echo ********"))
-    );
-    let candidate = to_json(&candidate);
-    let requests: [PreparedRequest; 2] = server.requests().try_into().unwrap();
-    assert_request(
-        &requests[0],
-        &Method::POST,
-        "/api/v1/downloadclient/test",
-        &[("forceTest", "false")],
-        Some(&candidate),
-    );
-    assert_request(
-        &requests[1],
-        &Method::POST,
-        "/api/v1/downloadclient/action/check",
-        &[],
-        Some(&candidate),
-    );
+    let Error::Api(api) = error else {
+        panic!("expected Api, got {error:?}");
+    };
+    assert_eq!(api.message(), "upstream said ******** was refused");
 }

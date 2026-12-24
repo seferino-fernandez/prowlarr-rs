@@ -10,6 +10,7 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use super::ProwlarrClient;
 use super::request::RequestBody;
@@ -19,10 +20,8 @@ use crate::models::{DownloadClientConfig, HostConfig, UiConfig};
 use crate::{Error, Result};
 
 mod sealed {
-    /// Seals [`super::ConfigSingleton`]. A config is decoded like every other
-    /// success body, so the request's secrets are masked in its unknown
-    /// fields.
-    pub trait Sealed: crate::models::SuccessBody {
+    /// Seals [`super::ConfigSingleton`].
+    pub trait Sealed {
         /// `/api/v1/config/{PATH}`, spelled out so tracing and
         /// deserialization errors name the concrete route.
         const ROUTE: &'static str;
@@ -38,7 +37,7 @@ mod sealed {
 ///
 /// The trait is sealed: only [`HostConfig`], [`UiConfig`], and
 /// [`DownloadClientConfig`] implement it.
-pub trait ConfigSingleton: sealed::Sealed + Serialize + Send + Sync {
+pub trait ConfigSingleton: sealed::Sealed + Serialize + DeserializeOwned + Send + Sync {
     /// Route segment after `/api/v1/config/`, such as `host` or `ui`.
     const PATH: &'static str;
 }
@@ -173,8 +172,7 @@ impl<C: ConfigSingleton> ConfigHandle<'_, C> {
     ///
     /// `PUT /api/v1/config/{PATH}/{id}`
     ///
-    /// Request secrets are masked in error bodies and in the returned
-    /// config's unknown fields.
+    /// Request secrets are masked in error bodies, not in the returned config.
     ///
     /// # Errors
     ///

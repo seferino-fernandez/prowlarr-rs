@@ -100,15 +100,12 @@ impl schemars::JsonSchema for Receipt {
 
 #[cfg(test)]
 mod tests {
-    use prowlarr_core::redact::Redacted;
     use serde_json::json;
 
     use super::Receipt;
 
     fn json(receipt: &Receipt) -> serde_json::Value {
-        Redacted::new(receipt)
-            .expect("a receipt redacts")
-            .into_value()
+        serde_json::to_value(receipt).expect("a receipt serializes")
     }
 
     #[test]

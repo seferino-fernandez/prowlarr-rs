@@ -1,4 +1,4 @@
-//! Redacted command results and the CLI's single output boundary.
+//! Command results and the CLI's single output boundary.
 
 mod card;
 mod cell;

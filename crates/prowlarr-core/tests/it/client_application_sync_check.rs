@@ -5,7 +5,6 @@ use std::time::Duration;
 use crate::common::{client_for, json_body, query};
 use prowlarr_core::client::{ApplicationSyncCheckOptions, ApplicationSyncRequest};
 use prowlarr_core::models::{ApplicationSyncLevel, CommandStatus};
-use prowlarr_core::redact::MASKED_VALUE;
 use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
 use prowlarr_core::{CommandWaitOptions, Method};
 use serde_json::{Value, json};
@@ -233,7 +232,7 @@ async fn eligibility_follows_sync_level_and_shared_tags_over_enabled_indexers() 
 }
 
 #[tokio::test]
-async fn validation_failures_in_a_400_test_all_body_are_redacted_invalid_results() {
+async fn validation_failures_in_a_400_test_all_body_are_invalid_results_as_sent() {
     let server = InMemory::new();
     queue_configuration(
         &server,
@@ -283,12 +282,11 @@ async fn validation_failures_in_a_400_test_all_body_are_redacted_invalid_results
     assert_eq!(
         messages,
         [
-            "Unable to connect to Radarr",
-            MASKED_VALUE,
-            "request to https://radarr.invalid/api?apikey=******** failed",
+            "Unable to connect to Radarr".to_string(),
+            format!("rejected {SENTINEL}"),
+            format!("request to https://radarr.invalid/api?apikey={SENTINEL} failed"),
         ]
     );
-    assert!(!serde_json::to_string(&report).unwrap().contains(SENTINEL));
 }
 
 #[tokio::test(start_paused = true)]

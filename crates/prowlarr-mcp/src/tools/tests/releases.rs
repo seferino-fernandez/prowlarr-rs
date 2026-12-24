@@ -11,7 +11,6 @@ mod tests {
     use prowlarr_core::models::{IndexerId, Offset, SearchLimit, SearchType};
     use serde_json::{Value, json};
 
-    const SENTINEL_KEY: &str = "sentinel-release-api-key";
     const SENTINEL_URL: &str =
         "https://indexer.invalid/download?apikey=sentinel-release-api-key&release=ubuntu";
 
@@ -68,7 +67,7 @@ mod tests {
     }
 
     #[tokio::test]
-    pub(super) async fn release_tools_route_and_redact_search_and_grab_results() {
+    pub(super) async fn release_tools_route_and_return_working_download_links() {
         let server = Upstream::new();
         Mock::given(Method::GET, "/api/v1/search")
             .respond_with(Reply::new(200).json([release("search-result")]))
@@ -123,10 +122,8 @@ mod tests {
         assert_eq!(bulk["items"][0]["guid"], "bulk-second");
         assert_eq!(bulk["items"][1]["guid"], "bulk-first");
 
-        for result in [searched, grabbed, bulk] {
-            let rendered = result.to_string();
-            assert!(!rendered.contains(SENTINEL_URL), "URL leaked: {rendered}");
-            assert!(!rendered.contains(SENTINEL_KEY), "key leaked: {rendered}");
+        for release in [&searched["items"][0], &grabbed, &bulk["items"][0]] {
+            assert_eq!(release["downloadUrl"], SENTINEL_URL, "{release}");
         }
     }
 
@@ -206,14 +203,14 @@ mod tests {
 pub(super) const COVERAGE: Coverage = &[
     (
         "prowlarr_search_releases",
-        tests::release_tools_route_and_redact_search_and_grab_results,
+        tests::release_tools_route_and_return_working_download_links,
     ),
     (
         "prowlarr_grab_release",
-        tests::release_tools_route_and_redact_search_and_grab_results,
+        tests::release_tools_route_and_return_working_download_links,
     ),
     (
         "prowlarr_grab_releases",
-        tests::release_tools_route_and_redact_search_and_grab_results,
+        tests::release_tools_route_and_return_working_download_links,
     ),
 ];

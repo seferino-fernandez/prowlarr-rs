@@ -438,7 +438,7 @@ fn instructions_are_short_cross_cutting_rules_that_name_no_tool() {
     for rule in [
         "IDs are positive integers",
         "`verbose: true`",
-        "`********` is the masked value",
+        "Prowlarr itself sends `********`",
         "may ask for confirmation",
         "read-only mode",
         "`response_too_large`",

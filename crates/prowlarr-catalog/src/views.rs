@@ -1,4 +1,4 @@
-//! The catalogue's table and CSV views over redacted JSON.
+//! The catalogue's table and CSV views over JSON output.
 //!
 //! Views that only pick keys are column declarations; the few views with
 //! custom logic are row functions.

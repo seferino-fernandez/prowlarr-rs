@@ -384,7 +384,7 @@ mod sync_check_tests {
     }
 
     #[tokio::test]
-    async fn check_without_sync_reports_tag_eligibility_and_redacted_tests_without_a_command() {
+    async fn check_without_sync_reports_tag_eligibility_and_tests_without_a_command() {
         let server = Upstream::new();
         mount_configuration(&server);
         Mock::given(Method::POST, "/api/v1/command")
@@ -421,20 +421,21 @@ mod sync_check_tests {
                 "validationFailures": [
                     {
                         "propertyName": "ApiKey",
-                        "errorMessage": "********"
+                        "errorMessage": format!("rejected {SENTINEL}")
                     },
                     {
                         "propertyName": "BaseUrl",
-                        "errorMessage": "request to https://radarr.invalid/api?apikey=******** failed"
+                        "errorMessage": format!(
+                            "request to https://radarr.invalid/api?apikey={SENTINEL} failed"
+                        )
                     }
                 ]
             })
         );
-        assert!(!report.to_string().contains(SENTINEL));
     }
 
     #[tokio::test]
-    pub(super) async fn check_with_sync_queues_one_sync_and_returns_the_redacted_final_command() {
+    pub(super) async fn check_with_sync_queues_one_sync_and_returns_the_final_command() {
         let server = Upstream::new();
         mount_configuration(&server);
         Mock::given(Method::POST, "/api/v1/command")
@@ -460,9 +461,8 @@ mod sync_check_tests {
         assert_eq!(report["sync"]["status"], "completed");
         assert_eq!(
             report["sync"]["message"],
-            "synced via https://radarr.invalid/api?apikey=********"
+            format!("synced via https://radarr.invalid/api?apikey={SENTINEL}")
         );
-        assert!(!report.to_string().contains(SENTINEL));
     }
 
     #[tokio::test]
@@ -638,6 +638,6 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "prowlarr_check_application_sync",
-        sync_check_tests::check_with_sync_queues_one_sync_and_returns_the_redacted_final_command,
+        sync_check_tests::check_with_sync_queues_one_sync_and_returns_the_final_command,
     ),
 ];

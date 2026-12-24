@@ -3,10 +3,10 @@
 use std::future::Future;
 
 use prowlarr_core::ProwlarrClient;
-use prowlarr_core::redact::Redacted;
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::{Failure, Operation};
 
@@ -29,7 +29,7 @@ pub trait McpOperation: Operation {
     /// Shapes the shared output into the tool result.
     fn result(output: Self::Output, shape: Self::Shape) -> Self::Result;
 
-    /// Runs the tool and redacts its shaped result once.
+    /// Runs the tool and serializes its shaped result to JSON.
     ///
     /// # Errors
     ///
@@ -38,11 +38,11 @@ pub trait McpOperation: Operation {
     fn handle_tool(
         client: &ProwlarrClient,
         args: Self::Args,
-    ) -> impl Future<Output = Result<Redacted<Self::Result>, Failure>> + Send {
+    ) -> impl Future<Output = Result<Value, Failure>> + Send {
         async move {
             let (params, shape) = Self::params(args)?;
             let output = Self::call(client, params).await?;
-            Ok(Redacted::new(&Self::result(output, shape))?)
+            Ok(serde_json::to_value(Self::result(output, shape))?)
         }
     }
 }

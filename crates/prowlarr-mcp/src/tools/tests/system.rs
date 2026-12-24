@@ -5,7 +5,6 @@ mod tests {
         Mock, Reply, Upstream, assert_sent, call_tool, method_named, structured, tool, tools_for,
     };
     use prowlarr_core::Method;
-    use prowlarr_core::redact::MASKED_VALUE;
     use serde_json::json;
 
     #[tokio::test]
@@ -172,7 +171,7 @@ mod tests {
     }
 
     #[tokio::test]
-    pub(super) async fn host_config_tool_masks_every_credential_in_structured_and_text_content() {
+    pub(super) async fn host_config_tool_returns_every_credential_in_structured_and_text_content() {
         const SENTINEL: &str = "host-secret-sentinel";
         let server = Upstream::new();
         Mock::given(Method::GET, "/api/v1/config/host")
@@ -196,14 +195,7 @@ mod tests {
         let text = serde_json::to_string(&result.content).expect("content serializes");
         let host = structured(result);
 
-        assert!(
-            !text.contains(SENTINEL),
-            "text content leaked a secret: {text}"
-        );
-        assert!(
-            !host.to_string().contains(SENTINEL),
-            "structured content leaked a secret: {host}"
-        );
+        assert_eq!(text.matches(SENTINEL).count(), 5, "{text}");
         for secret in [
             "password",
             "passwordConfirmation",
@@ -211,7 +203,7 @@ mod tests {
             "sslCertPassword",
             "proxyPassword",
         ] {
-            assert_eq!(host[secret], MASKED_VALUE, "{secret}");
+            assert_eq!(host[secret], SENTINEL, "{secret}");
         }
         assert_eq!(host["username"], "admin");
         assert_eq!(host["proxyUsername"], "proxy-user");
@@ -294,6 +286,6 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "prowlarr_get_host_config",
-        tests::host_config_tool_masks_every_credential_in_structured_and_text_content,
+        tests::host_config_tool_returns_every_credential_in_structured_and_text_content,
     ),
 ];

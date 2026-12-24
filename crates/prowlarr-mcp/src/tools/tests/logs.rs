@@ -122,7 +122,7 @@ mod tests {
         assert_eq!(page["items"][0]["logger"], "HttpClient");
         assert_eq!(
             page["items"][0]["message"],
-            "GET http://operator:********@tracker.invalid/api"
+            format!("GET http://operator:{SECRET}@tracker.invalid/api")
         );
 
         let files = structured(call_tool(&tools, "prowlarr_list_log_files", json!({})).await);
@@ -229,7 +229,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_log_file_masks_a_url_credential_in_file_text() {
+    async fn get_log_file_returns_the_last_lines_as_prowlarr_wrote_them() {
         let server = Upstream::new();
         mount_log_file(
             &server,
@@ -250,14 +250,15 @@ mod tests {
 
         assert_eq!(
             file["lines"],
-            json!(["Warn|HttpClient|GET https://operator:********@tracker.invalid/api"])
+            json!([format!(
+                "Warn|HttpClient|GET https://operator:{SECRET}@tracker.invalid/api"
+            )])
         );
         assert_eq!(file["truncated"], true);
-        assert!(!file.to_string().contains(SECRET));
     }
 
     #[tokio::test]
-    async fn get_log_file_redacts_each_line_on_its_own_and_keeps_every_line() {
+    async fn get_log_file_keeps_every_line_unchanged() {
         let server = Upstream::new();
         mount_log_file(
             &server,
@@ -286,7 +287,7 @@ mod tests {
             json!({
                 "filename": "prowlarr.txt",
                 "lines": [
-                    "a|Debug|Api|[GET] /api/v1/system/status?apikey=******** 200.OK (3 ms)",
+                    "a|Debug|Api|[GET] /api/v1/system/status?apikey=(removed): 200.OK (3 ms)",
                     "b|Info|Bootstrap|Second line",
                     "c|Info|Bootstrap|Third line"
                 ],
@@ -304,35 +305,9 @@ mod tests {
         );
         assert_eq!(
             rotated["lines"],
-            json!(["x|see ?x=1", "y|GET /api/v1/indexer?apikey=********&t=1"])
+            json!(["x|see ?x=1", "y|GET /api/v1/indexer?apikey=SECRET3&t=1"])
         );
         assert_eq!(rotated["truncated"], false);
-        assert!(!rotated.to_string().contains("SECRET3"));
-    }
-
-    #[tokio::test]
-    async fn get_log_file_redacts_each_line_separately() {
-        let server = Upstream::new();
-        mount_log_file(&server, "token: S\nAuthorization:\nnext".to_string());
-        let tools = tools_for(&server);
-
-        let file = structured(
-            call_tool(
-                &tools,
-                "prowlarr_get_log_file",
-                json!({ "filename": "prowlarr.txt" }),
-            )
-            .await,
-        );
-
-        assert_eq!(
-            file,
-            json!({
-                "filename": "prowlarr.txt",
-                "lines": ["token: ********", "Authorization:", "next"],
-                "truncated": false
-            })
-        );
     }
 
     #[tokio::test]

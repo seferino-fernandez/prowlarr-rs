@@ -98,9 +98,8 @@ impl<R: ProviderResource> Resources<'_, R> {
     /// `POST /api/v1/{PATH}/test?forceTest={force}`
     ///
     /// The SDK does not confirm or retry this external operation. HTTP 400 is
-    /// a typed negative test outcome rather than an error. Every secret the
-    /// submitted body carries, and the API key, are scrubbed from the
-    /// returned validation messages.
+    /// a typed negative test outcome rather than an error. Its validation
+    /// messages are as Prowlarr sent them and can repeat a submitted value.
     ///
     /// # Errors
     ///
@@ -133,9 +132,7 @@ impl<R: ProviderResource> Resources<'_, R> {
     /// `POST /api/v1/{PATH}/testall`
     ///
     /// The SDK does not confirm or retry these external operations. HTTP 400
-    /// result arrays are typed negative test outcomes rather than errors. With
-    /// no submitted body to name the exact secrets, the message of every
-    /// failure on a sensitive property, such as `ApiKey`, is masked whole.
+    /// result arrays are typed negative test outcomes rather than errors.
     ///
     /// # Errors
     ///
@@ -168,9 +165,8 @@ impl<R: ProviderResource> Resources<'_, R> {
     /// `POST /api/v1/{PATH}/action/{name}`
     ///
     /// `name` is sent as one encoded path segment. The SDK does not confirm or
-    /// retry this external operation. Every secret the submitted body carries,
-    /// and the API key, are scrubbed from the string values and object keys of
-    /// the returned result.
+    /// retry this external operation. The result is as Prowlarr sent it and
+    /// can repeat a submitted value.
     ///
     /// # Errors
     ///

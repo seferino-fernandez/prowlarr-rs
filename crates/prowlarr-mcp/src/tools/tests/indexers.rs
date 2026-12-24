@@ -114,9 +114,8 @@ mod read_tests {
         assert_eq!(stats["id"], 9);
         assert_eq!(
             stats["hosts"][0]["host"],
-            "https://indexer.invalid/api?apikey=********"
+            format!("https://indexer.invalid/api?apikey={SENTINEL}")
         );
-        assert!(!stats.to_string().contains(SENTINEL));
 
         let categories =
             structured(call_tool(&tools, "prowlarr_list_indexer_categories", json!({})).await);
@@ -155,7 +154,7 @@ mod write_tests {
     const SENTINEL: &str = "sentinel-indexer-secret";
 
     #[tokio::test]
-    async fn update_keeps_unknown_fields_in_its_params_and_masks_an_unknown_api_key() {
+    async fn update_keeps_unknown_fields_in_its_params_and_its_result() {
         let server = Upstream::new();
         let body = json!({
             "id": 17,
@@ -190,9 +189,7 @@ mod write_tests {
             .await,
         );
 
-        assert_eq!(updated["futureIndexerSetting"], json!({"mode": "strict"}));
-        assert_eq!(updated["apiKey"], "********");
-        assert!(!updated.to_string().contains(SENTINEL));
+        assert_eq!(updated, body);
     }
 }
 
@@ -295,7 +292,7 @@ mod triage_tests {
     }
 
     #[tokio::test]
-    pub(super) async fn triage_routes_to_one_typed_redacted_verdict_per_indexer_without_testing() {
+    pub(super) async fn triage_routes_to_one_typed_verdict_per_indexer_without_testing() {
         let server = Upstream::new();
         mount_fixture(&server);
         let tools = tools_for(&server);
@@ -329,7 +326,7 @@ mod triage_tests {
         );
         assert_eq!(
             report["indexers"][1]["recentHistory"][0]["data"]["url"],
-            "https://indexer.invalid/api?apikey=********"
+            format!("https://indexer.invalid/api?apikey={SENTINEL}")
         );
         assert_eq!(
             report["healthChecks"],
@@ -340,7 +337,6 @@ mod triage_tests {
                 "wikiUrl": "https://wiki.servarr.com/prowlarr/system#indexers-are-unavailable-due-to-failures"
             }])
         );
-        assert!(!report.to_string().contains(SENTINEL));
     }
 
     #[tokio::test]
@@ -434,6 +430,6 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "prowlarr_triage_indexers",
-        triage_tests::triage_routes_to_one_typed_redacted_verdict_per_indexer_without_testing,
+        triage_tests::triage_routes_to_one_typed_verdict_per_indexer_without_testing,
     ),
 ];

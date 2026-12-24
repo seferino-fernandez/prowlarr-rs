@@ -32,12 +32,12 @@ where
 #[test]
 fn validation_failure_uses_upstream_field_names_and_ignores_attempted_value() {
     let failure: ProviderValidationFailure = deserialize(json!({
-        "propertyName": "ApiKey",
+        "propertyName": "sentinel-provider-secret",
         "errorMessage": "rejected sentinel-provider-secret",
         "attemptedValue": "sentinel-provider-secret"
     }));
 
-    assert_eq!(failure.property_name, "ApiKey");
+    assert_eq!(failure.property_name, "sentinel-provider-secret");
     assert_eq!(failure.error_message, "rejected sentinel-provider-secret");
     assert!(!format!("{failure:?}").contains("sentinel-provider-secret"));
 }

@@ -14,7 +14,7 @@ expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
     {
       "name": "apiKey",
       "privacy": "apiKey",
-      "value": "********"
+      "value": "secret-value"
     }
   ],
   "id": 5,

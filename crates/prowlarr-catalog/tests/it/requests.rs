@@ -1,9 +1,9 @@
 //! The exact requests of every catalogue operation, tested once here: the
 //! typed parameters of each operation send exactly this method, route, query
-//! and body, and its handler returns the redacted response.
+//! and body, and its handler returns the response unmasked.
 //!
 //! The adapters' tests cover only how argv or JSON become these parameters,
-//! and how the redacted output renders.
+//! and how the output renders.
 
 #![expect(
     clippy::expect_used,
@@ -63,7 +63,7 @@ fn every_catalogue_operation_has_a_request_row() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn every_row_sends_exactly_its_requests_and_returns_its_redacted_output() {
+async fn every_row_sends_exactly_its_requests_and_returns_its_output() {
     let mut failures = Vec::new();
     for row in table() {
         let id = row.id;
@@ -151,7 +151,7 @@ fn system_read_rows() -> Vec<Row> {
                     .respond(&json!({"id": 1, "apiKey": SENTINEL})),
             ],
         )
-        .at("/apiKey", json!("********")),
+        .at("/apiKey", json!(SENTINEL)),
         row::<system::Tasks>(
             || (),
             vec![
@@ -278,7 +278,9 @@ fn release_rows() -> Vec<Row> {
         )
         .at(
             "/0/downloadUrl",
-            json!("https://tracker.invalid/download?passkey=********"),
+            json!(format!(
+                "https://tracker.invalid/download?passkey={SENTINEL}"
+            )),
         ),
         row::<releases::Grab>(
             || decoded_release("one"),
@@ -289,7 +291,7 @@ fn release_rows() -> Vec<Row> {
             ],
         )
         .at("/guid", json!("one"))
-        .masks_the_sentinel(),
+        .keeps_the_sentinel(),
         row::<releases::GrabBulk>(
             || vec![decoded_release("one"), decoded_release("two")],
             vec![
@@ -299,7 +301,7 @@ fn release_rows() -> Vec<Row> {
             ],
         )
         .at("/1/guid", json!("two"))
-        .masks_the_sentinel(),
+        .keeps_the_sentinel(),
     ]
 }
 
@@ -480,13 +482,13 @@ fn provider_read_rows<K: Wire>() -> Vec<Row> {
                     .respond(&json!([provider(Some(7))])),
             ],
         )
-        .at("/0/fields/0/value", json!("********")),
+        .at("/0/fields/0/value", json!(SENTINEL)),
         row::<Get<K>>(
             || id::<K>("7"),
             vec![call(Method::GET, routes.item, path::<K>("/7")).respond(&provider(Some(7)))],
         )
         .at("/id", json!(7))
-        .masks_the_sentinel(),
+        .keeps_the_sentinel(),
         updates_keep_unknown_fields::<K>(),
         row::<Delete<K>>(
             || id::<K>("7"),
@@ -501,7 +503,7 @@ fn provider_read_rows<K: Wire>() -> Vec<Row> {
             ],
         )
         .at("/0/implementation", json!("Shared"))
-        .masks_the_sentinel(),
+        .keeps_the_sentinel(),
         row::<TestAll<K>>(
             || (),
             vec![
@@ -518,7 +520,7 @@ fn provider_read_rows<K: Wire>() -> Vec<Row> {
                     .respond(&json!({"options": [{"value": format!("apikey={SENTINEL}")}]})),
             ],
         )
-        .at("/options/0/value", json!("apikey=********")),
+        .at("/options/0/value", json!(format!("apikey={SENTINEL}"))),
     ]
 }
 
@@ -560,14 +562,14 @@ fn provider_write_rows<K: Wire>() -> Vec<Row> {
                 ],
             )
             .at("/isValid", json!(false))
-            .masks_the_sentinel(),
+            .keeps_the_sentinel(),
         );
     }
     rows
 }
 
 /// Top-level fields the model does not type, a credential among them, reach
-/// the wire unchanged and come back masked.
+/// the wire unchanged and come back unchanged.
 fn updates_keep_unknown_fields<K: Wire>() -> Row {
     let unknown = json!({
         "id": 17,
@@ -594,7 +596,7 @@ fn updates_keep_unknown_fields<K: Wire>() -> Row {
         ],
     )
     .at("/futureProviderSetting/mode", json!("strict"))
-    .at("/apiKey", json!("********"))
+    .at("/apiKey", json!(SENTINEL))
 }
 
 fn bulk_rows<K: Wire + BulkFamily>() -> Vec<Row> {
@@ -651,13 +653,13 @@ fn kind_keyed_read_rows<K: Wire>() -> Vec<Row> {
             ],
         )
         .at("/0/id", json!(7))
-        .masks_the_sentinel(),
+        .keeps_the_sentinel(),
         row::<GetProvider>(
             || (K::KIND, provider_id(7)),
             vec![call(Method::GET, routes.item, path::<K>("/7")).respond(&provider(Some(7)))],
         )
         .at("/id", json!(7))
-        .masks_the_sentinel(),
+        .keeps_the_sentinel(),
         row::<GetProviderSchema>(
             || K::KIND,
             vec![
@@ -666,7 +668,7 @@ fn kind_keyed_read_rows<K: Wire>() -> Vec<Row> {
             ],
         )
         .at("/0/implementation", json!("Shared"))
-        .masks_the_sentinel(),
+        .keeps_the_sentinel(),
     ]
 }
 
@@ -726,7 +728,7 @@ fn kind_keyed_write_rows<K: Wire>() -> Vec<Row> {
                     .respond(&json!({"options": [{"value": format!("apikey={SENTINEL}")}]})),
             ],
         )
-        .at("/options/0/value", json!("apikey=********")),
+        .at("/options/0/value", json!(format!("apikey={SENTINEL}"))),
     ]
 }
 
@@ -850,7 +852,6 @@ fn triage_row() -> Row {
         ],
     )
     .at("/indexers/0/id", json!(7))
-    .masks_the_sentinel()
 }
 
 fn application(id: i32, tags: &[i32]) -> Value {
@@ -880,8 +881,7 @@ fn application_rows() -> Vec<Row> {
     let mut rows = vec![
         row::<applications::SyncCheck>(ApplicationSyncCheckOptions::default, configuration())
             .at("/applications/0/eligibleIndexers/0/id", json!(10))
-            .at("/sync", Value::Null)
-            .masks_the_sentinel(),
+            .at("/sync", Value::Null),
     ];
     for force_sync in [true, false] {
         let mut calls = configuration();
@@ -1091,7 +1091,7 @@ fn command_rows() -> Vec<Row> {
                     .respond(&json!({"id": 42, "name": "Backup", "status": "started", "message": format!("apikey={SENTINEL}")})),
             ],
         )
-        .at("/message", json!("apikey=********")),
+        .at("/message", json!(format!("apikey={SENTINEL}"))),
     );
     rows
 }
@@ -1214,7 +1214,7 @@ fn log_rows() -> Vec<Row> {
         )
         .output(json!({
             "filename": "prowlarr.txt",
-            "lines": ["first line", "second apikey=********", "third"]
+            "lines": ["first line", format!("second apikey={SENTINEL}"), "third"]
         })),
     ]
 }

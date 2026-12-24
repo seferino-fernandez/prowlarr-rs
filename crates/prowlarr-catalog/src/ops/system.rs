@@ -78,7 +78,7 @@ impl Operation for Health {
     }
 }
 
-/// Shows the host configuration with credentials redacted.
+/// Shows the host configuration, its credentials included.
 pub struct HostConfig;
 
 impl Operation for HostConfig {
@@ -91,12 +91,12 @@ impl Operation for HostConfig {
         cli(
             "settings",
             "get",
-            "Show a settings section with credentials redacted",
+            "Show a settings section, including its credentials",
             views::HOST_CONFIG
         ),
         mcp(
             "prowlarr_get_host_config",
-            "Get the Prowlarr host configuration with every credential redacted"
+            "Get the Prowlarr host configuration, including its API key and passwords"
         ),
     );
 

@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::redact::PreparedSecrets;
+use crate::redact::MASKED_VALUE;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -16,7 +16,8 @@ use crate::redact::PreparedSecrets;
 /// The properties serialize back unchanged next to the typed fields, so a
 /// resource read from Prowlarr and saved again keeps them. They are not typed
 /// API: their names and values can change with the server version. `Debug`
-/// output masks credential-like values.
+/// output names them but masks every value, because Prowlarr can repeat a
+/// submitted secret in any of them.
 ///
 /// Resources fill this field only by deserialization, which never puts a
 /// property the resource models into it. There is deliberately no
@@ -50,15 +51,6 @@ use crate::redact::PreparedSecrets;
 pub struct UnknownFields(Map<String, Value>);
 
 impl UnknownFields {
-    /// Masks submitted secrets in kept properties without touching typed fields.
-    pub(crate) fn scrub_request_secrets(&mut self, secrets: &PreparedSecrets) {
-        let mut value = Value::Object(std::mem::take(&mut self.0));
-        secrets.scrub_json(&mut value);
-        if let Value::Object(properties) = value {
-            self.0 = properties;
-        }
-    }
-
     /// Returns the value kept for `key`, if any.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&Value> {
@@ -102,156 +94,9 @@ impl UnknownFields {
 
 impl std::fmt::Debug for UnknownFields {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut json = Value::Object(self.0.clone());
-        crate::redact::redact_json(&mut json);
-        formatter.debug_tuple("UnknownFields").field(&json).finish()
+        formatter
+            .debug_map()
+            .entries(self.0.keys().map(|key| (key, MASKED_VALUE)))
+            .finish()
     }
-}
-
-pub(crate) use self::sealed::{SuccessBody, Token};
-
-mod sealed {
-    use serde::Deserialize;
-    use serde::de::DeserializeOwned;
-    use serde_json::Value;
-
-    use super::UnknownFields;
-    use crate::models::{
-        AppProfile, Application, Backup, Command, CustomFilter, DevelopmentConfig, DownloadClient,
-        DownloadClientConfig, Health, History, HistoryPage, HostConfig, Indexer, IndexerCategory,
-        IndexerProxy, IndexerStats, IndexerStatus, LogFile, LogPage, Notification, Ping,
-        ProviderActionResult, Release, RestartResult, RestoreResult, ShutdownResult, SystemStatus,
-        Tag, TagDetails, Task, UiConfig, Update,
-    };
-    use crate::redact::PreparedSecrets;
-
-    /// Proof that a [`SuccessBody`] method is called from inside the crate.
-    ///
-    /// The type is reachable from a public bound, through
-    /// [`crate::client::ProviderResource`], but its field is crate-private and
-    /// no public item returns one, so code outside the crate cannot call a
-    /// method that takes it.
-    #[derive(Clone, Copy)]
-    pub struct Token(pub(crate) ());
-
-    /// A JSON success body the client decodes.
-    ///
-    /// Decoding masks the request's secrets in what the type keeps without
-    /// modelling it, and nowhere else: typed fields are never touched, so a
-    /// decoded resource saved back stays byte-identical. Every type the
-    /// client decodes implements this once, so no endpoint chooses a
-    /// scrubbing decoder. The trait is crate-private, but it is a supertrait
-    /// of the public [`crate::client::ProviderResource`]; every method takes a
-    /// [`Token`], which only the crate can build, so none is callable from
-    /// outside the crate.
-    pub trait SuccessBody: DeserializeOwned {
-        /// Decodes `bytes`, then masks `secrets` in the kept unknown fields.
-        ///
-        /// # Errors
-        ///
-        /// Returns the decoder error when `bytes` is not valid JSON for `Self`.
-        fn decode(
-            bytes: &[u8],
-            secrets: &PreparedSecrets,
-            token: Token,
-        ) -> serde_json::Result<Self> {
-            let mut body: Self = serde_json::from_slice(bytes)?;
-            body.visit_unknown_fields(&mut |fields| fields.scrub_request_secrets(secrets), token);
-            Ok(body)
-        }
-
-        /// Visits every [`UnknownFields`] the body keeps. Types that keep none
-        /// visit nothing.
-        fn visit_unknown_fields(
-            &mut self,
-            _visit: &mut dyn FnMut(&mut UnknownFields),
-            _token: Token,
-        ) {
-        }
-    }
-
-    impl<T: SuccessBody> SuccessBody for Vec<T> {
-        fn visit_unknown_fields(
-            &mut self,
-            visit: &mut dyn FnMut(&mut UnknownFields),
-            token: Token,
-        ) {
-            for item in self {
-                item.visit_unknown_fields(visit, token);
-            }
-        }
-    }
-
-    /// An action result is opaque JSON that the client does not model at all,
-    /// so the whole value is scrubbed, keys and string values at every depth.
-    impl SuccessBody for ProviderActionResult {
-        fn decode(
-            bytes: &[u8],
-            secrets: &PreparedSecrets,
-            _token: Token,
-        ) -> serde_json::Result<Self> {
-            let mut value: Value = serde_json::from_slice(bytes)?;
-            secrets.scrub_json(&mut value);
-            Self::deserialize(value)
-        }
-    }
-
-    macro_rules! keeps_unknown_fields {
-        ($($model:ty),* $(,)?) => {
-            $(
-                impl SuccessBody for $model {
-                    fn visit_unknown_fields(
-                        &mut self,
-                        visit: &mut dyn FnMut(&mut UnknownFields),
-                        _token: Token,
-                    ) {
-                        visit(&mut self.extra);
-                    }
-                }
-            )*
-        };
-    }
-
-    macro_rules! keeps_no_unknown_fields {
-        ($($model:ty),* $(,)?) => {
-            $(impl SuccessBody for $model {})*
-        };
-    }
-
-    keeps_unknown_fields!(
-        Application,
-        AppProfile,
-        CustomFilter,
-        DevelopmentConfig,
-        DownloadClient,
-        DownloadClientConfig,
-        HostConfig,
-        Indexer,
-        IndexerProxy,
-        Notification,
-        Tag,
-        UiConfig,
-    );
-
-    keeps_no_unknown_fields!(
-        Backup,
-        Command,
-        Health,
-        History,
-        HistoryPage,
-        IndexerCategory,
-        IndexerStats,
-        IndexerStatus,
-        LogFile,
-        LogPage,
-        Ping,
-        Release,
-        RestartResult,
-        RestoreResult,
-        ShutdownResult,
-        SystemStatus,
-        TagDetails,
-        Task,
-        Update,
-    );
 }

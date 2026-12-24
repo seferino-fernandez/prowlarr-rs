@@ -4,7 +4,6 @@ use prowlarr_core::models::{
     AppProfileId, ApplicationId, CommandId, DownloadClientId, Indexer, IndexerId, IndexerProxyId,
     NotificationId, TagId, TaskId,
 };
-use prowlarr_core::redact::Redacted;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
@@ -18,11 +17,11 @@ fn assert_rejected<T, E>(result: &Result<T, E>) {
 
 #[test]
 fn arrays_become_typed_item_count_objects() {
-    let list = Redacted::new(&Items::from(vec![json!({ "id": 1 }), json!({ "id": 2 })]))
-        .expect("list redaction succeeds");
+    let list = serde_json::to_value(Items::from(vec![json!({ "id": 1 }), json!({ "id": 2 })]))
+        .expect("list serializes");
     assert_eq!(
-        list.as_value(),
-        &json!({ "items": [{ "id": 1 }, { "id": 2 }], "count": 2 })
+        list,
+        json!({ "items": [{ "id": 1 }, { "id": 2 }], "count": 2 })
     );
 }
 

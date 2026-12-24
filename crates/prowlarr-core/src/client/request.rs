@@ -6,7 +6,7 @@
 //! client's transport sends. It serializes a request body once and collects
 //! the request's secrets from that serialized value. [`Response`] carries
 //! those secrets and maps status codes and response bodies into the crate's
-//! redacted error model and typed success values.
+//! redacted error model and typed success values, which are not masked.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -21,12 +21,8 @@ use crate::error::{
 };
 use crate::models::{
     BackupUpload, ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
-    SuccessBody, SuccessBodyToken,
 };
-use crate::redact::{
-    PreparedSecrets, redact_source_less_test_all_results, scrub_provider_test_all_results,
-    scrub_provider_test_result, source_secrets,
-};
+use crate::redact::{PreparedSecrets, source_secrets};
 use crate::{Method, Result, SecretString};
 
 /// One query pair, sent in order after any earlier pairs.
@@ -105,10 +101,9 @@ const MAX_ERROR_BODY_BYTES: usize = MAX_ERROR_MESSAGE_BYTES;
 ///
 /// Endpoint modules choose one success decoder - JSON, empty, or text -
 /// while this type handles authentication, rate limiting, bounded error bodies,
-/// request-secret scrubbing, and deserialization context consistently. Every
-/// decoder applies the request's secrets to error bodies, deserialization
-/// context and provider test results, and the JSON decoder to the unknown
-/// fields of the decoded value; no endpoint chooses how.
+/// request-secret masking, and deserialization context consistently. Every
+/// decoder masks the request's secrets in error bodies and deserialization
+/// context, and none changes a success value; no endpoint chooses how.
 pub(super) struct Response {
     raw: RawResponse,
     route: &'static str,
@@ -133,40 +128,19 @@ impl Response {
         self
     }
 
-    /// Decodes a successful response as JSON, masking the request's secrets in
-    /// the unknown fields the decoded value keeps.
+    /// Decodes a successful response as JSON, without masking any value.
     ///
     /// # Errors
     ///
     /// Returns [`Error::Deserialization`] when a successful body is not valid
     /// JSON for `T`. Also returns an authentication, rate-limit, or API error
     /// when the response status cannot be accepted.
-    pub(super) fn json<T: SuccessBody>(self) -> Result<T> {
-        let route = self.route;
-        let secrets = self.secrets.clone();
-        let bytes = self.bytes()?;
-        T::decode(&bytes, &secrets, SuccessBodyToken(())).map_err(|source| Error::Deserialization {
-            endpoint: route,
-            source: DeserializationError::from_serde(&source, &secrets),
-        })
-    }
-
-    /// Decodes a successful response as JSON into any `T`, keeping unknown
-    /// fields as sent.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Deserialization`] when a successful body is not valid
-    /// JSON for `T`. Also returns an authentication, rate-limit, or API error
-    /// when the response status cannot be accepted.
-    pub(super) fn decode<T: DeserializeOwned>(self) -> Result<T> {
-        let route = self.route;
-        let secrets = self.secrets.clone();
-        let bytes = self.bytes()?;
-        serde_json::from_slice(&bytes).map_err(|source| Error::Deserialization {
-            endpoint: route,
-            source: DeserializationError::from_serde(&source, &secrets),
-        })
+    pub(super) fn json<T: DeserializeOwned>(self) -> Result<T> {
+        if self.is_success() {
+            self.json_body()
+        } else {
+            Err(self.into_error())
+        }
     }
 
     /// Returns a successful response body as sent.
@@ -195,9 +169,8 @@ impl Response {
 
     /// Decodes a successful response as lossily decoded UTF-8 text.
     ///
-    /// The request's secrets are applied to an error body. A successful text
-    /// body, such as a log file, is returned as sent: only a typed decode
-    /// scrubs a success body, and only in its unknown fields.
+    /// The request's secrets are masked in an error body. A successful text
+    /// body, such as a log file, is returned as sent.
     ///
     /// # Errors
     ///
@@ -214,11 +187,8 @@ impl Response {
             return Ok(ProviderTestResult::valid());
         }
         if self.raw.status == BAD_REQUEST {
-            let secrets = self.secrets.clone();
             let failures: Vec<ProviderValidationFailure> = self.json_body()?;
-            let mut result = ProviderTestResult::invalid(failures);
-            scrub_provider_test_result(&mut result, &secrets);
-            return Ok(result);
+            return Ok(ProviderTestResult::invalid(failures));
         }
         Err(self.into_error())
     }
@@ -228,11 +198,7 @@ impl Response {
         Id: DeserializeOwned,
     {
         if self.is_success() || self.raw.status == BAD_REQUEST {
-            let secrets = self.secrets.clone();
-            let mut results: Vec<ProviderTestAllResult<Id>> = self.json_body()?;
-            redact_source_less_test_all_results(&mut results);
-            scrub_provider_test_all_results(&mut results, &secrets);
-            return Ok(results);
+            return self.json_body();
         }
         Err(self.into_error())
     }

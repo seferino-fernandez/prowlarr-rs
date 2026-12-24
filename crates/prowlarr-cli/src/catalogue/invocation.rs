@@ -43,7 +43,7 @@ pub(crate) trait Prepared {
     /// What the command is about to do, when its policy is destructive.
     fn confirmation(&self) -> Option<Confirmation>;
 
-    /// Runs the operation and builds its redacted output.
+    /// Runs the operation and builds its output.
     fn run<'a>(
         self: Box<Self>,
         client: &'a ProwlarrClient,
@@ -102,7 +102,7 @@ impl<O: CliOperation> Prepared for Ready<O> {
         Box::pin(async move {
             let Self { args, params, face } = *self;
             let data = O::handle(client, params).await?;
-            let outcome = O::outcome(&args, data.as_value());
+            let outcome = O::outcome(&args, &data);
             let view = O::view(&args).unwrap_or(face.view);
             let mut output = Output::new(data, view);
             if outcome != Outcome::Success {

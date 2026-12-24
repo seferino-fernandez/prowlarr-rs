@@ -1,4 +1,4 @@
-//! Result returned by implementation-specific provider actions, scrubbed of the submitted secrets.
+//! Result returned by implementation-specific provider actions.
 
 use std::fmt;
 
@@ -8,7 +8,7 @@ use crate::redact::MASKED_VALUE;
 
 /// Opaque JSON returned by a named provider action.
 ///
-/// The wrapper preserves action-specific data while redacting it from
+/// The wrapper keeps the data as Prowlarr sent it and leaves it out of
 /// [`Debug`](std::fmt::Debug) output.
 ///
 /// # Examples
@@ -34,14 +34,13 @@ use crate::redact::MASKED_VALUE;
 pub struct ProviderActionResult(serde_json::Value);
 
 impl ProviderActionResult {
-    /// Borrows the action's JSON value, scrubbed of the submitted secrets.
+    /// Borrows the action's JSON value.
     #[must_use]
     pub const fn as_value(&self) -> &serde_json::Value {
         &self.0
     }
 
-    /// Consumes the wrapper and returns the action's JSON value, scrubbed of the
-    /// submitted secrets.
+    /// Consumes the wrapper and returns the action's JSON value.
     #[must_use]
     pub fn into_value(self) -> serde_json::Value {
         self.0

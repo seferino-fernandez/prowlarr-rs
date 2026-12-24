@@ -1,5 +1,4 @@
-//! Exhaustive request-secret properties across response paths.
-use crate::models::{ProviderTestResult, ProviderValidationFailure};
+//! Exhaustive request-secret properties across error paths.
 use crate::{Error, ExposeSecret, SecretString};
 use std::fmt::Write as _;
 
@@ -71,7 +70,8 @@ fn orders() -> Vec<Vec<SecretString>> {
     result
 }
 
-fn outputs(text: &str, secrets: &[SecretString]) -> [String; 4] {
+/// `text` as an error message: from a plain body and from a JSON body.
+fn outputs(text: &str, secrets: &[SecretString]) -> [String; 2] {
     let secrets = &super::PreparedSecrets::new(secrets);
     let api = |body: &str| {
         let Error::Api(error) = Error::api_with_secrets(500, body, secrets) else {
@@ -79,24 +79,8 @@ fn outputs(text: &str, secrets: &[SecretString]) -> [String; 4] {
         };
         error.message().to_string()
     };
-    let plain = api(text);
-    let json = api(&serde_json::json!({"message": text}).to_string());
-    let mut success = serde_json::json!({"message": text});
-    secrets.scrub_json(&mut success);
-    let mut provider = ProviderTestResult {
-        is_valid: false,
-        failures: vec![ProviderValidationFailure {
-            property_name: "BaseUrl".into(),
-            error_message: text.into(),
-        }],
-    };
-    super::scrub_provider_test_result(&mut provider, secrets);
-    [
-        plain,
-        json,
-        success["message"].as_str().unwrap().to_string(),
-        provider.failures.remove(0).error_message,
-    ]
+    let json = serde_json::json!({"message": text}).to_string();
+    [api(text), api(&json)]
 }
 
 fn assert_no_secret(output: &str, secrets: &[SecretString]) {
@@ -163,42 +147,42 @@ fn exhaustive_secret_orders_and_representations() {
 }
 
 #[test]
-fn encoded_overlap_is_wholly_masked_on_four_paths() {
+fn encoded_overlap_is_wholly_masked_on_both_paths() {
     for order in [["ab", "bb"], ["bb", "ab"]] {
         assert_eq!(
             outputs("abb%62", &order.map(SecretString::from)),
-            ["********"; 4]
+            ["********"; 2]
         );
     }
 }
 
 #[test]
-fn encoded_secret_retains_diagnostics_on_four_paths() {
+fn encoded_secret_retains_diagnostics_on_both_paths() {
     assert_eq!(
         outputs("password=hunter%32", &[SecretString::from("hunter2")]),
-        ["password=********"; 4]
+        ["password=********"; 2]
     );
 }
 
 #[test]
-fn containing_secret_tail_is_hidden_on_four_paths() {
+fn containing_secret_tail_is_hidden_on_both_paths() {
     for order in [["hunter2", "hunter2&tail"], ["hunter2&tail", "hunter2"]] {
         assert_eq!(
             outputs(
                 "rejected password=hunter2&tail",
                 &order.map(SecretString::from)
             ),
-            ["rejected password=********"; 4]
+            ["rejected password=********"; 2]
         );
     }
 }
 
 #[test]
-fn mask_recreated_secret_is_wholly_masked_on_four_paths() {
+fn mask_recreated_secret_is_wholly_masked_on_both_paths() {
     for order in [["X", "a********b"], ["a********b", "X"]] {
         assert_eq!(
             outputs("safe aX%62 tail", &order.map(SecretString::from)),
-            ["********"; 4]
+            ["********"; 2]
         );
     }
 }
@@ -208,11 +192,11 @@ fn form_view_preserves_delimiters_and_invalid_bytes() {
     let secrets = [SecretString::from("p&ss=1+")];
     assert_eq!(
         outputs("prefix p%26ss%3D1%2B suffix", &secrets),
-        ["prefix ******** suffix"; 4]
+        ["prefix ******** suffix"; 2]
     );
     assert_eq!(
         outputs("bad %FF p%26ss%3D1%2B end", &secrets),
-        ["bad %FF ******** end"; 4]
+        ["bad %FF ******** end"; 2]
     );
 }
 

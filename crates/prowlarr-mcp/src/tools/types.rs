@@ -93,7 +93,6 @@ impl From<serde_json::Error> for ToolError {
 mod tests {
     use super::ToolError;
     use crate::tools::test_support::{assert_sent, call_tool, tools_for};
-    use prowlarr_core::redact::Redacted;
     use prowlarr_core::testing::InMemory;
     use prowlarr_core::{Error, Method};
     use serde_json::json;
@@ -175,7 +174,7 @@ mod tests {
             }
         }
 
-        let error = Redacted::new(&FailingResult).expect_err("serialization fails");
+        let error = serde_json::to_value(FailingResult).expect_err("serialization fails");
         let contents = ToolError::from(error).into_result().content;
         assert_eq!(
             contents,
