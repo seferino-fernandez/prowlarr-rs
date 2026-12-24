@@ -7,15 +7,13 @@
     reason = "a failed setup step or assertion must fail the test"
 )]
 
-use std::io::{BufRead, BufReader, Read as _, Write};
-use std::net::TcpListener;
+use std::io::{BufRead, BufReader, Write};
 use std::process::Stdio;
-use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::common::{config_file, spawnable};
+use crate::common::{answer_one_request, config_file, spawnable};
 
 /// The number of tools the server advertises outside read-only mode.
 const TOOL_COUNT: usize = 47;
@@ -98,39 +96,6 @@ fn converse(config: &str, args: &[&str], messages: &[Value]) -> Finished {
         output.status
     );
     Finished { reply, stderr }
-}
-
-/// A base URL on a local port that answers one HTTP request with `200` and
-/// the JSON `body`, and a handle that finishes once the client has read it.
-fn answer_one_request(body: &Value) -> (String, JoinHandle<()>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let body = body.to_string();
-    let handle = std::thread::spawn(move || {
-        let (connection, _peer) = listener.accept().unwrap();
-        let mut reader = BufReader::new(connection);
-        let mut head = String::new();
-        while reader.read_line(&mut head).unwrap() > 2 {}
-        // Read the body too: closing with unread data would reset the
-        // connection under the client.
-        let length = head
-            .lines()
-            .filter_map(|line| line.split_once(':'))
-            .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
-            .map_or(0, |(_, value)| value.trim().parse().unwrap());
-        reader.read_exact(&mut vec![0_u8; length]).unwrap();
-        let mut stream = reader.into_inner();
-        write!(
-            stream,
-            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
-             content-length: {}\r\nconnection: close\r\n\r\n{body}",
-            body.len()
-        )
-        .unwrap();
-        // Wait for the client to close so the answer is read in full.
-        drop(stream.read(&mut [0_u8; 1]));
-    });
-    (url, handle)
 }
 
 #[test]

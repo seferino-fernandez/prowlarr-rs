@@ -17,17 +17,12 @@ fn allocated_during<T>(f: impl FnOnce() -> T) -> (T, usize) {
     (value, region.change().bytes_allocated)
 }
 
-/// A structured result as the catalogue builds it.
-fn structured(value: serde_json::Value) -> CallToolResult {
-    tool_result(value)
-}
-
 /// Observes [`enforce_response_budget`] itself: on a result of about 2 MiB it
 /// allocates almost nothing, whether the result passes or is replaced, so it
 /// never builds a second full serialization to measure the result.
 #[test]
 fn the_budget_check_allocates_no_second_full_serialization() {
-    let large = || structured(serde_json::json!({ "blob": "x".repeat(1 << 20) }));
+    let large = || tool_result(serde_json::json!({ "blob": "x".repeat(1 << 20) }));
     let size = serde_json::to_vec(&large()).unwrap().len();
     assert!(size > 2 << 20, "the result serializes to {size} bytes");
     let bound = size / 100;
@@ -64,7 +59,7 @@ fn the_budget_is_measured_by_a_byte_counting_writer_without_a_second_serializati
     error.is_error = Some(true);
     for result in [
         CallToolResult::success(vec![ContentBlock::text("{\"ok\":true}".to_string())]),
-        structured(serde_json::json!({ "blob": "é\"\n".repeat(4096) })),
+        tool_result(serde_json::json!({ "blob": "é\"\n".repeat(4096) })),
         error,
     ] {
         assert_eq!(
@@ -109,7 +104,7 @@ fn guards_oversized_structured_results() {
     // JSON into `content` too, so the budget guard still measures and trips
     // on an oversized structured payload.
     let big = serde_json::json!({ "blob": "x".repeat(2048) });
-    let original = structured(big);
+    let original = tool_result(big);
     let guarded = enforce_response_budget(original, 256);
     assert!(serde_json::to_vec(&guarded).unwrap().len() <= 256);
     let text = serde_json::to_string(&guarded.content).unwrap();
@@ -125,7 +120,7 @@ fn guards_oversized_structured_results() {
 #[test]
 fn budget_counts_content_and_structured_content_together() {
     let payload = serde_json::json!({ "blob": "x".repeat(200) });
-    let original = structured(payload);
+    let original = tool_result(payload);
     let guarded = enforce_response_budget(original, 300);
     let text = serde_json::to_string(&guarded.content).unwrap();
     assert!(
@@ -137,7 +132,7 @@ fn budget_counts_content_and_structured_content_together() {
 #[test]
 fn budget_uses_the_exact_serialized_call_tool_result_boundary() {
     let payload = serde_json::json!({ "blob": "x".repeat(200) });
-    let original = structured(payload);
+    let original = tool_result(payload);
     let selected_fields_size = serde_json::to_vec(&original.content).unwrap().len()
         + serde_json::to_vec(&original.structured_content)
             .unwrap()
