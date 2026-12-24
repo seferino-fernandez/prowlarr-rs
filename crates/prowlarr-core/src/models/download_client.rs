@@ -50,6 +50,6 @@ pub struct DownloadClient {
 
 impl std::fmt::Debug for DownloadClient {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider("DownloadClient", self, formatter)
+        crate::redact::fmt_redacted_provider("DownloadClient", self, &self.extra, formatter)
     }
 }

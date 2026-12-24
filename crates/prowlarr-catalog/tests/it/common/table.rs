@@ -1,6 +1,5 @@
 //! Rows of the request table: one operation's parameters, the exact requests
-//! they send, the responses those requests get, and checks on the redacted
-//! output.
+//! they send, the responses those requests get, and checks on the output.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -10,7 +9,7 @@ use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
 use prowlarr_core::{Method, ProwlarrClient, SecretString};
 use serde_json::{Value, json};
 
-/// A credential that must never survive into an operation's output.
+/// A credential that Prowlarr returns and an operation's output must keep.
 pub(crate) const SENTINEL: &str = "sentinel-catalogue-secret";
 
 /// One request an operation must send, and the response it gets.
@@ -91,11 +90,7 @@ pub(crate) fn row<O: Operation>(
         id: O::SPEC.id,
         run: Box::new(move |client| {
             let params = params();
-            Box::pin(async move {
-                O::handle(&client, params)
-                    .await
-                    .map(|output| output.as_value().clone())
-            })
+            Box::pin(async move { O::handle(&client, params).await })
         }),
         calls,
         checks: Vec::new(),
@@ -103,7 +98,7 @@ pub(crate) fn row<O: Operation>(
 }
 
 impl Row {
-    /// The redacted output must equal `expected`.
+    /// The output must equal `expected`.
     pub(crate) fn output(self, expected: Value) -> Self {
         self.check(move |output| {
             if *output == expected {
@@ -114,8 +109,8 @@ impl Row {
         })
     }
 
-    /// The value at the JSON pointer `pointer` in the redacted output must
-    /// equal `expected`.
+    /// The value at the JSON pointer `pointer` in the output must equal
+    /// `expected`.
     pub(crate) fn at(self, pointer: &'static str, expected: Value) -> Self {
         self.check(move |output| match output.pointer(pointer) {
             Some(found) if *found == expected => Ok(()),
@@ -123,13 +118,13 @@ impl Row {
         })
     }
 
-    /// The redacted output must not contain [`SENTINEL`].
-    pub(crate) fn masks_the_sentinel(self) -> Self {
+    /// The output must contain [`SENTINEL`], which the response carried.
+    pub(crate) fn keeps_the_sentinel(self) -> Self {
         self.check(|output| {
             if output.to_string().contains(SENTINEL) {
-                Err(format!("output leaks the sentinel: {output}"))
-            } else {
                 Ok(())
+            } else {
+                Err(format!("output lost the sentinel: {output}"))
             }
         })
     }

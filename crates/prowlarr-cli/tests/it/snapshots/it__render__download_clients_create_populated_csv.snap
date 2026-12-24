@@ -3,5 +3,5 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
 config_contract,enable,fields.0.name,fields.0.privacy,fields.0.value,fields.1.name,fields.1.privacy,fields.1.value,id,implementation,implementation_name,name,priority,tags
-QBittorrentSettings,true,host,normal,localhost,apiKey,apiKey,********,2,QBittorrent,QBittorrent,QBittorrent 2,25,1
+QBittorrentSettings,true,host,normal,localhost,apiKey,apiKey,secret-value,2,QBittorrent,QBittorrent,QBittorrent 2,25,1
 ---END---

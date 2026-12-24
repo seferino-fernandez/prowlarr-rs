@@ -49,7 +49,7 @@ pub struct CliFace {
     pub display_order: Option<usize>,
     /// A top-level alias command for the same operation, such as `status`.
     pub shortcut: Option<Shortcut>,
-    /// Table and CSV view of the redacted output.
+    /// Table and CSV view of the output.
     pub view: crate::View,
 }
 

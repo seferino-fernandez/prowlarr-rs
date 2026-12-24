@@ -1,6 +1,6 @@
-//! Every endpoint that sends a JSON body scrubs its request's secrets the same
-//! way: from error bodies, and from the unknown fields of a decoded success
-//! body, while modelled fields keep the response's own values.
+//! Every endpoint that sends a JSON body treats its request's secrets the same
+//! way: they are masked in the error an error body becomes, and a success body
+//! is returned as Prowlarr sent it.
 //!
 //! `System::upload_backup` is the one non-JSON body: a streamed multipart
 //! upload whose only request secret is the API key, so it has no row here;
@@ -36,24 +36,17 @@ const BODY_SECRET: &str = "submitted-body-secret";
 /// A sensitive value in a field outside `update_host`'s old five-field list.
 const HOST_EXTRA_SECRET: &str = "submitted-host-passkey";
 
-type Outcome = Pin<Box<dyn Future<Output = Result<Decoded, Error>> + Send>>;
-
-/// What a row's endpoint decoded, serialized back to JSON.
-struct Decoded {
-    /// The whole decoded value, or for a list, its first item.
-    value: Value,
-    /// The decoded value's unknown fields; `None` when the type keeps none.
-    unknown: Option<Value>,
-}
+/// What a row's endpoint decoded, serialized back to JSON; for a list, its
+/// first item.
+type Outcome = Pin<Box<dyn Future<Output = Result<Value, Error>> + Send>>;
 
 /// How a row's success body is checked.
 enum Success {
-    /// The success type keeps unknown fields. `modelled` holds the modelled
+    /// The success type keeps every property. `modelled` holds the modelled
     /// fields of the response; `list` wraps the response item in an array.
-    UnknownFields { modelled: Value, list: bool },
-    /// The success type is opaque JSON the client does not model at all.
-    Opaque,
-    /// The success type keeps no unknown fields: only the error body is checked.
+    AsSent { modelled: Value, list: bool },
+    /// The success type drops unknown properties: only the error body is
+    /// checked.
     ErrorOnly,
 }
 
@@ -82,18 +75,8 @@ fn client_for(server: &InMemory) -> ProwlarrClient {
         .unwrap()
 }
 
-fn with_unknown<T: Serialize>(value: &T, unknown: &impl Serialize) -> Decoded {
-    Decoded {
-        value: serde_json::to_value(value).unwrap(),
-        unknown: Some(serde_json::to_value(unknown).unwrap()),
-    }
-}
-
-fn without_unknown<T: Serialize>(value: &T) -> Decoded {
-    Decoded {
-        value: serde_json::to_value(value).unwrap(),
-        unknown: None,
-    }
+fn encode<T: Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap()
 }
 
 fn first<T>(items: &[T]) -> &T {
@@ -120,7 +103,7 @@ macro_rules! provider_rows {
             route: concat!("/api/v1/", $route),
             body: provider_body(BODY_SECRET),
             secret: BODY_SECRET,
-            success: Success::UnknownFields {
+            success: Success::AsSent {
                 modelled: json!({"id": 1, "name": format!("echo {BODY_SECRET}")}),
                 list: false,
             },
@@ -130,7 +113,7 @@ macro_rules! provider_rows {
                     let $client = &client;
                     let handle = $handle;
                     let resource = handle.create(&body, ForceSave::No).await?;
-                    Ok(with_unknown(&resource, &resource.extra))
+                    Ok(encode(&resource))
                 })
             },
         });
@@ -141,7 +124,7 @@ macro_rules! provider_rows {
             route: concat!("/api/v1/", $route, "/{id}"),
             body: provider_body(BODY_SECRET),
             secret: BODY_SECRET,
-            success: Success::UnknownFields {
+            success: Success::AsSent {
                 modelled: json!({"id": 1, "name": format!("echo {BODY_SECRET}")}),
                 list: false,
             },
@@ -152,7 +135,7 @@ macro_rules! provider_rows {
                     let handle = $handle;
                     let id = <$id>::new(1).unwrap();
                     let resource = handle.update(id, &body, ForceSave::No).await?;
-                    Ok(with_unknown(&resource, &resource.extra))
+                    Ok(encode(&resource))
                 })
             },
         });
@@ -172,7 +155,7 @@ macro_rules! provider_rows {
                     let $client = &client;
                     let handle = $handle;
                     let result = handle.test(&body, ForceTest::No).await?;
-                    Ok(without_unknown(&result.is_valid))
+                    Ok(encode(&result.is_valid))
                 })
             },
         });
@@ -183,14 +166,17 @@ macro_rules! provider_rows {
             route: concat!("/api/v1/", $route, "/action/{name}"),
             body: provider_body(BODY_SECRET),
             secret: BODY_SECRET,
-            success: Success::Opaque,
+            success: Success::AsSent {
+                modelled: json!({}),
+                list: false,
+            },
             call: |client, body| {
                 Box::pin(async move {
                     let body: $model = serde_json::from_value(body).unwrap();
                     let $client = &client;
                     let handle = $handle;
                     let result = handle.action("rowAction", &body).await?;
-                    Ok(without_unknown(result.as_value()))
+                    Ok(encode(result.as_value()))
                 })
             },
         });
@@ -208,7 +194,7 @@ macro_rules! bulk_rows {
             route: concat!("/api/v1/", $route, "/bulk"),
             body: json!({"ids": [1], "tags": [2]}),
             secret: API_KEY,
-            success: Success::UnknownFields {
+            success: Success::AsSent {
                 modelled: json!({"id": 1, "name": format!("echo {API_KEY}")}),
                 list: true,
             },
@@ -217,7 +203,7 @@ macro_rules! bulk_rows {
                     let body: $bulk = serde_json::from_value(body).unwrap();
                     let resources = { let $client = &client; $handle }.bulk_update(&body).await?;
                     let resource = first(&resources);
-                    Ok(with_unknown(resource, &resource.extra))
+                    Ok(encode(resource))
                 })
             },
         });
@@ -234,7 +220,7 @@ macro_rules! bulk_rows {
                 Box::pin(async move {
                     let body: $bulk = serde_json::from_value(body).unwrap();
                     { let $client = &client; $handle }.bulk_delete(&body).await?;
-                    Ok(without_unknown(&()))
+                    Ok(encode(&()))
                 })
             },
         });
@@ -316,7 +302,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/appprofile",
         body: json!({"name": "row profile", "futureToken": {"password": BODY_SECRET}}),
         secret: BODY_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 1, "name": format!("echo {BODY_SECRET}")}),
             list: false,
         },
@@ -324,7 +310,7 @@ fn rows() -> Vec<Row> {
             Box::pin(async move {
                 let body: AppProfile = serde_json::from_value(body).unwrap();
                 let profile = client.applications().profiles().create(&body, ()).await?;
-                Ok(with_unknown(&profile, &profile.extra))
+                Ok(encode(&profile))
             })
         },
     });
@@ -335,7 +321,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/appprofile/{id}",
         body: json!({"id": 1, "name": "row profile", "password": BODY_SECRET}),
         secret: BODY_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 1, "name": format!("echo {BODY_SECRET}")}),
             list: false,
         },
@@ -348,7 +334,7 @@ fn rows() -> Vec<Row> {
                     .profiles()
                     .update(id, &body, ())
                     .await?;
-                Ok(with_unknown(&profile, &profile.extra))
+                Ok(encode(&profile))
             })
         },
     });
@@ -359,7 +345,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/tag",
         body: json!({"label": "row-tag", "apiKey": BODY_SECRET}),
         secret: BODY_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 3, "label": format!("echo {BODY_SECRET}")}),
             list: false,
         },
@@ -367,7 +353,7 @@ fn rows() -> Vec<Row> {
             Box::pin(async move {
                 let body: Tag = serde_json::from_value(body).unwrap();
                 let tag = client.tags().create(&body, ()).await?;
-                Ok(with_unknown(&tag, &tag.extra))
+                Ok(encode(&tag))
             })
         },
     });
@@ -378,7 +364,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/tag/{id}",
         body: json!({"id": 3, "label": "row-tag", "apiKey": BODY_SECRET}),
         secret: BODY_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 3, "label": format!("echo {BODY_SECRET}")}),
             list: false,
         },
@@ -389,7 +375,7 @@ fn rows() -> Vec<Row> {
                     .tags()
                     .update(TagId::new(3).unwrap(), &body, ())
                     .await?;
-                Ok(with_unknown(&tag, &tag.extra))
+                Ok(encode(&tag))
             })
         },
     });
@@ -407,7 +393,7 @@ fn rows() -> Vec<Row> {
         call: |client, _| {
             Box::pin(async move {
                 let command = client.commands().run(AllowedCommand::CheckHealth).await?;
-                Ok(without_unknown(&command.id))
+                Ok(encode(&command.id))
             })
         },
     });
@@ -425,7 +411,7 @@ fn rows() -> Vec<Row> {
             Box::pin(async move {
                 let release: Release = serde_json::from_value(body).unwrap();
                 let grabbed = client.search().grab(&release).await?;
-                Ok(without_unknown(&grabbed))
+                Ok(encode(&grabbed))
             })
         },
     });
@@ -441,7 +427,7 @@ fn rows() -> Vec<Row> {
             Box::pin(async move {
                 let releases: Vec<Release> = serde_json::from_value(body).unwrap();
                 let grabbed = client.search().grab_bulk(&releases).await?;
-                Ok(without_unknown(&grabbed))
+                Ok(encode(&grabbed))
             })
         },
     });
@@ -452,7 +438,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/config/host/{id}",
         body: json!({"id": 1, "instanceName": "Row Host", "proxyPassword": BODY_SECRET}),
         secret: BODY_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 1, "instanceName": format!("echo {BODY_SECRET}")}),
             list: false,
         },
@@ -466,7 +452,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/config/host/{id}",
         body: json!({"id": 1, "instanceName": "Row Host", "passkey": HOST_EXTRA_SECRET}),
         secret: HOST_EXTRA_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 1, "instanceName": format!("echo {HOST_EXTRA_SECRET}")}),
             list: false,
         },
@@ -479,7 +465,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/config/ui/{id}",
         body: json!({"id": 1, "theme": "auto", "future_secret": BODY_SECRET}),
         secret: BODY_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 1, "theme": format!("echo {BODY_SECRET}")}),
             list: false,
         },
@@ -487,7 +473,7 @@ fn rows() -> Vec<Row> {
             Box::pin(async move {
                 let body: UiConfig = serde_json::from_value(body).unwrap();
                 let config = client.settings().ui().update(&body).await?;
-                Ok(with_unknown(&config, &config.extra))
+                Ok(encode(&config))
             })
         },
     });
@@ -498,7 +484,7 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/config/downloadclient/{id}",
         body: json!({"id": 1, "x_token": BODY_SECRET}),
         secret: BODY_SECRET,
-        success: Success::UnknownFields {
+        success: Success::AsSent {
             modelled: json!({"id": 1}),
             list: false,
         },
@@ -506,7 +492,7 @@ fn rows() -> Vec<Row> {
             Box::pin(async move {
                 let body: DownloadClientConfig = serde_json::from_value(body).unwrap();
                 let config = client.settings().download_clients().update(&body).await?;
-                Ok(with_unknown(&config, &config.extra))
+                Ok(encode(&config))
             })
         },
     });
@@ -517,7 +503,7 @@ fn update_host(client: ProwlarrClient, body: Value) -> Outcome {
     Box::pin(async move {
         let body: HostConfig = serde_json::from_value(body).unwrap();
         let host = client.settings().host().update(&body).await?;
-        Ok(with_unknown(&host, &host.extra))
+        Ok(encode(&host))
     })
 }
 
@@ -526,8 +512,8 @@ fn mount(server: &InMemory, row: &Row, status: u16, body: &Value) {
 }
 
 /// Checks that the row's one request went to its route and sent a JSON body
-/// carrying the row's secret, so the secret the response is scrubbed of came
-/// from the body that was sent.
+/// carrying the row's secret, so the secret the response echoes came from the
+/// body that was sent.
 fn assert_sent_secret(server: &InMemory, row: &Row) {
     let requests = server.requests();
     assert_eq!(requests.len(), 1, "{}: request count", row.name);
@@ -583,18 +569,19 @@ async fn request_secrets_echoed_in_error_bodies_never_survive() {
 }
 
 #[tokio::test]
-async fn request_secrets_echoed_in_unknown_fields_never_survive() {
+async fn success_bodies_that_echo_request_secrets_are_returned_as_sent() {
     for row in rows() {
-        let response = match &row.success {
-            Success::ErrorOnly => continue,
-            Success::Opaque => echo(row.secret),
-            Success::UnknownFields { modelled, list } => {
-                let mut item = echo(row.secret);
-                for (key, value) in modelled.as_object().unwrap() {
-                    item[key] = value.clone();
-                }
-                if *list { json!([item]) } else { item }
-            }
+        let Success::AsSent { modelled, list } = &row.success else {
+            continue;
+        };
+        let mut item = echo(row.secret);
+        for (key, value) in modelled.as_object().unwrap() {
+            item[key] = value.clone();
+        }
+        let response = if *list {
+            json!([item.clone()])
+        } else {
+            item.clone()
         };
         let server = InMemory::new();
         mount(&server, &row, 200, &response);
@@ -604,42 +591,7 @@ async fn request_secrets_echoed_in_unknown_fields_never_survive() {
             .unwrap_or_else(|error| panic!("{}: {error}", row.name));
 
         assert_sent_secret(&server, &row);
-        match &row.success {
-            Success::ErrorOnly => {}
-            Success::Opaque => {
-                let value = decoded.value.to_string();
-                assert!(
-                    !value.contains(row.secret),
-                    "{}: opaque result kept the request secret: {value}",
-                    row.name
-                );
-                assert_eq!(
-                    decoded.value["deep"]["deeper"].as_object().unwrap().len(),
-                    1
-                );
-            }
-            Success::UnknownFields { modelled, .. } => {
-                let unknown = decoded.unknown.unwrap();
-                let text = unknown.to_string();
-                assert!(
-                    !text.contains(row.secret),
-                    "{}: unknown fields kept the request secret: {text}",
-                    row.name
-                );
-                assert!(
-                    unknown.get("deep").is_some(),
-                    "{}: unknown fields were dropped: {text}",
-                    row.name
-                );
-                for (key, value) in modelled.as_object().unwrap() {
-                    assert_eq!(
-                        &decoded.value[key], value,
-                        "{}: modelled field {key} differs from the response",
-                        row.name
-                    );
-                }
-            }
-        }
+        assert_eq!(decoded, item, "{}", row.name);
     }
 }
 
@@ -669,58 +621,30 @@ fn assert_error_masks_api_key(endpoint: &str, error: &Error) {
 }
 
 #[tokio::test]
-async fn api_key_echoed_in_test_all_failures_never_survives() {
-    let mut leaks = Vec::new();
+async fn test_all_failures_that_echo_the_api_key_are_returned_as_sent() {
     for status in [200, 400] {
         let server = InMemory::new();
-        server.respond_json(
-            Method::POST,
-            "/api/v1/indexer/testall",
-            status,
-            &json!([{
-                "id": 7,
-                "isValid": false,
-                "validationFailures": [
-                    {
-                        "propertyName": "BaseUrl",
-                        "errorMessage": format!("rejected apikey={API_KEY}")
-                    },
-                    {
-                        "propertyName": format!("Field {API_KEY}"),
-                        "errorMessage": "is required"
-                    }
-                ]
-            }]),
-        );
+        let response = json!([{
+            "id": 7,
+            "isValid": false,
+            "validationFailures": [
+                {
+                    "propertyName": "BaseUrl",
+                    "errorMessage": format!("rejected apikey={API_KEY}")
+                },
+                {
+                    "propertyName": "ApiKey",
+                    "errorMessage": format!("{API_KEY} is not valid")
+                }
+            ]
+        }]);
+        server.respond_json(Method::POST, "/api/v1/indexer/testall", status, &response);
 
         let results = client_for(&server).indexers().test_all().await.unwrap();
 
         assert_one_request(&server, &Method::POST, "/api/v1/indexer/testall");
-        let failures = &first(&results).failures;
-        assert_eq!(failures.len(), 2, "HTTP {status}");
-        for failure in failures {
-            if failure.error_message.contains(API_KEY) {
-                leaks.push(format!(
-                    "HTTP {status} errorMessage: {}",
-                    failure.error_message
-                ));
-            }
-            if failure.property_name.contains(API_KEY) {
-                leaks.push(format!(
-                    "HTTP {status} propertyName: {}",
-                    failure.property_name
-                ));
-            }
-        }
-        assert!(
-            first(failures)
-                .error_message
-                .starts_with("rejected apikey="),
-            "HTTP {status}: the unmasked part of errorMessage changed: {}",
-            first(failures).error_message
-        );
+        assert_eq!(encode(&results), response, "HTTP {status}");
     }
-    assert!(leaks.is_empty(), "test_all kept the API key: {leaks:#?}");
 }
 
 #[tokio::test]

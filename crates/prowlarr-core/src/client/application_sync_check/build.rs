@@ -1,6 +1,5 @@
 //! Builds the sync-check report from the data the workflow read.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use super::{ApplicationSyncCheck, ApplicationSyncEntry, IndexerSummary, TagSummary};
@@ -8,7 +7,6 @@ use crate::models::{
     Application, ApplicationId, ApplicationSyncLevel, Indexer, ProviderTestAllResult,
     ProviderTestResult, TagDetails, TagId,
 };
-use crate::redact::redact_text;
 
 /// An enabled indexer with the tags tag eligibility compares.
 struct EnabledIndexer {
@@ -107,17 +105,10 @@ pub(crate) fn build(
     })
 }
 
-/// Keeps a test-all result without its id and masks URL credentials in its
-/// messages.
+/// Keeps a test-all result without its id.
 fn test_result(result: ProviderTestAllResult<ApplicationId>) -> ProviderTestResult {
-    let mut failures = result.failures;
-    for failure in &mut failures {
-        if let Cow::Owned(message) = redact_text(&failure.error_message) {
-            failure.error_message = message;
-        }
-    }
     ProviderTestResult {
         is_valid: result.is_valid,
-        failures,
+        failures: result.failures,
     }
 }

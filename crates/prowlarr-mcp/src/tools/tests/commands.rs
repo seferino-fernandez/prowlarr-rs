@@ -230,9 +230,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn command_tools_redact_credentials_in_returned_records() {
+    async fn command_tools_return_records_as_prowlarr_sent_them() {
         const SECRET_MESSAGE: &str = "Syncing to http://user:hunter2@sonarr:8989";
-        const MASKED_MESSAGE: &str = "Syncing to http://user:********@sonarr:8989";
         let mut queued = command_record("ApplicationIndexerSync", "queued");
         queued["message"] = json!(SECRET_MESSAGE);
         let mut completed = command_record("ApplicationIndexerSync", "completed");
@@ -256,11 +255,7 @@ mod tests {
             ("prowlarr_get_command", json!({ "id": 42 })),
         ] {
             let command = structured(call_tool(&tools, name, arguments.clone()).await);
-            assert!(
-                !command.to_string().contains("hunter2"),
-                "{name} {arguments}: {command}"
-            );
-            assert_eq!(command["message"], MASKED_MESSAGE, "{name} {arguments}");
+            assert_eq!(command["message"], SECRET_MESSAGE, "{name} {arguments}");
         }
     }
 

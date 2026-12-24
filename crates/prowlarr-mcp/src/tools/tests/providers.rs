@@ -61,13 +61,6 @@ fn receipt<F: Fixture>(verb: &str, ids: &[i64]) -> Value {
     receipt
 }
 
-fn masked<F: Fixture>(value: &Value) -> Value {
-    // These existing fixtures use a single sentinel only in secret values.
-    // Compare the entire result, including fields/presets and unknown fields.
-    serde_json::from_str(&value.to_string().replace(F::SECRET, "********"))
-        .expect("fixture remains JSON")
-}
-
 fn no_requests(server: &Upstream) {
     assert_sent(server, &[]);
 }
@@ -185,13 +178,10 @@ async fn reads<F: Fixture>() {
     );
     assert!(!compact.to_string().contains(F::SECRET));
     let full = structured(call_tool(&tools, LIST, with_kind::<F>(json!({"verbose": true}))).await);
-    assert_eq!(
-        full,
-        json!({"items": [masked::<F>(&resource), masked::<F>(&second)], "count": 2})
-    );
+    assert_eq!(full, json!({"items": [resource, second], "count": 2}));
     assert_eq!(
         structured(call_tool(&tools, GET, with_kind::<F>(json!({"id": 7}))).await),
-        masked::<F>(&resource)
+        resource
     );
 }
 
@@ -225,7 +215,7 @@ async fn schemas<F: Fixture>() {
             .map(|i| {
                 let resource = resources.get(i).expect("selected fixture");
                 let mut expected = if verbose {
-                    masked::<F>(resource)
+                    resource.clone()
                 } else {
                     projection(resource)
                 };
@@ -271,7 +261,7 @@ async fn saves<F: Fixture>() {
             }
             let name = if update { UPDATE } else { CREATE };
             let result = structured(call_tool(&tools, name, arguments).await);
-            assert_eq!(result, masked::<F>(&response));
+            assert_eq!(result, response);
         }
     }
 }
@@ -355,13 +345,16 @@ async fn invalid_test<F: Fixture>(tools: &AppTools, body: &Value) {
     assert_eq!(invalid["isValid"], false);
     assert_eq!(
         invalid["validationFailures"][0]["errorMessage"],
-        "invalid credential ********"
+        format!("invalid credential {}", F::SECRET)
+    );
+    assert_eq!(
+        invalid["validationFailures"][0]["attemptedValue"],
+        F::SECRET
     );
     assert_eq!(
         invalid["validationFailures"][1]["errorMessage"],
         "Connection refused"
     );
-    assert!(!invalid.to_string().contains(F::SECRET));
 }
 
 async fn test_all<F: Fixture>(tools: &AppTools) {
@@ -377,13 +370,15 @@ async fn test_all<F: Fixture>(tools: &AppTools) {
     );
     assert_eq!(
         all["items"][1]["validationFailures"][1]["errorMessage"],
-        "********"
+        format!("plain sensitive validation: {}", F::SECRET)
     );
     assert_eq!(
         all["items"][1]["validationFailures"][2]["errorMessage"],
-        "request to https://service.invalid/token/******** failed"
+        format!(
+            "request to https://service.invalid/token/{} failed",
+            F::SECRET
+        )
     );
-    assert!(!all.to_string().contains(F::SECRET));
 }
 
 async fn action<F: Fixture>(tools: &AppTools, body: &Value) {
@@ -398,8 +393,9 @@ async fn action<F: Fixture>(tools: &AppTools, body: &Value) {
     assert_eq!(
         action,
         json!({"result": {
-            "options": [{"id": "option", "name": "Option"}], "nested": {"token": "********"},
-            "message": "received ********", "url": "https://service.invalid/?apikey=********"
+            "options": [{"id": "option", "name": "Option"}], "nested": {"token": F::SECRET},
+            "message": format!("received {}", F::SECRET),
+            "url": format!("https://service.invalid/?apikey={}", F::SECRET)
         }})
     );
 }

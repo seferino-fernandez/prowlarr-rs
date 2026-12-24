@@ -32,9 +32,9 @@ max-fn-params-bools = 2
 max-struct-bools = 3
 
 # Every tool result is built by `crate::tools::catalogue::tool_result`, which
-# masks secrets once and builds the text block from the masked value.
+# moves the value once and builds the text block from it.
 disallowed-types = [
-  { path = "rmcp::handler::server::wrapper::Json", reason = "return through `crate::tools::catalogue::tool_result`, which masks secrets once and mirrors the masked value as text" },
+  { path = "rmcp::handler::server::wrapper::Json", reason = "return through `crate::tools::catalogue::tool_result`, which moves the value once and mirrors it as text" },
 ]
 disallowed-methods = [
   { path = "rmcp::model::CallToolResult::structured", reason = "`crate::tools::catalogue::tool_result` is the only place a structured result is built" },

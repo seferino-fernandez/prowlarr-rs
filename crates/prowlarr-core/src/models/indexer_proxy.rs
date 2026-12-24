@@ -50,6 +50,6 @@ pub struct IndexerProxy {
 
 impl std::fmt::Debug for IndexerProxy {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider("IndexerProxy", self, formatter)
+        crate::redact::fmt_redacted_provider("IndexerProxy", self, &self.extra, formatter)
     }
 }

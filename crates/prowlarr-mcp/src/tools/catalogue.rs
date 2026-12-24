@@ -2,9 +2,9 @@
 //! its handler come from [`prowlarr_catalog::visit`], built once into a
 //! per-tool entry table rather than with rmcp's `#[tool]` macro and router.
 //!
-//! This is the only code that turns an operation's [`Redacted`] result into a
-//! tool result. The redacted JSON moves into the structured content without a
-//! copy, and its text is serialized once.
+//! This is the only code that turns an operation's result into a tool result.
+//! The JSON moves into the structured content without a copy, and its text is
+//! serialized once.
 
 use std::any::TypeId;
 use std::future::Future;
@@ -13,7 +13,6 @@ use std::sync::Arc;
 
 use prowlarr_catalog::mcp::{McpOperation, NoArgs};
 use prowlarr_catalog::{Visitor, visit};
-use prowlarr_core::redact::Redacted;
 use rmcp::handler::server::common::{schema_for_empty_input, schema_for_input};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, JsonObject, Tool, ToolAnnotations};
@@ -108,7 +107,7 @@ fn tool<O: McpOperation>() -> Option<(&'static str, Tool)> {
         face.name,
         Tool::new_with_raw(face.name, Some(face.description.get()), input::<O::Args>())
             .with_title(O::SPEC.title)
-            .with_raw_output_schema(output_schema::<Redacted<O::Result>>())
+            .with_raw_output_schema(output_schema::<O::Result>())
             .with_annotations(ToolAnnotations::from_raw(
                 Some(O::SPEC.title.into()),
                 Some(policy.read_only),
@@ -133,22 +132,21 @@ fn input<A: JsonSchema + 'static>() -> Arc<JsonObject> {
     }
 }
 
-/// Builds a successful tool result from an operation's redacted result.
+/// Builds a successful tool result from an operation's JSON result.
 ///
-/// The redacted JSON moves into the structured content, and the text content
+/// The JSON moves into the structured content, and the text content
 /// is that JSON serialized once. No `Json<T>` wrapper re-serializes it.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the one place a structured result is built, always from an already redacted value"
+    reason = "the one place a structured result is built"
 )]
-pub(super) fn tool_result<T>(result: Redacted<T>) -> CallToolResult {
-    CallToolResult::structured(result.into_value())
+pub(super) fn tool_result(result: Value) -> CallToolResult {
+    CallToolResult::structured(result)
 }
 
 #[cfg(test)]
 mod tests {
     use prowlarr_core::Method;
-    use prowlarr_core::redact::Redacted;
     use prowlarr_core::testing::InMemory;
     use serde_json::{Value, json};
 
@@ -188,15 +186,14 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_result_moves_the_redacted_value_and_serializes_its_text_once() {
-        let redacted = Redacted::new(&json!({
+    fn a_tool_result_moves_its_value_and_serializes_its_text_once() {
+        let value = json!({
             "blob": "x".repeat(4096),
             "apiKey": "sentinel-secret",
-        }))
-        .expect("redaction succeeds");
-        let before = buffer(redacted.as_value(), "blob");
+        });
+        let before = buffer(&value, "blob");
 
-        let result = tool_result(redacted);
+        let result = tool_result(value);
 
         let structured = result
             .structured_content
@@ -205,7 +202,7 @@ mod tests {
         // The same allocation: the value was moved, not cloned or
         // re-serialized through `Json<T>`.
         assert_eq!(buffer(structured, "blob"), before);
-        assert_eq!(structured["apiKey"], "********");
+        assert_eq!(structured["apiKey"], "sentinel-secret");
         // One text block: the one compact serialization of that value.
         assert_eq!(result.content.len(), 1);
         let text = result.content[0].as_text().expect("text content");
@@ -217,7 +214,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_called_tool_returns_its_redacted_value_as_structured_content_and_one_text() {
+    async fn a_called_tool_returns_prowlarrs_value_as_structured_content_and_one_text() {
         let server = InMemory::new();
         server.respond_json(
             Method::GET,
@@ -235,7 +232,7 @@ mod tests {
             .expect("structured content");
         assert_eq!(
             structured,
-            &json!({ "count": 1, "items": [{ "id": 1, "label": "apikey=********" }] })
+            &json!({ "count": 1, "items": [{ "id": 1, "label": "apikey=sentinel-secret" }] })
         );
         assert_eq!(result.content.len(), 1);
         let text = result.content[0].as_text().expect("text content");

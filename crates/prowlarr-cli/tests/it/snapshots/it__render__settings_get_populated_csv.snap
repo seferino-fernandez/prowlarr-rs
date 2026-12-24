@@ -3,5 +3,5 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
 id,bind_address,port,ssl_port,enable_ssl,launch_browser,authentication_method,authentication_required,analytics_enabled,username,password,password_confirmation,log_level,log_size_limit,console_log_level,branch,api_key,ssl_cert_path,ssl_cert_password,url_base,instance_name,application_url,update_automatically,update_mechanism,update_script_path,proxy_enabled,proxy_type,proxy_hostname,proxy_port,proxy_username,proxy_password,proxy_bypass_filter,proxy_bypass_local_addresses,certificate_validation,backup_folder,backup_interval,backup_retention,history_cleanup_days,trust_cgnat_ip_addresses,allowed_hosts,trusted_networks
-1,*,9696,6969,false,true,forms,enabled,false,admin,********,,info,,,master,********,,********,,Prowlarr,,false,docker,,false,http,,8080,,********,,true,enabled,Backups,7,28,365,,,
+1,*,9696,6969,false,true,forms,enabled,false,admin,hunter2,,info,,,master,0123456789abcdef0123456789abcdef,,,,Prowlarr,,false,docker,,false,http,,8080,,,,true,enabled,Backups,7,28,365,,,
 ---END---

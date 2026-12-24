@@ -94,6 +94,39 @@ fn debug_verbosity_writes_request_event_without_api_key() {
 }
 
 #[test]
+fn no_secret_reaches_the_log_at_the_highest_verbosity() {
+    const SENT: &str = "cli-sentinel-sent-password";
+    const RETURNED: &str = "cli-sentinel-returned-cookie";
+    let (url, request) = answer_one_request(&serde_json::json!({
+        "id": 7,
+        "name": "Tracker",
+        "fields": [{"name": "cookie", "privacy": "normal", "value": RETURNED}]
+    }));
+    let config = config_file("");
+    let body = serde_json::json!({
+        "id": 7,
+        "name": "Tracker",
+        "fields": [{"name": "password", "privacy": "password", "value": SENT}]
+    });
+
+    command_at(&url, &config)
+        .env("NO_COLOR", "1")
+        .args(["-vvvv", "--output", "json", "indexers", "update", "7", "-"])
+        .write_stdin(body.to_string())
+        .assert()
+        .success()
+        .stdout(contains(RETURNED))
+        .stderr(
+            contains("request completed")
+                .and(contains(API_KEY).not())
+                .and(contains(SENT).not())
+                .and(contains(RETURNED).not()),
+        );
+    let head = request.join().unwrap();
+    assert!(head.starts_with("PUT /api/v1/indexer/7"), "{head}");
+}
+
+#[test]
 fn debug_verbosity_writes_the_failed_request_event_without_api_key() {
     let config = config_file("");
 

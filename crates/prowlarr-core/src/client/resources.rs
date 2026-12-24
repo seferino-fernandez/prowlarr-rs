@@ -26,13 +26,11 @@ use crate::models::{
 use crate::{ForceSave, Result};
 
 mod sealed {
-    /// Seals [`super::Resource`]. A resource is decoded like every other
-    /// success body, so the request's secrets are masked in its unknown
-    /// fields.
+    /// Seals [`super::Resource`].
     ///
     /// The route templates are spelled out per resource so tracing and
     /// deserialization errors name the concrete route.
-    pub trait Sealed: crate::models::SuccessBody {
+    pub trait Sealed {
         /// `/api/v1/{PATH}`
         const COLLECTION_ROUTE: &'static str;
         /// `/api/v1/{PATH}/{id}`
@@ -265,9 +263,7 @@ impl<R: Resource> Resources<'_, R> {
     ///
     /// The SDK does not confirm or retry this persistence operation.
     ///
-    /// Request secrets are masked in error bodies and in the returned resource's
-    /// unknown fields. Known typed fields are preserved: a secret echoed in a
-    /// known non-sensitive field such as `name` remains as an accepted residual.
+    /// Request secrets are masked in error bodies, not in the returned resource.
     ///
     /// # Errors
     ///
@@ -304,9 +300,7 @@ impl<R: Resource> Resources<'_, R> {
     ///
     /// The SDK does not confirm or retry this persistence operation.
     ///
-    /// Request secrets are masked in error bodies and in the returned resource's
-    /// unknown fields. Known typed fields are preserved: a secret echoed in a
-    /// known non-sensitive field such as `name` remains as an accepted residual.
+    /// Request secrets are masked in error bodies, not in the returned resource.
     ///
     /// # Errors
     ///

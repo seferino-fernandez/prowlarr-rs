@@ -2,5 +2,5 @@
 source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
-<125941 bytes, sha256 720777aeae68af096dcbf1ba9b98af3b34501cf1d39495dc0eb259321a461e77>
+<125944 bytes, sha256 bf253a425a6ff799316b4a39b27bffe59a829e2f46dbe54a789e14e04bfdab91>
 ---END---

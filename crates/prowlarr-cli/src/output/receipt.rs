@@ -8,7 +8,7 @@ use super::cell::{Mode, snake_case};
 use super::table::{TableWidth, write_table};
 use super::{Outcome, OutputFormat, csv};
 
-/// The receipt's fields, read back from its redacted JSON.
+/// The receipt's fields, read back from its JSON.
 struct Fields<'a> {
     operation: String,
     ids_key: &'a str,

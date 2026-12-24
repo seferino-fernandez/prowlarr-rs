@@ -6,7 +6,7 @@ pub enum Failure {
     /// The client call failed.
     #[error(transparent)]
     Core(#[from] prowlarr_core::Error),
-    /// The result could not be serialized for redaction.
+    /// The result could not be serialized.
     #[error("result could not be serialized")]
     Serialize(#[from] serde_json::Error),
     /// The adapter's input was invalid; the message is safe to show and never

@@ -76,6 +76,6 @@ impl<S: From<F>, F> Items<Projection<S, F>> {
 /// Structured MCP result for an upstream provider action with an opaque body.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct OpaqueResult {
-    /// Redacted provider action result.
+    /// Provider action result.
     pub result: serde_json::Value,
 }

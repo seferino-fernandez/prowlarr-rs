@@ -51,6 +51,6 @@ pub struct Application {
 
 impl std::fmt::Debug for Application {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider("Application", self, formatter)
+        crate::redact::fmt_redacted_provider("Application", self, &self.extra, formatter)
     }
 }

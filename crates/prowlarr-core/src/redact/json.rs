@@ -1,9 +1,10 @@
-//! Masks credentials in JSON presentation data.
+//! Masks credentials in JSON that goes into an error or `Debug` output.
 
 use std::borrow::Cow;
 
 use super::free_text::redact_free_text;
 use super::{MASKED_VALUE, is_sensitive_key};
+use crate::models::UnknownFields;
 
 /// Whether a provider field's `privacy` name marks its value as a secret:
 /// `password`, `apiKey`, or a level this client does not recognize.
@@ -11,13 +12,13 @@ pub(super) fn is_secret_privacy_name(privacy: &str) -> bool {
     !matches!(privacy, "normal" | "userName")
 }
 
-/// Recursively masks credentials embedded in JSON presentation data.
+/// Recursively masks credentials embedded in JSON.
 ///
 /// Provider-field objects with `privacy` set to `password`, `apiKey`, or an
 /// unrecognized level have their `value` replaced. Values under
 /// credential-like keys are masked, and every string gets the free-text
 /// rules of [`redact_text`](super::redact_text).
-pub(crate) fn redact_json(value: &mut serde_json::Value) {
+pub(super) fn redact_json(value: &mut serde_json::Value) {
     redact_json_with(value, &redact_free_text);
 }
 
@@ -64,14 +65,22 @@ pub(super) fn redact_json_with(
     }
 }
 
+/// Writes `value` as `Debug` output named `name`, with its credentials and
+/// every value in `unknown`, its unmodelled properties, masked.
 pub(crate) fn fmt_redacted_provider<T: serde::Serialize>(
     name: &str,
     value: &T,
+    unknown: &UnknownFields,
     formatter: &mut std::fmt::Formatter<'_>,
 ) -> std::fmt::Result {
     match serde_json::to_value(value) {
         Ok(mut json) => {
             redact_json(&mut json);
+            for (key, _) in unknown {
+                if let Some(property) = json.get_mut(key) {
+                    *property = serde_json::Value::String(MASKED_VALUE.to_string());
+                }
+            }
             formatter.debug_tuple(name).field(&json).finish()
         }
         Err(_) => formatter

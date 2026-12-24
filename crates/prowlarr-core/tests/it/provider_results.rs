@@ -11,7 +11,7 @@ use prowlarr_core::client::{
     ProviderTestResult as ClientProviderTestResult,
     ProviderValidationFailure as ClientProviderValidationFailure,
 };
-use prowlarr_core::models::IndexerId;
+use prowlarr_core::models::{IndexerId, UnknownFields};
 use prowlarr_core::{
     ProviderActionResult, ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
 };
@@ -30,16 +30,25 @@ where
 }
 
 #[test]
-fn validation_failure_uses_upstream_field_names_and_ignores_attempted_value() {
-    let failure: ProviderValidationFailure = deserialize(json!({
-        "propertyName": "ApiKey",
+fn validation_failure_keeps_every_property_and_hides_the_values_from_debug() {
+    let sent = json!({
+        "propertyName": "sentinel-provider-secret",
         "errorMessage": "rejected sentinel-provider-secret",
-        "attemptedValue": "sentinel-provider-secret"
-    }));
+        "attemptedValue": "sentinel-provider-secret",
+        "severity": "error",
+        "isWarning": false
+    });
+    let failure: ProviderValidationFailure = deserialize(sent.clone());
 
-    assert_eq!(failure.property_name, "ApiKey");
+    assert_eq!(failure.property_name, "sentinel-provider-secret");
     assert_eq!(failure.error_message, "rejected sentinel-provider-secret");
-    assert!(!format!("{failure:?}").contains("sentinel-provider-secret"));
+    assert_eq!(serde_json::to_value(&failure).unwrap(), sent);
+    assert_eq!(
+        format!("{failure:?}"),
+        "ProviderValidationFailure { property_name: \"********\", \
+         error_message: \"********\", extra: {\"attemptedValue\": \"********\", \
+         \"isWarning\": \"********\", \"severity\": \"********\"} }"
+    );
 }
 
 #[test]
@@ -89,6 +98,7 @@ fn individual_test_result_serializes_as_typed_outcome() {
         failures: vec![ProviderValidationFailure {
             property_name: "Name".to_string(),
             error_message: "is required".to_string(),
+            extra: UnknownFields::default(),
         }],
     };
 

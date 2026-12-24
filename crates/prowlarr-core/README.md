@@ -23,7 +23,9 @@ is parsed or deserialized, before any request, and takes an optional tighter
   `PROWLARR_*_FILE` secret files, `config.toml`, then defaults.
 - Typed errors for invalid input, transport failures, authentication, rate
   limiting, upstream responses, and decoding.
-- Presentation-boundary redaction helpers for provider credentials.
+- Response values returned unmasked. Errors mask credentials, and so does the
+  `Debug` output of providers, settings and test results; other models, such as
+  `Release`, print their fields as they are.
 
 ## Installation
 
@@ -158,7 +160,7 @@ reports for a failed one: read the resource back before retrying.
 - [`error`] defines typed client, configuration, and decoding errors.
 - [`models`] contains request and response types.
 - [`prelude`] re-exports the client, its error type and the identifier newtypes.
-- [`redact`] provides presentation-boundary secret masking.
+- [`redact`] masks credentials in text you are about to log.
 - [`testing`] provides the in-memory transport (`test-util` feature).
 
 [`ProwlarrClient`]: https://docs.rs/prowlarr-core/latest/prowlarr_core/client/struct.ProwlarrClient.html

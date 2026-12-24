@@ -8,12 +8,13 @@
     reason = "a failed setup step or assertion must fail the test"
 )]
 
-use std::io::{BufRead, BufReader, Read as _, Write};
-use std::net::TcpListener;
+use std::io::{BufRead, BufReader, Write};
 use std::process::Stdio;
 use std::time::Duration;
 
-use crate::common::{command, config_file, spawnable};
+use serde_json::json;
+
+use crate::common::{answer_one_request, command, config_file, spawnable};
 
 /// Runs the server with only `envs` set and `config` as the config file,
 /// returning its exit code and stderr. A config error exits before the stdio
@@ -122,34 +123,9 @@ const MCP_SESSION: [&str; 3] = [
     r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"prowlarr_get_system_status","arguments":{}}}"#,
 ];
 
-/// Accepts one HTTP request on a loopback port, answers it with `{}`, and
-/// yields the request head. Only the head matters here, so this stands in for
-/// a mock server.
-fn answer_one_request() -> (String, std::thread::JoinHandle<String>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let handle = std::thread::spawn(move || {
-        let (connection, _peer) = listener.accept().unwrap();
-        let mut reader = BufReader::new(connection);
-        let mut head = String::new();
-        while reader.read_line(&mut head).unwrap() > 2 {}
-        let mut stream = reader.into_inner();
-        stream
-            .write_all(
-                b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
-                  content-length: 2\r\nconnection: close\r\n\r\n{}",
-            )
-            .unwrap();
-        // Wait for the client to close so the answer is read in full.
-        drop(stream.read(&mut [0_u8; 1]));
-        head
-    });
-    (url, handle)
-}
-
 #[test]
 fn flags_win_without_opening_or_parsing_lower_layers() {
-    let (url, request) = answer_one_request();
+    let (url, request) = answer_one_request(&json!({}));
     let config = config_file("api_key = \"from-toml\"\napi_key_file = \"/nonexistent/toml-key\"\n");
     let mut child = spawnable()
         .env("NO_COLOR", "1")

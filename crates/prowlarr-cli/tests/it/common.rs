@@ -73,6 +73,16 @@ pub(crate) fn answer_one_request(body: &serde_json::Value) -> (String, JoinHandl
         let mut reader = BufReader::new(connection);
         let mut head = String::new();
         while reader.read_line(&mut head).expect("the request head reads") > 2 {}
+        // Read the body too: closing with unread data would reset the
+        // connection under the client.
+        let length = head
+            .lines()
+            .filter_map(|line| line.split_once(':'))
+            .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+            .map_or(0, |(_, value)| value.trim().parse().expect("a body length"));
+        reader
+            .read_exact(&mut vec![0_u8; length])
+            .expect("the request body reads");
         let mut stream = reader.into_inner();
         write!(
             stream,

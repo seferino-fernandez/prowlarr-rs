@@ -14,7 +14,7 @@ implementing [`Operation`]:
   tool (name, description) with the `mcp` feature;
 - its typed parameters, built from `prowlarr-core`'s bounded types;
 - `call`, which runs the parameters against a `ProwlarrClient`, and `handle`,
-  which redacts the result once into `Redacted` output.
+  which serializes the result to JSON without masking it.
 
 Writes without a resource to return (deletes, bulk updates and deletes,
 restart, shutdown, and commands run without waiting) return a [`Receipt`], such

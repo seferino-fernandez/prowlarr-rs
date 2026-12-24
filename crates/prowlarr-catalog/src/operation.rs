@@ -3,8 +3,8 @@
 use std::future::Future;
 
 use prowlarr_core::ProwlarrClient;
-use prowlarr_core::redact::Redacted;
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::{Failure, Spec};
 
@@ -12,7 +12,7 @@ use crate::{Failure, Spec};
 pub trait Operation: Sized + 'static {
     /// The typed input [`Operation::call`] takes.
     type Params: Send;
-    /// The shared result, before redaction.
+    /// The shared result.
     type Output: Serialize + Send;
     /// Names, policy and default view.
     const SPEC: Spec;
@@ -27,7 +27,8 @@ pub trait Operation: Sized + 'static {
         params: Self::Params,
     ) -> impl Future<Output = Result<Self::Output, prowlarr_core::Error>> + Send;
 
-    /// Runs the operation and redacts its result once.
+    /// Runs the operation and serializes its result to JSON, without masking
+    /// it.
     ///
     /// # Errors
     ///
@@ -36,7 +37,7 @@ pub trait Operation: Sized + 'static {
     fn handle(
         client: &ProwlarrClient,
         params: Self::Params,
-    ) -> impl Future<Output = Result<Redacted<Self::Output>, Failure>> + Send {
-        async move { Ok(Redacted::new(&Self::call(client, params).await?)?) }
+    ) -> impl Future<Output = Result<Value, Failure>> + Send {
+        async move { Ok(serde_json::to_value(Self::call(client, params).await?)?) }
     }
 }

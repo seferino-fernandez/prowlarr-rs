@@ -305,7 +305,7 @@ fn system_health_uses_health_route_and_renders_table_csv_and_json() {
 }
 
 #[test]
-fn system_host_config_masks_every_credential_and_shows_other_fields_in_all_formats() {
+fn system_host_config_shows_every_field_with_its_credentials() {
     const SENTINEL: &str = "host-secret-sentinel";
     let server = Prowlarr::new();
     server
@@ -335,15 +335,16 @@ fn system_host_config_masks_every_credential_and_shows_other_fields_in_all_forma
         .success()
         .stdout(
             contains("\"username\": \"admin\"")
-                .and(contains("\"password\": \"********\""))
-                .and(contains("\"passwordConfirmation\": \"********\""))
-                .and(contains("\"apiKey\": \"********\""))
-                .and(contains("\"sslCertPassword\": \"********\""))
-                .and(contains("\"proxyPassword\": \"********\""))
+                .and(contains(format!("\"password\": \"{SENTINEL}\"")))
+                .and(contains(format!(
+                    "\"passwordConfirmation\": \"{SENTINEL}\""
+                )))
+                .and(contains(format!("\"apiKey\": \"{SENTINEL}\"")))
+                .and(contains(format!("\"sslCertPassword\": \"{SENTINEL}\"")))
+                .and(contains(format!("\"proxyPassword\": \"{SENTINEL}\"")))
                 .and(contains("\"proxyUsername\": \"proxy-user\""))
                 .and(contains("\"allowedHosts\": \"prowlarr.example.invalid\""))
-                .and(contains("\"trustedNetworks\": \"10.0.0.0/8\""))
-                .and(contains(SENTINEL).not()),
+                .and(contains("\"trustedNetworks\": \"10.0.0.0/8\"")),
         );
 }
 
@@ -639,7 +640,7 @@ fn tags_get_commands_reject_non_positive_ids_before_any_request() {
 const LOG_SECRET: &str = "hunter2-log-secret";
 
 #[test]
-fn logs_list_with_filters_masks_a_url_credential_in_table_csv_and_json() {
+fn logs_list_with_filters_prints_each_message_as_sent() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/log")
@@ -676,8 +677,7 @@ fn logs_list_with_filters_masks_a_url_credential_in_table_csv_and_json() {
         .success()
         .stdout(
             contains("\"totalRecords\": 6")
-                .and(contains("operator:********@tracker.invalid"))
-                .and(contains(LOG_SECRET).not()),
+                .and(contains(format!("operator:{LOG_SECRET}@tracker.invalid"))),
         );
 }
 
@@ -742,17 +742,15 @@ fn logs_files_render_filename_and_last_write_time_in_table_csv_and_json() {
 }
 
 #[test]
-fn logs_file_prints_redacted_text_verbatim_and_json_filename_and_lines() {
+fn logs_file_json_holds_the_filename_and_every_line_as_sent() {
     let server = Prowlarr::new();
     let body = format!(
         "2026-10-19 18:00:00.0|Info|Bootstrap|Starting Prowlarr\n\
          2026-10-19 18:00:01.0|Warn|HttpClient|GET https://operator:{LOG_SECRET}@tracker.invalid/api\n"
     );
-    let redacted = "2026-10-19 18:00:00.0|Info|Bootstrap|Starting Prowlarr\n\
-                    2026-10-19 18:00:01.0|Warn|HttpClient|GET https://operator:********@tracker.invalid/api\n";
     server
         .on(Method::GET, "/api/v1/log/file/prowlarr.0.txt")
-        .text(200, body)
+        .text(200, body.clone())
         .expect(1);
 
     let output = server
@@ -763,71 +761,7 @@ fn logs_file_prints_redacted_text_verbatim_and_json_filename_and_lines() {
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
         value,
-        serde_json::json!({ "filename": "prowlarr.0.txt", "lines": redacted.lines().collect::<Vec<_>>() })
-    );
-}
-
-#[test]
-fn logs_file_redacts_each_line_on_its_own_and_keeps_every_line() {
-    let server = Prowlarr::new();
-    let query_token = "a|Debug|Api|[GET] /api/v1/system/status?apikey=(removed): 200.OK (3 ms)\n\
-                       b|Info|Bootstrap|Second line\n\
-                       c|Info|Bootstrap|Third line\n";
-    let earlier_question_mark = "x|see ?x=1\ny|GET /api/v1/indexer?apikey=SECRET3&t=1\n";
-    for (route, body) in [
-        ("/api/v1/log/file/prowlarr.txt", query_token),
-        ("/api/v1/log/file/prowlarr.0.txt", earlier_question_mark),
-    ] {
-        server.on(Method::GET, route).text(200, body);
-    }
-    let expected = [
-        (
-            "prowlarr.txt",
-            "a|Debug|Api|[GET] /api/v1/system/status?apikey=******** 200.OK (3 ms)\n\
-             b|Info|Bootstrap|Second line\n\
-             c|Info|Bootstrap|Third line\n",
-        ),
-        (
-            "prowlarr.0.txt",
-            "x|see ?x=1\ny|GET /api/v1/indexer?apikey=********&t=1\n",
-        ),
-    ];
-
-    for (filename, redacted) in expected {
-        let output = server
-            .command()
-            .args(["--output", "json", "log-files", "get", filename])
-            .output();
-        assert!(output.status.success());
-        let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(
-            value,
-            serde_json::json!({ "filename": filename, "lines": redacted.lines().collect::<Vec<_>>() })
-        );
-        assert!(!String::from_utf8_lossy(&output.stdout).contains("SECRET3"));
-    }
-}
-
-#[test]
-fn logs_file_json_redacts_each_line_separately() {
-    let server = Prowlarr::new();
-    server
-        .on(Method::GET, "/api/v1/log/file/prowlarr.txt")
-        .text(200, "token: S\nAuthorization:\nnext")
-        .expect(1);
-
-    let output = server
-        .command()
-        .args(["--output", "json", "log-files", "get", "prowlarr.txt"])
-        .output();
-    assert!(output.status.success());
-    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        value,
-        serde_json::json!({
-            "filename": "prowlarr.txt",
-            "lines": ["token: ********", "Authorization:", "next"]
-        })
+        serde_json::json!({ "filename": "prowlarr.0.txt", "lines": body.lines().collect::<Vec<_>>() })
     );
 }
 
@@ -1056,7 +990,7 @@ fn commands_run_wait_fails_with_the_status_and_message_when_the_command_fails() 
 }
 
 #[test]
-fn commands_run_wait_redacts_the_failed_command_message() {
+fn commands_run_wait_masks_the_failure_on_stderr_and_keeps_it_in_the_output() {
     let server = Prowlarr::new();
     server
         .on(Method::POST, "/api/v1/command")
@@ -1071,10 +1005,11 @@ fn commands_run_wait_redacts_the_failed_command_message() {
 
     server
         .command()
+        .args(["--output", "json"])
         .args(["commands", "run", "backup", "--wait", "--timeout", "5"])
         .assert()
         .code(3)
-        .stdout(contains("SENTINEL").not())
+        .stdout(contains("/api?apikey=SENTINEL"))
         .stderr(
             contains("command failed:")
                 .and(contains("apikey=********"))
@@ -1300,7 +1235,7 @@ fn applications_sync_check_renders_one_row_per_app_in_table_csv_and_json_without
 }
 
 #[test]
-fn applications_sync_check_reports_failed_tests_redacted_then_exits_non_zero() {
+fn applications_sync_check_reports_failed_tests_then_exits_non_zero() {
     let server = Prowlarr::new();
     mount_sync_check(
         &server,
@@ -1328,13 +1263,10 @@ fn applications_sync_check_reports_failed_tests_redacted_then_exits_non_zero() {
         .args(["--output", "csv", "applications", "sync-check"])
         .assert()
         .code(3)
-        .stdout(
-            contains(
-                "Radarr,addOnly,invalid: BaseUrl: Unable to connect to Radarr; \
-                 ApiKey: ********,movies,1",
-            )
-            .and(contains("sentinel-").not()),
-        )
+        .stdout(contains(
+            "Radarr,addOnly,invalid: BaseUrl: Unable to connect to Radarr; \
+                 ApiKey: rejected sentinel-application-secret,movies,1",
+        ))
         .stderr(contains("application validation failed").and(contains("sentinel-").not()));
 }
 
@@ -1801,7 +1733,7 @@ const TRIAGE_WINDOW: [&str; 8] = [
 ];
 
 #[test]
-fn indexers_triage_prints_the_full_redacted_report_as_json() {
+fn indexers_triage_prints_the_full_report_as_json() {
     let server = Prowlarr::new();
     mount_triage_fixture(&server);
 
@@ -1813,7 +1745,6 @@ fn indexers_triage_prints_the_full_redacted_report_as_json() {
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(!stdout.contains(TRIAGE_SENTINEL));
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["windowStart"], "2026-07-16T12:00:00Z");
     assert_eq!(report["windowEnd"], "2026-07-17T12:00:00Z");
@@ -1837,7 +1768,7 @@ fn indexers_triage_prints_the_full_redacted_report_as_json() {
     );
     assert_eq!(
         report["indexers"][2]["recentHistory"][0]["data"]["url"],
-        "https://indexer.invalid/api?apikey=********"
+        format!("https://indexer.invalid/api?apikey={TRIAGE_SENTINEL}")
     );
     assert_eq!(report["indexers"][2]["averageResponseTime"], 1800);
     assert_eq!(report["healthChecks"].as_array().unwrap().len(), 1);

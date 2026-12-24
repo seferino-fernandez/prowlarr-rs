@@ -799,9 +799,9 @@ pub(super) fn apply_masks(text: &str, mut masks: Vec<Range<usize>>) -> String {
 /// word, in a query or `;` pair, a header, a `key: value` pair split by
 /// whitespace or an embedded JSON string, and so is the credential after an
 /// `Authorization` header, each path segment after a sensitive path segment,
-/// and the user information of `http` and `https` URLs. Use it for messages
-/// built from result fields; [`Redacted::new`](crate::redact::Redacted::new) already applies it to every
-/// string it holds. Text that nothing in it could mask is borrowed without
+/// and the user information of `http` and `https` URLs. Use it before
+/// writing Prowlarr's text to a log or a diagnostic; the client returns that
+/// text as sent. Text that nothing in it could mask is borrowed without
 /// being copied, and the work is linear in the length of the text.
 ///
 /// # Examples

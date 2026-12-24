@@ -17,8 +17,7 @@ use crate::{Error, Method, Result};
 /// percent-encoded and an empty, `.` or `..` segment is refused before any
 /// I/O; error bodies are capped and have the API key and the JSON body's
 /// secrets masked; and tracing and [`Error::Deserialization`] name the route
-/// `(raw)`, never the path. A response is returned as Prowlarr sent it:
-/// unlike the typed models, nothing in a successful body is masked.
+/// `(raw)`, never the path. A response is returned as Prowlarr sent it.
 ///
 /// # Examples
 ///
@@ -126,7 +125,7 @@ impl<'a> Request<'a> {
     /// read can be retried, while a write that has already been sent may
     /// still take effect on Prowlarr (see [`Error::outcome_unknown`]).
     pub async fn send<T: DeserializeOwned>(self) -> Result<T> {
-        self.response().await?.decode()
+        self.response().await?.json()
     }
 
     /// Sends the request and accepts any successful response, ignoring its

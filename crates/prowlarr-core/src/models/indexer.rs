@@ -87,6 +87,6 @@ pub struct Indexer {
 
 impl std::fmt::Debug for Indexer {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider("Indexer", self, formatter)
+        crate::redact::fmt_redacted_provider("Indexer", self, &self.extra, formatter)
     }
 }

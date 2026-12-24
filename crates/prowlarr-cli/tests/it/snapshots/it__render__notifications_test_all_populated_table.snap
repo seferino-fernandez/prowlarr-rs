@@ -18,6 +18,8 @@ expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 | 1.validationFailures.0.errorMessage | Unable to connect |
 |-------------------------------------+-------------------|
 | 1.validationFailures.0.propertyName | BaseUrl           |
+|-------------------------------------+-------------------|
+| 1.validationFailures.0.severity     | error             |
 +-------------------------------------+-------------------+
 ---END---
 prowlarr: notification validation failed

@@ -80,8 +80,7 @@ pub struct ApplicationSyncEntry {
     /// Test-all result for the application, or `None` when not tested.
     ///
     /// Prowlarr skips disabled applications and applications whose settings
-    /// fail validation. Messages for sensitive properties and URL credentials
-    /// are redacted.
+    /// fail validation.
     pub test: Option<ProviderTestResult>,
     /// Enabled indexers the application is eligible to receive under tag
     /// eligibility, in Prowlarr's order.

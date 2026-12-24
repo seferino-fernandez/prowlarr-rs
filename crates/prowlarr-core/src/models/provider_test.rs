@@ -2,7 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
-/// One safe diagnostic returned by Prowlarr provider validation.
+use super::UnknownFields;
+use crate::redact::MASKED_VALUE;
+
+/// One diagnostic returned by Prowlarr provider validation.
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -12,14 +15,20 @@ pub struct ProviderValidationFailure {
     pub property_name: String,
     /// Human-readable validation message.
     pub error_message: String,
+    /// Keeps the properties this client does not model, such as the rejected
+    /// value. These properties are not typed API.
+    #[serde(flatten)]
+    pub extra: UnknownFields,
 }
 
+/// Prowlarr can repeat a submitted secret in any of these, so none is printed.
 impl std::fmt::Debug for ProviderValidationFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ProviderValidationFailure")
-            .field("property_name", &self.property_name)
-            .field("error_message", &crate::redact::MASKED_VALUE)
+            .field("property_name", &MASKED_VALUE)
+            .field("error_message", &MASKED_VALUE)
+            .field("extra", &self.extra)
             .finish()
     }
 }
@@ -32,7 +41,7 @@ impl std::fmt::Debug for ProviderValidationFailure {
 pub struct ProviderTestResult {
     /// Whether Prowlarr accepted the candidate and its connection test.
     pub is_valid: bool,
-    /// Safe validation diagnostics; empty when the test succeeds.
+    /// Validation diagnostics; empty when the test succeeds.
     #[serde(rename = "validationFailures")]
     pub failures: Vec<ProviderValidationFailure>,
 }
@@ -63,7 +72,7 @@ pub struct ProviderTestAllResult<Id> {
     pub id: Id,
     /// Whether the provider passed validation and its connection test.
     pub is_valid: bool,
-    /// Safe validation diagnostics for this provider.
+    /// Validation diagnostics for this provider.
     #[serde(rename = "validationFailures")]
     pub failures: Vec<ProviderValidationFailure>,
 }

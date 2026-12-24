@@ -1,8 +1,7 @@
-//! Scrubs the secrets of a submitted body from what the server sends back.
+//! Masks the secrets a request carried in the error text it produces.
 
 use std::borrow::Cow;
 use std::ops::Range;
-use std::sync::Arc;
 
 use aho_corasick::Anchored;
 use aho_corasick::automaton::{Automaton, StateID};
@@ -11,7 +10,6 @@ use aho_corasick::nfa::noncontiguous::NFA;
 use super::free_text::{apply_masks, collect_free_text_masks};
 use super::json::is_secret_privacy_name;
 use super::{MASKED_VALUE, is_sensitive_key};
-use crate::models::{ProviderTestAllResult, ProviderTestResult};
 use crate::{ExposeSecret, SecretString};
 
 /// Collects the secrets a submitted body carries, from the serialized value
@@ -25,57 +23,6 @@ pub(crate) fn source_secrets(source: &serde_json::Value) -> Vec<SecretString> {
     let mut values = Vec::new();
     collect_source_secret_values(source, &mut values);
     values.into_iter().map(SecretString::from).collect()
-}
-
-/// Scrubs the submitted body's secrets from provider test messages and property names.
-///
-/// Raw, JSON-escaped, and form-encoded representations are scrubbed by the
-/// same machinery used for transport errors.
-pub(crate) fn scrub_provider_test_result(
-    result: &mut ProviderTestResult,
-    secrets: &PreparedSecrets,
-) {
-    for failure in &mut result.failures {
-        if let Cow::Owned(scrubbed) = secrets.mask(&failure.property_name, false) {
-            failure.property_name = scrubbed;
-        }
-        if let Cow::Owned(scrubbed) = secrets.mask(&failure.error_message, false) {
-            failure.error_message = scrubbed;
-        }
-    }
-}
-
-/// Masks sensitive-property messages in source-less provider test results.
-///
-/// Test-all has no submitted provider body from which to discover request
-/// secrets, so a message about a sensitive property is masked whole.
-/// Non-sensitive property diagnostics remain available for operators.
-pub(crate) fn redact_source_less_test_all_results<Id>(results: &mut [ProviderTestAllResult<Id>]) {
-    for result in results {
-        for failure in &mut result.failures {
-            if is_sensitive_key(&failure.property_name) {
-                failure.error_message = MASKED_VALUE.to_string();
-            }
-        }
-    }
-}
-
-/// Scrubs the request's secrets from saved-provider test messages and
-/// property names, with the same string rules as a single provider test.
-pub(crate) fn scrub_provider_test_all_results<Id>(
-    results: &mut [ProviderTestAllResult<Id>],
-    secrets: &PreparedSecrets,
-) {
-    for result in results {
-        for failure in &mut result.failures {
-            if let Cow::Owned(scrubbed) = secrets.mask(&failure.property_name, false) {
-                failure.property_name = scrubbed;
-            }
-            if let Cow::Owned(scrubbed) = secrets.mask(&failure.error_message, false) {
-                failure.error_message = scrubbed;
-            }
-        }
-    }
 }
 
 fn collect_source_secret_values(value: &serde_json::Value, secrets: &mut Vec<String>) {
@@ -128,14 +75,10 @@ fn collect_secret_strings(value: &serde_json::Value, secrets: &mut Vec<String>) 
     }
 }
 
-/// Request-secret matchers prepared once and shared across a response.
+/// Request-secret matchers prepared once per request, before it is sent.
 /// Raw patterns also match the decoded byte view; the original view includes
-/// their JSON-escaped forms. Cloning shares the compiled automata.
-///
-/// Nominally `pub` only so the crate's sealed success-body trait can name it;
-/// this module is private and re-exports it to the crate alone.
-#[derive(Clone)]
-pub struct PreparedSecrets {
+/// their JSON-escaped forms.
+pub(crate) struct PreparedSecrets {
     original: LongestEnds,
     decoded: LongestEnds,
 }
@@ -204,51 +147,19 @@ impl PreparedSecrets {
     pub(crate) fn redact_json(&self, value: &mut serde_json::Value) {
         super::json::redact_json_with(value, &|text| self.mask(text, true));
     }
-
-    /// Scrubs values and keys in sorted original-key order, keeping the first
-    /// entry when masked keys collide. Free-text rules are off for success data.
-    pub(crate) fn scrub_json(&self, value: &mut serde_json::Value) {
-        match value {
-            serde_json::Value::String(string) => {
-                if let Cow::Owned(scrubbed) = self.mask(string, false) {
-                    *string = scrubbed;
-                }
-            }
-            serde_json::Value::Array(values) => {
-                for item in values {
-                    self.scrub_json(item);
-                }
-            }
-            serde_json::Value::Object(object) => {
-                for (key, mut member) in std::mem::take(object) {
-                    let key = match self.mask(&key, false) {
-                        Cow::Borrowed(_) => key,
-                        Cow::Owned(scrubbed) => scrubbed,
-                    };
-                    if let serde_json::map::Entry::Vacant(entry) = object.entry(key) {
-                        self.scrub_json(&mut member);
-                        entry.insert(member);
-                    }
-                }
-            }
-            serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::Number(_) => {
-            }
-        }
-    }
 }
 
 /// A sparse NFA over one view's patterns with the length of the longest
 /// pattern each state ends, so a scan yields one range per end position
-/// instead of every nested overlapping match. Cloning shares the automaton.
+/// instead of every nested overlapping match.
 ///
 /// Its sparse NFA avoids DFA construction's repeated failure-link walks for
 /// long, self-overlapping request secrets.
-#[derive(Clone)]
 struct LongestEnds {
-    nfa: Arc<NFA>,
+    nfa: NFA,
     start: StateID,
     /// Indexed by `StateID::as_usize()`, filled for every trie state.
-    longest: Arc<[Option<usize>]>,
+    longest: Box<[Option<usize>]>,
 }
 
 impl LongestEnds {
@@ -280,7 +191,7 @@ impl LongestEnds {
             }
         }
         Self {
-            nfa: Arc::new(nfa),
+            nfa,
             start,
             longest: longest.into(),
         }
@@ -389,9 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn form_overlap_is_order_independent_on_all_scrubber_paths() {
-        use crate::models::{ProviderTestResult, ProviderValidationFailure};
-
+    fn form_overlap_is_order_independent_on_all_mask_paths() {
         let mut failures = Vec::new();
         for (raw_secrets, expected) in [(["ab", "bb"], "********"), (["bb", "ab"], "********")] {
             let secrets = raw_secrets.map(SecretString::from);
@@ -399,22 +308,10 @@ mod tests {
                 .mask("abb%62", false)
                 .into_owned();
             let mut json = serde_json::json!({"message": "abb%62"});
-            PreparedSecrets::new(&secrets).scrub_json(&mut json);
-            let mut provider = ProviderTestResult {
-                is_valid: false,
-                failures: vec![ProviderValidationFailure {
-                    property_name: "BaseUrl".to_string(),
-                    error_message: "abb%62".to_string(),
-                }],
-            };
-            super::scrub_provider_test_result(&mut provider, &PreparedSecrets::new(&secrets));
+            PreparedSecrets::new(&secrets).redact_json(&mut json);
             for (path, actual) in [
                 ("plain", plain.as_str()),
                 ("json", json["message"].as_str().unwrap()),
-                (
-                    "provider",
-                    provider.failures.first().unwrap().error_message.as_str(),
-                ),
             ] {
                 if actual != expected {
                     failures.push(format!(
@@ -476,142 +373,6 @@ mod tests {
     }
 
     #[test]
-    fn success_keys_scrub_raw_secrets_at_every_depth() {
-        let secrets = ["hunter2", "Xhunter2Y"].map(SecretString::from);
-        let mut value = serde_json::json!({
-            "Xhunter2Y": {"nested": [{"prefix hunter2 suffix": "safe"}]},
-            "untouched %2f é": "password=OTHER"
-        });
-        PreparedSecrets::new(&secrets).scrub_json(&mut value);
-        assert_eq!(
-            value,
-            serde_json::json!({
-                "********": {"nested": [{"prefix ******** suffix": "safe"}]},
-                "untouched %2f é": "password=OTHER"
-            })
-        );
-    }
-
-    #[test]
-    fn success_keys_scrub_json_escaped_secrets() {
-        let secrets = [SecretString::from("line\nbreak")];
-        let mut value = serde_json::json!({r"prefix line\nbreak suffix": "safe"});
-        PreparedSecrets::new(&secrets).scrub_json(&mut value);
-        assert_eq!(value, serde_json::json!({"prefix ******** suffix": "safe"}));
-    }
-
-    #[test]
-    fn success_keys_mask_only_form_encoded_secret_ranges() {
-        let secrets = [SecretString::from("hunter2")];
-        let mut value = serde_json::json!({"prefix %68unter2 suffix": "safe"});
-        PreparedSecrets::new(&secrets).scrub_json(&mut value);
-        assert_eq!(value, serde_json::json!({"prefix ******** suffix": "safe"}));
-    }
-
-    #[test]
-    fn success_keys_collisions_keep_first_original_key_in_sorted_order() {
-        let secrets = ["hunter2", "Xhunter2Y"].map(SecretString::from);
-        // The untouched mask sorts first; X sorts before h in the nested object.
-        let mut value = serde_json::json!({
-            "hunter2": "dropped",
-            "********": {"hunter2": "dropped", "Xhunter2Y": "first"},
-            "Xhunter2Y": "also dropped"
-        });
-        PreparedSecrets::new(&secrets).scrub_json(&mut value);
-        assert_eq!(
-            value,
-            serde_json::json!({"********": {"********": "first"}})
-        );
-    }
-
-    #[test]
-    fn provider_property_names_use_string_scrubbing_rules() {
-        use crate::models::{ProviderTestResult, ProviderValidationFailure};
-
-        let secrets = ["hunter2", "Xhunter2Y", "line\nbreak"].map(SecretString::from);
-        let mut result = ProviderTestResult {
-            is_valid: false,
-            failures: [
-                "Xhunter2Y",
-                "prefix hunter2 suffix",
-                r"line\nbreak",
-                "%68unter2",
-                "BaseUrl %2f é",
-            ]
-            .map(|name| ProviderValidationFailure {
-                property_name: name.to_string(),
-                error_message: "safe; password=OTHER".to_string(),
-            })
-            .into(),
-        };
-        super::scrub_provider_test_result(&mut result, &PreparedSecrets::new(&secrets));
-        assert_eq!(
-            result
-                .failures
-                .iter()
-                .map(|failure| failure.property_name.as_str())
-                .collect::<Vec<_>>(),
-            [
-                "********",
-                "prefix ******** suffix",
-                "********",
-                "********",
-                "BaseUrl %2f é"
-            ]
-        );
-        assert!(
-            result
-                .failures
-                .iter()
-                .all(|failure| failure.error_message == "safe; password=OTHER")
-        );
-    }
-
-    #[test]
-    fn request_secret_union_scrubs_json_values_without_free_text_rules() {
-        let secrets = [
-            SecretString::from("hunter2"),
-            SecretString::from("Xhunter2Y"),
-        ];
-        let mut value = serde_json::json!({
-            "nested": ["upstream said Xhunter2Y was refused", "password=OTHER"]
-        });
-        PreparedSecrets::new(&secrets).scrub_json(&mut value);
-        assert_eq!(
-            value,
-            serde_json::json!({
-                "nested": ["upstream said ******** was refused", "password=OTHER"]
-            })
-        );
-    }
-
-    #[test]
-    fn request_secret_union_scrubs_provider_result_without_free_text_rules() {
-        use crate::models::{ProviderTestResult, ProviderValidationFailure};
-
-        let secrets = [
-            SecretString::from("hunter2"),
-            SecretString::from("Xhunter2Y"),
-        ];
-        let mut result = ProviderTestResult {
-            is_valid: false,
-            failures: vec![ProviderValidationFailure {
-                property_name: "BaseUrl".to_string(),
-                error_message: "upstream said Xhunter2Y was refused; password=OTHER".to_string(),
-            }],
-        };
-        super::scrub_provider_test_result(&mut result, &PreparedSecrets::new(&secrets));
-        assert_eq!(
-            result
-                .failures
-                .into_iter()
-                .map(|failure| failure.error_message)
-                .collect::<Vec<_>>(),
-            ["upstream said ******** was refused; password=OTHER"]
-        );
-    }
-
-    #[test]
     fn request_secret_union_masks_prefix_in_both_orders() {
         assert_scrubbed_in_both_orders(
             "rejected password=hunter2&tail",
@@ -649,7 +410,7 @@ mod tests {
         assert_scrubbed_in_both_orders(text, &[r"a\", "\nb"], "********");
         for secrets in [[r"a\", "\nb"], ["\nb", r"a\"]] {
             let mut value = serde_json::json!({"message": text});
-            PreparedSecrets::new(&secrets.map(SecretString::from)).scrub_json(&mut value);
+            PreparedSecrets::new(&secrets.map(SecretString::from)).redact_json(&mut value);
             assert_eq!(value, serde_json::json!({"message": "********"}));
         }
     }
@@ -711,7 +472,7 @@ mod tests {
         );
     }
 
-    /// Exercise all shared scrubber callers and both orders without stopping
+    /// Exercise both mask callers and both orders without stopping
     /// at the first failure, so inversions report every affected case and path.
     fn assert_masked_on_all_paths(cases: &[(&str, &[&str])]) {
         assert_output_on_all_paths(cases, "********");
@@ -742,33 +503,17 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
-    /// Masks `text` through each scrubber caller: plain text, a JSON string
-    /// value and a provider validation failure.
-    fn outputs_on_all_paths(text: &str, secrets: &[SecretString]) -> [(&'static str, String); 3] {
-        use crate::models::{ProviderTestResult, ProviderValidationFailure};
-
+    /// Masks `text` through each caller: plain text and a JSON string value.
+    fn outputs_on_all_paths(text: &str, secrets: &[SecretString]) -> [(&'static str, String); 2] {
         let plain = PreparedSecrets::new(secrets).mask(text, false).into_owned();
         let mut json = serde_json::json!({"message": text});
-        PreparedSecrets::new(secrets).scrub_json(&mut json);
-        let mut provider = ProviderTestResult {
-            is_valid: false,
-            failures: vec![ProviderValidationFailure {
-                property_name: "BaseUrl".to_string(),
-                error_message: text.to_string(),
-            }],
-        };
-        super::scrub_provider_test_result(&mut provider, &PreparedSecrets::new(secrets));
+        PreparedSecrets::new(secrets).redact_json(&mut json);
         let json = json
             .get("message")
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_string();
-        let provider = provider
-            .failures
-            .into_iter()
-            .next()
-            .map_or_default(|failure| failure.error_message);
-        [("plain", plain), ("json", json), ("provider", provider)]
+        [("plain", plain), ("json", json)]
     }
 
     #[test]

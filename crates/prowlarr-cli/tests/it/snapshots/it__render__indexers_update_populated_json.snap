@@ -9,7 +9,7 @@ expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
     {
       "name": "apiKey",
       "privacy": "apiKey",
-      "value": "********"
+      "value": "test-key"
     },
     {
       "name": "vipExpiration",

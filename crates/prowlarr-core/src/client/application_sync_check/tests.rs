@@ -6,9 +6,8 @@ use super::{ApplicationSyncCheck, ApplicationSyncEntry, IndexerSummary, TagSumma
 use crate::Error;
 use crate::models::{
     Application, ApplicationId, ApplicationSyncLevel, Indexer, IndexerId, ProviderTestAllResult,
-    ProviderTestResult, ProviderValidationFailure, TagDetails, TagId,
+    ProviderTestResult, ProviderValidationFailure, TagDetails, TagId, UnknownFields,
 };
-use crate::redact::Redacted;
 
 const SECRET: &str = "sentinel-application-secret";
 
@@ -17,7 +16,7 @@ fn application_id(value: i32) -> ApplicationId {
 }
 
 #[test]
-fn a_credential_in_a_test_failure_message_is_masked_in_the_redacted_report() {
+fn a_test_failure_message_is_reported_as_prowlarr_sent_it() {
     let applications = vec![Application {
         id: Some(application_id(2)),
         name: Some("Radarr".to_string()),
@@ -32,22 +31,27 @@ fn a_credential_in_a_test_failure_message_is_masked_in_the_redacted_report() {
                 error_message: format!(
                     "request to https://radarr.invalid/api?apikey={SECRET} failed"
                 ),
+                extra: UnknownFields::default(),
             },
             ProviderValidationFailure {
                 property_name: "BaseUrl".to_string(),
                 error_message: format!("cannot reach https://operator:{SECRET}@radarr.invalid/"),
+                extra: UnknownFields::default(),
             },
         ],
     }];
 
     let report = build(applications, Vec::new(), Vec::new(), results).unwrap();
-    let redacted = Redacted::new(&report).unwrap();
+    let value = serde_json::to_value(&report).unwrap();
 
-    let output = serde_json::to_string(&redacted).unwrap();
-    assert!(!output.contains(SECRET), "{output}");
+    let failures = &value["applications"][0]["test"]["validationFailures"];
     assert_eq!(
-        redacted.as_value()["applications"][0]["test"]["validationFailures"][0]["errorMessage"],
-        "request to https://radarr.invalid/api?apikey=******** failed"
+        failures[0]["errorMessage"],
+        format!("request to https://radarr.invalid/api?apikey={SECRET} failed")
+    );
+    assert_eq!(
+        failures[1]["errorMessage"],
+        format!("cannot reach https://operator:{SECRET}@radarr.invalid/")
     );
 }
 
@@ -227,6 +231,7 @@ fn connection_failure() -> ProviderValidationFailure {
     ProviderValidationFailure {
         property_name: "BaseUrl".to_string(),
         error_message: "Unable to connect to Radarr".to_string(),
+        extra: UnknownFields::default(),
     }
 }
 

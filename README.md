@@ -293,6 +293,13 @@ Place the flag before the subcommand: `prowlarr -v status`. Setting `RUST_LOG`
 overrides the flags and the configured level entirely
 (e.g. `RUST_LOG=prowlarr_core=trace,reqwest=debug`).
 
+Logs and error messages mask your API key and the secrets in a request, with two
+exceptions. With `RUST_LOG` set to `debug` or `trace` for the MCP server, on its
+own or as `rmcp=debug`, the MCP library prints whole messages. And when a
+background command fails, the CLI quotes Prowlarr's own message and masks only
+what it recognizes as a credential. Command output and MCP tool results are not
+masked, so they can hold secrets.
+
 ## License
 
 [MIT](LICENSE)
