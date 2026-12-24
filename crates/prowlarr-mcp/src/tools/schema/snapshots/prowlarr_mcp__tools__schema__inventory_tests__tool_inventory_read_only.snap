@@ -79,7 +79,7 @@ read_only: true
 destructive: false
 idempotent: true
 open_world: false
-properties: [implementation, kind, verbose]
+properties: [implementation, kind, name, page, page_size, verbose]
 required: [kind]
 
 tool: prowlarr_get_system_status

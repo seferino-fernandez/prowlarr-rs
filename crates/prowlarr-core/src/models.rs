@@ -205,6 +205,8 @@ pub mod query_value;
 pub use self::query_value::{
     HistoryLimit, Offset, Page, PageSize, SearchLimit, TriageHistoryLimit,
 };
+pub mod record_page;
+pub use self::record_page::RecordPage;
 pub mod provider_message;
 pub use self::provider_message::ProviderMessage;
 pub mod provider_message_type;

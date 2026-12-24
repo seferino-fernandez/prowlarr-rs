@@ -10,6 +10,7 @@
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::value::RawValue;
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
@@ -20,7 +21,8 @@ use crate::error::{
     TimeoutKind,
 };
 use crate::models::{
-    BackupUpload, ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
+    BackupUpload, Page, PageSize, ProviderTestAllResult, ProviderTestResult,
+    ProviderValidationFailure, RecordPage,
 };
 use crate::redact::{PreparedSecrets, source_secrets};
 use crate::{Method, Result, SecretString};
@@ -143,6 +145,47 @@ impl Response {
         }
     }
 
+    /// Decodes one page of a successful JSON array, without masking any value.
+    ///
+    /// `keep` chooses the records the pages are cut from. Only the records on
+    /// the page are decoded, so the rest of a large list costs one scan.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Deserialization`] when a successful body is not a JSON
+    /// array, or a record on the page is not valid for `T`. Also returns an
+    /// authentication, rate-limit, or API error when the response status
+    /// cannot be accepted.
+    pub(super) fn json_page<T: DeserializeOwned>(
+        self,
+        page: Page,
+        page_size: PageSize,
+        keep: impl Fn(&RawValue) -> bool,
+    ) -> Result<RecordPage<T>> {
+        if !self.is_success() {
+            return Err(self.into_error());
+        }
+        let mut kept: Vec<&RawValue> = serde_json::from_slice(&self.raw.body)
+            .map_err(|source| self.deserialization_error(&source, &self.raw.body))?;
+        kept.retain(|record| keep(record));
+        let records = kept
+            .chunks(to_usize(page_size.get()))
+            .nth(to_usize(page.get()).saturating_sub(1))
+            .unwrap_or_default()
+            .iter()
+            .map(|record| {
+                serde_json::from_str(record.get())
+                    .map_err(|source| self.deserialization_error(&source, record.get().as_bytes()))
+            })
+            .collect::<Result<_>>()?;
+        Ok(RecordPage {
+            page,
+            page_size,
+            total_records: kept.len(),
+            records,
+        })
+    }
+
     /// Returns a successful response body as sent.
     ///
     /// # Errors
@@ -204,10 +247,22 @@ impl Response {
     }
 
     fn json_body<T: DeserializeOwned>(self) -> Result<T> {
-        serde_json::from_slice(&self.raw.body).map_err(|source| Error::Deserialization {
+        serde_json::from_slice(&self.raw.body)
+            .map_err(|source| self.deserialization_error(&source, &self.raw.body))
+    }
+
+    /// The error for `source`, raised decoding `part` of the body and
+    /// positioned in the whole body.
+    fn deserialization_error(&self, source: &serde_json::Error, part: &[u8]) -> Error {
+        let body = &self.raw.body;
+        let start = part.as_ptr().addr().checked_sub(body.as_ptr().addr());
+        let before = start
+            .and_then(|start| body.get(..start))
+            .unwrap_or_default();
+        Error::Deserialization {
             endpoint: self.route,
-            source: DeserializationError::from_serde(&source, &self.secrets),
-        })
+            source: DeserializationError::from_serde(source, &self.secrets).after(before),
+        }
     }
 
     fn is_success(&self) -> bool {
@@ -257,6 +312,11 @@ impl Response {
 }
 
 const BAD_REQUEST: u16 = 400;
+
+/// `value`, a positive page number or size, as a count of records.
+fn to_usize(value: i32) -> usize {
+    usize::try_from(value).unwrap_or(usize::MAX)
+}
 
 fn parse_retry_after(value: &str, now: SystemTime) -> Option<Duration> {
     if let Ok(seconds) = value.parse::<u64>() {

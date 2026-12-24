@@ -3,16 +3,17 @@
 
 use prowlarr_core::models::{
     Application, ApplicationBulk, DownloadClient, DownloadClientBulk, Indexer, IndexerBulk,
-    IndexerProxy, Notification, ProviderTestAllResult, ProviderTestResult,
+    IndexerProxy, Notification, Page, PageSize, ProviderTestAllResult, ProviderTestResult,
+    RecordPage,
 };
-use prowlarr_core::{ForceSave, ForceTest, ProwlarrClient};
+use prowlarr_core::{ForceSave, ForceTest, ProwlarrClient, SchemaFilter};
 use serde::{Deserialize, Deserializer, Serialize};
 
+#[cfg(feature = "mcp")]
+use super::Schema;
 use super::family::Family;
 use super::macros::kind_spec;
-use super::{
-    Action, BulkDelete, BulkUpdate, Create, Delete, Get, List, Schema, Test, TestAll, Update,
-};
+use super::{Action, BulkDelete, BulkUpdate, Create, Delete, Get, List, Test, TestAll, Update};
 use crate::{Operation, Policy, Receipt, Spec};
 
 /// Declares a closed set of provider kinds from one list of wire names: the
@@ -348,27 +349,38 @@ impl Operation for GetProvider {
     }
 }
 
-/// Lists the implementation templates of one kind.
+/// Lists one page of the implementation templates of one kind.
 pub struct GetProviderSchema;
 
 impl Operation for GetProviderSchema {
-    type Params = ProviderKind;
-    type Output = Vec<AnyProvider>;
+    type Params = (ProviderKind, SchemaFilter, Page, PageSize);
+    type Output = RecordPage<AnyProvider>;
     const SPEC: Spec = kind_spec!(
         id: "providers_schema",
         title: "Get Prowlarr provider schema",
         policy: Policy::READ,
         name: "prowlarr_get_provider_schema",
-        description: "List the supported implementation templates of one kind, as compact summaries by default; filter by exact `implementation` and set `verbose` for the complete template to fill in for a create.",
+        description: "List one page of the supported implementation templates of one kind as compact summaries (`name`, `implementation`, `enable`, `priority`, `tags`) with `page`, `page_size` (default 25, at most 100) and `total_records`. Filter by `name`, any part of a template's names, or by exact `implementation`. Set `verbose` for the complete template to fill in for a create, once a filter has narrowed the list to the one you want: only a few complete templates fit in one result.",
         kinds: ProviderKind,
         covers: [Schema<Indexer>, Schema<IndexerProxy>, Schema<Application>, Schema<DownloadClient>, Schema<Notification>],
     );
 
     async fn call(
         client: &ProwlarrClient,
-        kind: ProviderKind,
+        (kind, filter, page, page_size): Self::Params,
     ) -> prowlarr_core::Result<Self::Output> {
-        by_kind!(kind, K => Ok(resources(Schema::<K>::call(client, ()).await?)))
+        by_kind!(kind, K => {
+            let templates = client
+                .providers::<K>()
+                .schemas_page(&filter, page, page_size)
+                .await?;
+            Ok(RecordPage {
+                page,
+                page_size,
+                total_records: templates.total_records,
+                records: resources(templates.records),
+            })
+        })
     }
 }
 
