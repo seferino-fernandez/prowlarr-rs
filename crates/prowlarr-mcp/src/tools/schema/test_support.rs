@@ -1,6 +1,6 @@
 use prowlarr_core::models::{
     AppProfile, Application, CustomFilter, DevelopmentConfig, DownloadClient, DownloadClientConfig,
-    HostConfig, Indexer, IndexerProxy, Notification, Tag, UiConfig,
+    HostConfig, Indexer, IndexerProxy, Notification, ProviderValidationFailure, Tag, UiConfig,
 };
 use rmcp::model::JsonObject;
 use serde_json::Value;
@@ -10,9 +10,9 @@ use super::output_schema;
 
 type SchemaFn = fn() -> Arc<JsonObject>;
 
-/// Resources that keep unknown top-level properties, so their schemas stay
-/// open. Each name is the resource's `$defs` name; the schema function
-/// recognizes the resource when a tool returns it as the output root, where
+/// Models that keep unknown top-level properties, so their schemas stay
+/// open. Each name is the model's `$defs` name; the schema function
+/// recognizes the model when a tool returns it as the output root, where
 /// rmcp strips the title.
 const TOLERANT_OBJECT_SCHEMAS: &[(&str, SchemaFn)] = &[
     ("Indexer", output_schema::<Indexer>),
@@ -30,9 +30,13 @@ const TOLERANT_OBJECT_SCHEMAS: &[(&str, SchemaFn)] = &[
     ),
     ("DevelopmentConfig", output_schema::<DevelopmentConfig>),
     ("CustomFilter", output_schema::<CustomFilter>),
+    (
+        "ProviderValidationFailure",
+        output_schema::<ProviderValidationFailure>,
+    ),
 ];
 
-/// Asserts that every object schema is closed, except tolerant resources,
+/// Asserts that every object schema is closed, except tolerant models,
 /// which must advertise `additionalProperties: true`.
 pub(crate) fn assert_every_object_is_closed(schema: &Value, tool_name: &str, location: &str) {
     assert_object_schema(schema, tolerant_root(schema), tool_name, location);

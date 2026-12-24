@@ -14,7 +14,8 @@ expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
     "validationFailures": [
       {
         "errorMessage": "Unable to connect",
-        "propertyName": "BaseUrl"
+        "propertyName": "BaseUrl",
+        "severity": "error"
       }
     ]
   }

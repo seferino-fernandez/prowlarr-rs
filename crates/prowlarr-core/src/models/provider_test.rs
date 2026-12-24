@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::UnknownFields;
 use crate::redact::MASKED_VALUE;
 
 /// One diagnostic returned by Prowlarr provider validation.
@@ -14,6 +15,10 @@ pub struct ProviderValidationFailure {
     pub property_name: String,
     /// Human-readable validation message.
     pub error_message: String,
+    /// Keeps the properties this client does not model, such as the rejected
+    /// value. These properties are not typed API.
+    #[serde(flatten)]
+    pub extra: UnknownFields,
 }
 
 /// Prowlarr can repeat a submitted secret in any of these, so none is printed.
@@ -23,6 +28,7 @@ impl std::fmt::Debug for ProviderValidationFailure {
             .debug_struct("ProviderValidationFailure")
             .field("property_name", &MASKED_VALUE)
             .field("error_message", &MASKED_VALUE)
+            .field("extra", &self.extra)
             .finish()
     }
 }

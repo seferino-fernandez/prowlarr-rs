@@ -348,6 +348,10 @@ async fn invalid_test<F: Fixture>(tools: &AppTools, body: &Value) {
         format!("invalid credential {}", F::SECRET)
     );
     assert_eq!(
+        invalid["validationFailures"][0]["attemptedValue"],
+        F::SECRET
+    );
+    assert_eq!(
         invalid["validationFailures"][1]["errorMessage"],
         "Connection refused"
     );

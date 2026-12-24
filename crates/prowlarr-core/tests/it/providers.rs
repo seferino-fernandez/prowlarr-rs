@@ -13,7 +13,7 @@ use crate::common::{API_KEY, client_for, json_body, query};
 use prowlarr_core::client::{BulkProvider, ProviderResource, Resource};
 use prowlarr_core::models::{
     AppProfile, Application, ApplicationBulk, DownloadClient, DownloadClientBulk, Indexer,
-    IndexerBulk, IndexerProxy, Notification, Tag,
+    IndexerBulk, IndexerProxy, Notification, Tag, UnknownFields,
 };
 use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
 use prowlarr_core::{Error, ForceSave, ForceTest, Method, ProviderValidationFailure};
@@ -214,7 +214,14 @@ async fn exercise<R: ProviderResource>(routes: Routes) {
 
     let invalid = providers.test(&candidate, ForceTest::Yes).await.unwrap();
     assert!(!invalid.is_valid);
-    assert_eq!(invalid.failures, [failure_of("BaseUrl", "is unreachable")]);
+    assert_eq!(
+        to_json(&invalid.failures),
+        json!([{
+            "propertyName": "BaseUrl",
+            "errorMessage": "is unreachable",
+            "attemptedValue": SECRET
+        }])
+    );
     assert!(!format!("{invalid:?}").contains(SECRET));
 
     let result = providers.action("a/b c", &candidate).await.unwrap();
@@ -317,10 +324,14 @@ async fn exercise_results_as_sent<R: ProviderResource>(routes: Routes) {
     let tested = providers.test(&body, ForceTest::Yes).await.unwrap();
     assert!(!tested.is_valid);
     assert_eq!(
-        tested.failures,
-        [failure_of("ApiKey", "invalid credential SENTINEL")]
+        to_json(&tested.failures),
+        json!([{
+            "propertyName": "ApiKey",
+            "errorMessage": "invalid credential SENTINEL",
+            "attemptedValue": SENTINEL
+        }])
     );
-    // A failure's `Debug` output can reach a log, so it hides the message.
+    // A failure's `Debug` output can reach a log, so it hides the values.
     assert!(!format!("{tested:?}").contains(SENTINEL), "{tested:?}");
 
     let acted = providers.action("checkCredential", &body).await.unwrap();
@@ -367,6 +378,7 @@ fn failure_of(property_name: &str, error_message: &str) -> ProviderValidationFai
     ProviderValidationFailure {
         property_name: property_name.to_string(),
         error_message: error_message.to_string(),
+        extra: UnknownFields::default(),
     }
 }
 

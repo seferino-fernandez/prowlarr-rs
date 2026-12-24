@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use crate::redact::MASKED_VALUE;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 /// Holds JSON properties that a resource received but does not model.
 ///

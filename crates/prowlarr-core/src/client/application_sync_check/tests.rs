@@ -6,7 +6,7 @@ use super::{ApplicationSyncCheck, ApplicationSyncEntry, IndexerSummary, TagSumma
 use crate::Error;
 use crate::models::{
     Application, ApplicationId, ApplicationSyncLevel, Indexer, IndexerId, ProviderTestAllResult,
-    ProviderTestResult, ProviderValidationFailure, TagDetails, TagId,
+    ProviderTestResult, ProviderValidationFailure, TagDetails, TagId, UnknownFields,
 };
 
 const SECRET: &str = "sentinel-application-secret";
@@ -31,10 +31,12 @@ fn a_test_failure_message_is_reported_as_prowlarr_sent_it() {
                 error_message: format!(
                     "request to https://radarr.invalid/api?apikey={SECRET} failed"
                 ),
+                extra: UnknownFields::default(),
             },
             ProviderValidationFailure {
                 property_name: "BaseUrl".to_string(),
                 error_message: format!("cannot reach https://operator:{SECRET}@radarr.invalid/"),
+                extra: UnknownFields::default(),
             },
         ],
     }];
@@ -229,6 +231,7 @@ fn connection_failure() -> ProviderValidationFailure {
     ProviderValidationFailure {
         property_name: "BaseUrl".to_string(),
         error_message: "Unable to connect to Radarr".to_string(),
+        extra: UnknownFields::default(),
     }
 }
 
