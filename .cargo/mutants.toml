@@ -1,4 +1,6 @@
 test_tool = "nextest"
 profile = "mutants"
 additional_cargo_args = ["--all-features"]
-exclude_globs = ["crates/prowlarr-test-support/**"]
+# A mutant can leave an unused import or variable behind. CI denies warnings,
+# so without this such a mutant fails to build and is never tested.
+cap_lints = true

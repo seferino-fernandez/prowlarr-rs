@@ -74,7 +74,8 @@ pub struct McpFace {
     /// Operation ids this tool also serves.
     ///
     /// Each listed operation is hidden from MCP because this tool covers it,
-    /// such as every family's `list` for the kind-keyed provider list.
+    /// such as every family's `list` for the kind-keyed provider list, or the
+    /// whole list that a paged tool reads a page of.
     pub covers: &'static [&'static str],
 }
 

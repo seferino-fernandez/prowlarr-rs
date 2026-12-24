@@ -9,7 +9,7 @@ The [`models`] modules provide request and response types.
 
 `Config.base_url` is a [`BaseUrl`], validated when it is parsed
 (absolute `http`/`https`, no user info). Search uses [`models::SearchType`],
-[`models::SearchLimit`] and [`models::Offset`]; history and log paging use
+[`models::SearchLimit`] and [`models::Offset`]; paged reads use
 [`models::Page`] and [`models::PageSize`], history filters use
 [`models::HistoryEventFilter`], per-indexer history uses [`models::HistoryLimit`],
 and indexer triage uses [`models::TriageHistoryLimit`]. Each bounded value rejects an out-of-range value when it

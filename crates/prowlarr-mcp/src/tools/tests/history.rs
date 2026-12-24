@@ -130,6 +130,41 @@ mod tests {
 
         assert_eq!(records["count"], 1);
         assert_eq!(records["items"][0]["eventType"], "indexerRss");
+        assert_eq!(records["page"], 1);
+        assert_eq!(records["page_size"], 25);
+        assert_eq!(records["total_records"], 1);
+    }
+
+    #[tokio::test]
+    async fn list_history_since_returns_the_requested_page_oldest_first() {
+        let server = Upstream::new();
+        mount_history(
+            &server,
+            "/api/v1/history/since",
+            &[("date", "2026-07-01T00:00:00+00:00")],
+            (1..=7).map(|id| record(id, "indexerRss")).collect(),
+        );
+        let tools = tools_for(&server);
+
+        let records = structured(
+            call_tool(
+                &tools,
+                "prowlarr_list_history_since",
+                json!({ "date": "2026-07-01T00:00:00Z", "page": 2, "page_size": 3 }),
+            )
+            .await,
+        );
+
+        let ids: Vec<_> = records["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .map(|item| item["id"].clone())
+            .collect();
+        assert_eq!(ids, [4, 5, 6]);
+        assert_eq!(records["page"], 2);
+        assert_eq!(records["page_size"], 3);
+        assert_eq!(records["total_records"], 7);
     }
 
     #[tokio::test]
@@ -208,6 +243,10 @@ mod tests {
             (
                 "prowlarr_list_history_since",
                 json!({ "date": "2026-07-01T00:00:00Z", "event_type": "grabbed" }),
+            ),
+            (
+                "prowlarr_list_history_since",
+                json!({ "date": "2026-07-01T00:00:00Z", "page_size": 101 }),
             ),
             (
                 "prowlarr_list_indexer_history",

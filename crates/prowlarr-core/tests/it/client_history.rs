@@ -182,6 +182,38 @@ async fn since_without_an_event_type_sends_only_the_date() {
 }
 
 #[tokio::test]
+async fn since_page_sends_the_same_request_and_returns_that_slice() {
+    let server = InMemory::new();
+    let records: Vec<_> = (1..=5)
+        .map(|id| json!({ "id": id, "indexerId": 9, "eventType": "indexerRss" }))
+        .collect();
+    server.respond_json(Method::GET, "/api/v1/history/since", 200, &json!(records));
+
+    let page = client_for(&server)
+        .history()
+        .since_page(
+            utc("2026-07-01T00:00:00Z").unwrap(),
+            Some(HistoryEventFilter::IndexerRss),
+            Page::new_const::<2>(),
+            PageSize::new_const::<2>(),
+        )
+        .await
+        .unwrap();
+
+    assert_one_get(
+        &server,
+        "/api/v1/history/since",
+        &[
+            ("date", "2026-07-01T00:00:00+00:00"),
+            ("eventType", "indexerRss"),
+        ],
+    );
+    let ids: Vec<_> = page.records.iter().map(|record| record.id).collect();
+    assert_eq!(ids, [3, 4].map(|id| Some(HistoryId::new(id).unwrap())));
+    assert_eq!(page.total_records, 5);
+}
+
+#[tokio::test]
 async fn for_indexer_sends_the_indexer_the_event_type_name_and_the_limit() {
     let server = InMemory::new();
     server.respond_json(

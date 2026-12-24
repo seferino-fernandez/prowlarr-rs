@@ -17,6 +17,7 @@ mod common;
 mod models;
 mod provider_results;
 mod providers;
+mod record_pages;
 mod request_tracing;
 mod tolerant_models;
 mod transport;
