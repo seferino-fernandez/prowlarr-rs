@@ -24,4 +24,8 @@ pub struct Health {
     pub message: Option<String>,
     /// Documentation URL describing how to resolve the problem.
     pub wiki_url: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

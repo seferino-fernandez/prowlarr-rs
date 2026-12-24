@@ -20,4 +20,8 @@ pub struct IndexerStats {
     pub user_agents: Option<Vec<models::UserAgentStatistics>>,
     /// Upstream `hosts` property; missing and null both mean absent.
     pub hosts: Option<Vec<models::HostStatistics>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

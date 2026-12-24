@@ -110,8 +110,9 @@ prowlarr -o csv status
   is a `Field | Value` card with nested keys as dotted paths.
 - **csv**: a header row of the `snake_case` JSON keys, then one row per item.
   A field holding `,`, `"`, a newline or a carriage return is quoted.
-- **json**: the fields of Prowlarr's response under Prowlarr's names. A field
-  that is `null`, or that this version doesn't know, may be left out.
+- **json**: Prowlarr's response under Prowlarr's names, including fields this
+  version doesn't know. Keys are sorted. Prowlarr leaves out a field without a
+  value; one sent as `null` may be left out too.
 
 No format masks anything: API keys, passwords and download links are printed as
 Prowlarr returned them. Logs and error messages on stderr do mask them.

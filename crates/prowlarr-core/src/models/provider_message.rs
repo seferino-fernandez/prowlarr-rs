@@ -17,4 +17,8 @@ pub struct ProviderMessage {
     pub message: Option<String>,
     /// Severity assigned to the message.
     pub r#type: Option<models::ProviderMessageType>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

@@ -33,8 +33,7 @@ pub struct Release {
     /// Number of times the release has been grabbed.
     pub grabs: Option<i32>,
     /// Identifier of the indexer that returned the release.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
-    pub indexer_id: Option<models::IndexerId>,
+    pub indexer_id: Option<models::Reference<models::IndexerId>>,
     /// Display name of the indexer that returned the release.
     pub indexer: Option<String>,
     /// Release group reported by the indexer.
@@ -81,8 +80,11 @@ pub struct Release {
     /// File name suggested by the indexer.
     pub file_name: Option<String>,
     /// Download client selected for this release.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
-    pub download_client_id: Option<models::DownloadClientId>,
+    pub download_client_id: Option<models::Reference<models::DownloadClientId>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }
 
 /// Writes a decimal as Prowlarr does: a whole number has no `.0`.

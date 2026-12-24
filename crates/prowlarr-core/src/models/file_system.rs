@@ -38,6 +38,10 @@ pub struct FileSystemEntry {
     /// Last modification time in UTC when available.
     #[cfg_attr(feature = "schema", schemars(with = "Option<super::TimestampSchema>"))]
     pub last_modified: Option<jiff::Timestamp>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }
 
 /// Result of browsing a remote filesystem path.
@@ -54,6 +58,10 @@ pub struct FileSystemResult {
     /// Child files when requested.
     #[serde(default)]
     pub files: Vec<FileSystemEntry>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }
 
 /// Response from the filesystem type probe.
@@ -64,4 +72,8 @@ pub struct FileSystemResult {
 pub struct FileSystemType {
     /// Detected entity kind; Prowlarr returns `file` or `folder` here.
     pub r#type: FileSystemEntityType,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

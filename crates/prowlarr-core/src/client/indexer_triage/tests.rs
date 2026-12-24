@@ -30,7 +30,7 @@ fn indexer(id: Option<i32>, name: Option<&str>, enable: Option<bool>) -> Indexer
 
 fn status(id: Option<i32>, disabled_till: Option<&str>, failure: Option<&str>) -> IndexerStatus {
     IndexerStatus {
-        indexer_id: id.map(indexer_id),
+        indexer_id: id.map(|id| indexer_id(id).into()),
         disabled_till: disabled_till.map(utc),
         most_recent_failure: failure.map(utc),
         ..Default::default()
@@ -43,7 +43,7 @@ fn statistics(
     [queries, failed_queries, grabs, failed_grabs]: [i32; 4],
 ) -> IndexerStatistics {
     IndexerStatistics {
-        indexer_id: Some(indexer_id(id)),
+        indexer_id: Some(indexer_id(id).into()),
         average_response_time: Some(420),
         number_of_queries: Some(queries),
         number_of_failed_queries: Some(failed_queries),

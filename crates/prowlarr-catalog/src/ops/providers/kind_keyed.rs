@@ -297,6 +297,7 @@ fn test_results<K: Family>(
             id: ProviderId(K::id_value(result.id)),
             is_valid: result.is_valid,
             failures: result.failures,
+            extra: result.extra,
         })
         .collect()
 }

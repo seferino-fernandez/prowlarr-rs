@@ -55,4 +55,8 @@ pub struct Command {
     /// UTC time when this command type last executed.
     #[cfg_attr(feature = "schema", schemars(with = "Option<super::TimestampSchema>"))]
     pub last_execution_time: Option<jiff::Timestamp>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

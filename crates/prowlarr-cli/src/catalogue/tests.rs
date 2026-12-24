@@ -420,10 +420,12 @@ fn release_search_parses_defaults_repeated_filters_and_bounds() {
 }
 
 #[test]
-fn release_search_rejects_non_positive_ids_and_out_of_range_bounds() {
+fn release_search_rejects_invalid_ids_and_out_of_range_bounds() {
+    Cli::try_parse_from(["prowlarr", "releases", "search", "--category-id", "0"])
+        .expect("0 is the Other category");
     for invalid in [
         vec!["prowlarr", "releases", "search", "--indexer-id", "0"],
-        vec!["prowlarr", "releases", "search", "--category-id", "0"],
+        vec!["prowlarr", "releases", "search", "--category-id=-1"],
         vec!["prowlarr", "releases", "search", "--limit", "1001"],
         vec!["prowlarr", "releases", "search", "--limit", "-1"],
         vec!["prowlarr", "releases", "search", "--offset", "-1"],

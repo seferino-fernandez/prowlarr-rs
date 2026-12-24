@@ -16,4 +16,8 @@ pub struct UserAgentStatistics {
     pub number_of_queries: Option<i32>,
     /// Upstream `numberOfGrabs` property.
     pub number_of_grabs: Option<i32>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

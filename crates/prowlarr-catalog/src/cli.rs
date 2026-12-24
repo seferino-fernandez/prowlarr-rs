@@ -229,7 +229,7 @@ mod tests {
             config_contract: Some("SyntheticSettings".to_string()),
             enable: Some(true),
             supports_search: Some(true),
-            app_profile_id: Some(prowlarr_core::models::AppProfileId::new(1).unwrap()),
+            app_profile_id: Some(prowlarr_core::models::AppProfileId::new(1).unwrap().into()),
             protocol: Some(DownloadProtocol::Usenet),
             added: Some(
                 "2026-07-17T12:34:56Z"

@@ -47,9 +47,10 @@ return compact summaries unless called with `verbose: true`; get tools always
 return the full record. Every tool advertises an output schema describing what
 it returns.
 
-Results are what Prowlarr returned, unmasked: `prowlarr_get_host_config`
-includes the API key and passwords, and release download links carry the API
-key. Connect only clients you trust with those credentials. Prowlarr itself
+A full record has every field Prowlarr sent, including fields this version
+doesn't know. Results are unmasked: `prowlarr_get_host_config` includes the API
+key and passwords, and release download links carry the API key. Connect only
+clients you trust with those credentials. Prowlarr itself
 sends `********` for the provider secrets it hides, and keeps the stored value
 when an update sends that back.
 

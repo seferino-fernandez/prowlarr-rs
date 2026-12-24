@@ -4,7 +4,7 @@ use crate::common::client_for;
 use prowlarr_core::error::TimeoutKind;
 use prowlarr_core::models::{
     BackupId, BackupType, BackupUpload, HealthId, HostConfigId, RestartResult, ShutdownResult,
-    TaskId,
+    TaskId, UnknownFields,
 };
 use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
 use prowlarr_core::{Error, ExposeSecret, ForceSave, ForceTest, Method};
@@ -299,7 +299,13 @@ async fn system_handle_delegates_typed_restart_acknowledgement() {
         &Method::POST,
         "/api/v1/system/restart",
     );
-    assert_eq!(result, RestartResult { restarting: true });
+    assert_eq!(
+        result,
+        RestartResult {
+            restarting: true,
+            extra: UnknownFields::default()
+        }
+    );
 }
 
 #[tokio::test]
@@ -322,7 +328,8 @@ async fn system_handle_delegates_typed_shutdown_acknowledgement() {
     assert_eq!(
         result,
         ShutdownResult {
-            shutting_down: true
+            shutting_down: true,
+            extra: UnknownFields::default()
         }
     );
 }

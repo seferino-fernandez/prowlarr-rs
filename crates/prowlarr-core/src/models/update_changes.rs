@@ -16,4 +16,8 @@ pub struct UpdateChanges {
     pub new: Option<Vec<String>>,
     /// Bug fixes included in the update.
     pub fixed: Option<Vec<String>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

@@ -22,4 +22,8 @@ pub struct LogFile {
     pub contents_url: Option<String>,
     /// Upstream `downloadUrl` property; missing and null both mean absent.
     pub download_url: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

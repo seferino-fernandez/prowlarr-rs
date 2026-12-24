@@ -47,15 +47,14 @@ pub struct ProviderField {
     pub placeholder: Option<String>,
     /// Whether a numeric field accepts fractional values.
     pub is_float: Option<bool>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }
 
 impl std::fmt::Debug for ProviderField {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider(
-            "ProviderField",
-            self,
-            &models::UnknownFields::default(),
-            formatter,
-        )
+        crate::redact::fmt_redacted_provider("ProviderField", self, formatter)
     }
 }

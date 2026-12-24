@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use super::free_text::redact_free_text;
 use super::{MASKED_VALUE, is_sensitive_key};
-use crate::models::UnknownFields;
+use crate::models::MaskUnknownFields;
 
 /// Whether a provider field's `privacy` name marks its value as a secret:
 /// `password`, `apiKey`, or a level this client does not recognize.
@@ -66,21 +66,20 @@ pub(super) fn redact_json_with(
 }
 
 /// Writes `value` as `Debug` output named `name`, with its credentials and
-/// every value in `unknown`, its unmodelled properties, masked.
-pub(crate) fn fmt_redacted_provider<T: serde::Serialize>(
+/// every property it does not model, nested ones included, masked.
+pub(crate) fn fmt_redacted_provider<T>(
     name: &str,
     value: &T,
-    unknown: &UnknownFields,
     formatter: &mut std::fmt::Formatter<'_>,
-) -> std::fmt::Result {
+) -> std::fmt::Result
+where
+    T: Clone + serde::Serialize + MaskUnknownFields,
+{
+    let mut value = value.clone();
+    value.mask_unknown_fields();
     match serde_json::to_value(value) {
         Ok(mut json) => {
             redact_json(&mut json);
-            for (key, _) in unknown {
-                if let Some(property) = json.get_mut(key) {
-                    *property = serde_json::Value::String(MASKED_VALUE.to_string());
-                }
-            }
             formatter.debug_tuple(name).field(&json).finish()
         }
         Err(_) => formatter

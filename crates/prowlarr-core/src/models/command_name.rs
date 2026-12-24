@@ -39,4 +39,8 @@ pub struct CommandName {
     pub suppress_messages: Option<bool>,
     /// User agent of the client that queued the command.
     pub client_user_agent: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

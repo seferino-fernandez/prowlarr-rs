@@ -158,7 +158,10 @@ async fn since_sends_the_date_and_the_event_type_name() {
         ],
     );
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0].indexer_id, Some(IndexerId::new(9).unwrap()));
+    assert_eq!(
+        records[0].indexer_id,
+        Some(IndexerId::new(9).unwrap().into())
+    );
     assert_eq!(records[0].successful, Some(true));
 }
 

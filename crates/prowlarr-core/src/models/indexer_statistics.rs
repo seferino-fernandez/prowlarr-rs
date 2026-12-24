@@ -12,8 +12,7 @@ use serde::{Deserialize, Serialize};
 /// Statistics row for one indexer within an [`IndexerStats`](models::IndexerStats) report.
 pub struct IndexerStatistics {
     /// Upstream `indexerId` property.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
-    pub indexer_id: Option<models::IndexerId>,
+    pub indexer_id: Option<models::Reference<models::IndexerId>>,
     /// Upstream `indexerName` property; missing and null both mean absent.
     pub indexer_name: Option<String>,
     /// Upstream `averageResponseTime` property.
@@ -36,4 +35,8 @@ pub struct IndexerStatistics {
     pub number_of_failed_rss_queries: Option<i32>,
     /// Upstream `numberOfFailedAuthQueries` property.
     pub number_of_failed_auth_queries: Option<i32>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

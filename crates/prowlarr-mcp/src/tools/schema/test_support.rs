@@ -1,6 +1,11 @@
 use prowlarr_core::models::{
-    AppProfile, Application, CustomFilter, DevelopmentConfig, DownloadClient, DownloadClientConfig,
-    HostConfig, Indexer, IndexerProxy, Notification, ProviderValidationFailure, Tag, UiConfig,
+    AppProfile, Application, Backup, Command, CommandName, CustomFilter, DevelopmentConfig,
+    DownloadClient, DownloadClientCategory, DownloadClientConfig, Health, History, HistoryPage,
+    HostConfig, HostStatistics, Indexer, IndexerCapability, IndexerCategory, IndexerId,
+    IndexerProxy, IndexerStatistics, IndexerStats, IndexerStatus, Log, LogFile, LogPage,
+    Notification, Ping, ProviderField, ProviderMessage, ProviderTestAllResult,
+    ProviderValidationFailure, Release, RestartResult, SelectOption, ShutdownResult, SystemStatus,
+    Tag, TagDetails, Task, UiConfig, Update, UpdateChanges, UserAgentStatistics,
 };
 use rmcp::model::JsonObject;
 use serde_json::Value;
@@ -10,30 +15,60 @@ use super::output_schema;
 
 type SchemaFn = fn() -> Arc<JsonObject>;
 
-/// Models that keep unknown top-level properties, so their schemas stay
-/// open. Each name is the model's `$defs` name; the schema function
-/// recognizes the model when a tool returns it as the output root, where
-/// rmcp strips the title.
-const TOLERANT_OBJECT_SCHEMAS: &[(&str, SchemaFn)] = &[
-    ("Indexer", output_schema::<Indexer>),
-    ("Application", output_schema::<Application>),
-    ("IndexerProxy", output_schema::<IndexerProxy>),
-    ("DownloadClient", output_schema::<DownloadClient>),
-    ("Notification", output_schema::<Notification>),
-    ("AppProfile", output_schema::<AppProfile>),
-    ("Tag", output_schema::<Tag>),
-    ("HostConfig", output_schema::<HostConfig>),
-    ("UiConfig", output_schema::<UiConfig>),
-    (
-        "DownloadClientConfig",
-        output_schema::<DownloadClientConfig>,
-    ),
-    ("DevelopmentConfig", output_schema::<DevelopmentConfig>),
-    ("CustomFilter", output_schema::<CustomFilter>),
-    (
-        "ProviderValidationFailure",
-        output_schema::<ProviderValidationFailure>,
-    ),
+/// Pairs each model's `$defs` name with its schema function.
+macro_rules! schemas {
+    ($($model:ident $(<$id:ty>)?),* $(,)?) => {
+        &[$((stringify!($model), output_schema::<$model $(<$id>)?>)),*]
+    };
+}
+
+/// Models of what Prowlarr sends. They keep the properties they do not model,
+/// so their schemas stay open. The schema function recognizes the model when a
+/// tool returns it as the output root, where rmcp strips the title.
+const TOLERANT_OBJECT_SCHEMAS: &[(&str, SchemaFn)] = schemas![
+    AppProfile,
+    Application,
+    Backup,
+    Command,
+    CommandName,
+    CustomFilter,
+    DevelopmentConfig,
+    DownloadClient,
+    DownloadClientCategory,
+    DownloadClientConfig,
+    Health,
+    History,
+    HistoryPage,
+    HostConfig,
+    HostStatistics,
+    Indexer,
+    IndexerCapability,
+    IndexerCategory,
+    IndexerProxy,
+    IndexerStatistics,
+    IndexerStats,
+    IndexerStatus,
+    Log,
+    LogFile,
+    LogPage,
+    Notification,
+    Ping,
+    ProviderField,
+    ProviderMessage,
+    ProviderTestAllResult<IndexerId>,
+    ProviderValidationFailure,
+    Release,
+    RestartResult,
+    SelectOption,
+    ShutdownResult,
+    SystemStatus,
+    Tag,
+    TagDetails,
+    Task,
+    UiConfig,
+    Update,
+    UpdateChanges,
+    UserAgentStatistics,
 ];
 
 /// Asserts that every object schema is closed, except tolerant models,

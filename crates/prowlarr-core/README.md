@@ -23,9 +23,11 @@ is parsed or deserialized, before any request, and takes an optional tighter
   `PROWLARR_*_FILE` secret files, `config.toml`, then defaults.
 - Typed errors for invalid input, transport failures, authentication, rate
   limiting, upstream responses, and decoding.
-- Response values returned unmasked. Errors mask credentials, and so does the
-  `Debug` output of providers, settings and test results; other models, such as
-  `Release`, print their fields as they are.
+- Response values returned unmasked and complete: a property a model does not
+  define is kept in its `extra` field and serializes back with the rest. Errors
+  mask credentials, and so does the `Debug` output of providers, settings and
+  test results; other models, such as `Release`, print their fields as they
+  are.
 
 ## Installation
 

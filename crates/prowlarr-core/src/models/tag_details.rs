@@ -24,4 +24,8 @@ pub struct TagDetails {
     pub indexer_proxy_ids: Option<Vec<models::IndexerProxyId>>,
     /// Upstream `applicationIds` property; missing and null both mean absent.
     pub application_ids: Option<Vec<models::ApplicationId>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

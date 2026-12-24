@@ -14,7 +14,7 @@ pub use crate::models::{
     AppProfileId, ApplicationId, BackupId, CategoryId, CommandId, CustomFilterId,
     DevelopmentConfigId, DownloadClientConfigId, DownloadClientId, HealthId, HistoryId,
     HostConfigId, IndexerId, IndexerProxyId, IndexerStatsId, IndexerStatusId, LogFileId, LogId,
-    NotificationId, ReleaseId, TagId, TaskId, UiConfigId, UpdateId,
+    NotificationId, Reference, ReleaseId, TagId, TaskId, UiConfigId, UpdateId,
 };
 pub use crate::{
     BaseUrl, Error, ExposeSecret, ForceSave, ForceTest, Method, ProwlarrClient,

@@ -13,6 +13,11 @@
 //! properties use `Option<T>`: missing and JSON `null` both read as `None`.
 //! `None` omits the property; `Some(value)` sends the value.
 //!
+//! A model of a response keeps every property Prowlarr sends. The ones it does
+//! not define are in its `extra` field, an
+//! [`UnknownFields`](crate::models::UnknownFields), and serialize back next to
+//! the typed fields.
+//!
 //! # Examples
 //!
 //! Models created with `Default` omit optional properties until they are set:
@@ -153,7 +158,7 @@ pub use self::id::{
     AppProfileId, ApplicationId, BackupId, CategoryId, CommandId, CustomFilterId,
     DevelopmentConfigId, DownloadClientConfigId, DownloadClientId, HealthId, HistoryId,
     HostConfigId, IndexerId, IndexerProxyId, IndexerStatsId, IndexerStatusId, LogFileId, LogId,
-    NotificationId, ReleaseId, TagId, TaskId, UiConfigId, UpdateId,
+    NotificationId, Reference, ReleaseId, TagId, TaskId, UiConfigId, UpdateId,
 };
 pub mod file_system;
 pub use self::file_system::{
@@ -236,6 +241,7 @@ pub use self::tv_search_param::TvSearchParam;
 pub mod ui_config;
 pub use self::ui_config::UiConfig;
 pub mod unknown_fields;
+pub(crate) use self::unknown_fields::MaskUnknownFields;
 pub use self::unknown_fields::UnknownFields;
 pub mod update_changes;
 pub use self::update_changes::UpdateChanges;

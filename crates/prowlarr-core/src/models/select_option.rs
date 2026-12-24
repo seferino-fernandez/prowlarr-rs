@@ -22,4 +22,8 @@ pub struct SelectOption {
     pub hint: Option<String>,
     /// Parent option value for a dependent select list.
     pub parent_value: Option<i32>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }
