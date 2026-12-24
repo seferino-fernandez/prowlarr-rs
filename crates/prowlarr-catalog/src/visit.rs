@@ -198,7 +198,8 @@ pub fn visit(visitor: &mut impl Visitor) {
     both::<commands::Get>(visitor);
 
     both::<history::List>(visitor);
-    both::<history::Since>(visitor);
+    cli_only::<history::Since>(visitor);
+    mcp_only::<history::SincePage>(visitor);
     both::<history::Indexer>(visitor);
 
     both::<logs::List>(visitor);

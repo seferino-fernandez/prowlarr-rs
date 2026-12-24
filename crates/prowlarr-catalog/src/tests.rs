@@ -21,9 +21,9 @@ fn specs() -> Vec<Spec> {
 /// the count from the catalogue. The MCP tool inventory snapshots pin the
 /// operations themselves.
 #[test]
-fn the_catalogue_has_98_operations_with_unique_snake_case_ids_and_titles() {
+fn the_catalogue_has_99_operations_with_unique_snake_case_ids_and_titles() {
     let specs = specs();
-    assert_eq!(specs.len(), 98);
+    assert_eq!(specs.len(), 99);
 
     let mut ids = BTreeSet::new();
     for spec in &specs {
@@ -180,8 +180,9 @@ mod mcp {
     }
 
     /// A tool may cover other operations only where it merges them along the
-    /// noun axis: each covered operation exists, is hidden from MCP, has the
-    /// tool's safety policy, and is covered by exactly one tool.
+    /// noun axis or pages a list the CLI prints whole: each covered operation
+    /// exists, is hidden from MCP, has the tool's safety policy, and is covered
+    /// by exactly one tool.
     #[test]
     fn covered_operations_are_hidden_share_the_policy_and_are_covered_once() {
         let specs = specs();
@@ -200,6 +201,7 @@ mod mcp {
                 assert!(covered.insert(*id), "{id} is covered twice");
             }
         }
+        assert!(covered.remove("history_since"), "read a page at a time");
         assert_eq!(covered.len(), 51, "the per-family provider operations");
     }
 
@@ -214,7 +216,11 @@ mod mcp {
         ];
         let mut merged = 0_usize;
         for spec in specs() {
-            let Some(mcp) = spec.mcp.face().filter(|mcp| !mcp.covers.is_empty()) else {
+            let Some(mcp) = spec
+                .mcp
+                .face()
+                .filter(|mcp| !mcp.covers.is_empty() && spec.id.starts_with("providers_"))
+            else {
                 continue;
             };
             merged += 1;

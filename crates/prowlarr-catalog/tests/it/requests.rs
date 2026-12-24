@@ -100,6 +100,7 @@ pub(crate) fn table() -> Vec<Row> {
         tag_rows(),
         command_rows(),
         history_rows(),
+        history_since_rows(),
         log_rows(),
     ]
     .into_iter()
@@ -1142,25 +1143,6 @@ fn history_rows() -> Vec<Row> {
             ],
         )
         .output(page.clone()),
-        row::<history::Since>(
-            || history::SinceParams {
-                date: timestamp("2026-07-01T00:00:00Z"),
-                event_type: Some(HistoryEventFilter::ReleaseGrabbed),
-            },
-            vec![
-                call(
-                    Method::GET,
-                    "/api/v1/history/since",
-                    "/api/v1/history/since",
-                )
-                .query(&[
-                    ("date", "2026-07-01T00:00:00+00:00"),
-                    ("eventType", "releaseGrabbed"),
-                ])
-                .respond(&record),
-            ],
-        )
-        .output(record.clone()),
         row::<history::Indexer>(
             || history::IndexerParams {
                 indexer_id: IndexerId::new(4).expect("positive"),
@@ -1182,6 +1164,60 @@ fn history_rows() -> Vec<Row> {
             ],
         )
         .output(record.clone()),
+    ]
+}
+
+/// The whole list the CLI prints, and the page of it the MCP tool returns.
+fn history_since_rows() -> Vec<Row> {
+    let record =
+        json!([{"id": 1, "indexerId": 4, "eventType": "releaseGrabbed", "successful": true}]);
+    vec![
+        row::<history::Since>(
+            || history::SinceParams {
+                date: timestamp("2026-07-01T00:00:00Z"),
+                event_type: Some(HistoryEventFilter::ReleaseGrabbed),
+            },
+            vec![
+                call(
+                    Method::GET,
+                    "/api/v1/history/since",
+                    "/api/v1/history/since",
+                )
+                .query(&[
+                    ("date", "2026-07-01T00:00:00+00:00"),
+                    ("eventType", "releaseGrabbed"),
+                ])
+                .respond(&record),
+            ],
+        )
+        .output(record.clone()),
+        row::<history::SincePage>(
+            || {
+                let since = history::SinceParams {
+                    date: timestamp("2026-07-01T00:00:00Z"),
+                    event_type: Some(HistoryEventFilter::ReleaseGrabbed),
+                };
+                (since, Page::new_const::<2>(), PageSize::new_const::<1>())
+            },
+            vec![
+                call(
+                    Method::GET,
+                    "/api/v1/history/since",
+                    "/api/v1/history/since",
+                )
+                .query(&[
+                    ("date", "2026-07-01T00:00:00+00:00"),
+                    ("eventType", "releaseGrabbed"),
+                ])
+                .respond(&json!([{"id": 1}, {"id": 2}, {"id": 3}])),
+            ],
+        )
+        .output(json!({
+            "page": 2,
+            "pageSize": 1,
+            "totalRecords": 3,
+            "records": [{"id": 2}],
+        })),
     ]
 }
 

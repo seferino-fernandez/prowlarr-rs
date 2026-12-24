@@ -259,7 +259,7 @@ read_only: true
 destructive: false
 idempotent: true
 open_world: false
-properties: [date, event_type, verbose]
+properties: [date, event_type, page, page_size, verbose]
 required: [date]
 
 tool: prowlarr_list_indexer_categories
