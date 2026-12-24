@@ -41,8 +41,8 @@ what happens:
 
 ## Results
 
-Collections come back as `{ items, count }`; paged reads (history and logs)
-add `page`, `page_size` and `total_records`. List tools for large records
+Collections come back as `{ items, count }`; paged reads (history, logs and
+provider templates) add `page`, `page_size` and `total_records`. List tools for large records
 return compact summaries unless called with `verbose: true`; get tools always
 return the full record. Every tool advertises an output schema describing what
 it returns.

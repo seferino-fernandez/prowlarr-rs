@@ -34,7 +34,7 @@ use prowlarr_core::models::{
 use prowlarr_core::{
     ApplicationSyncCheckOptions, CommandWaitOptions, ForceSave, ForceTest, HistoryQuery,
     IndexerStatisticsQuery, IndexerTriageQuery, LogFileName, LogLevel, LogQuery, Method,
-    SearchQuery,
+    SchemaFilter, SearchQuery,
 };
 use serde_json::{Value, json};
 
@@ -661,13 +661,26 @@ fn kind_keyed_read_rows<K: Wire>() -> Vec<Row> {
         .at("/id", json!(7))
         .keeps_the_sentinel(),
         row::<GetProviderSchema>(
-            || K::KIND,
+            || {
+                (
+                    K::KIND,
+                    SchemaFilter::default().implementation("Shared"),
+                    Page::new_const::<2>(),
+                    PageSize::new_const::<1>(),
+                )
+            },
             vec![
-                call(Method::GET, routes.schema, path::<K>("/schema"))
-                    .respond(&json!([provider(None)])),
+                call(Method::GET, routes.schema, path::<K>("/schema")).respond(&json!([
+                    {"implementation": "Shared"},
+                    {"implementation": "Other"},
+                    provider(None),
+                ])),
             ],
         )
-        .at("/0/implementation", json!("Shared"))
+        .at("/page", json!(2))
+        .at("/pageSize", json!(1))
+        .at("/totalRecords", json!(2))
+        .at("/records/0/implementation", json!("Shared"))
         .keeps_the_sentinel(),
     ]
 }

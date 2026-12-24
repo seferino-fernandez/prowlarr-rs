@@ -7,15 +7,18 @@
 //! [`BulkProvider`]. Save, test, and action operations can contact external
 //! services.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use serde_json::value::RawValue;
 
-use super::request::RequestBody;
+use super::request::{RequestBody, Response};
 use super::resources::{Resource, Resources};
 use super::route::Route;
 use crate::Method;
 use crate::models::{
     Application, ApplicationBulk, DownloadClient, DownloadClientBulk, Indexer, IndexerBulk,
-    IndexerProxy, Notification, ProviderActionResult, ProviderTestAllResult, ProviderTestResult,
+    IndexerProxy, Notification, Page, PageSize, ProviderActionResult, ProviderTestAllResult,
+    ProviderTestResult, RecordPage,
 };
 use crate::{ForceSave, ForceTest, Result};
 
@@ -65,6 +68,85 @@ pub type DownloadClients<'a> = Resources<'a, DownloadClient>;
 /// Notification reads, persistence, tests, and actions.
 pub type Notifications<'a> = Resources<'a, Notification>;
 
+/// Chooses implementation templates by name.
+///
+/// A template must match every filter that is set; the default keeps all.
+///
+/// # Examples
+///
+/// ```
+/// use prowlarr_core::SchemaFilter;
+///
+/// let filter = SchemaFilter::default().name("tracker").implementation("Cardigann");
+///
+/// assert_eq!(filter.name.as_deref(), Some("tracker"));
+/// assert_eq!(filter.implementation.as_deref(), Some("Cardigann"));
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SchemaFilter {
+    /// Part of the template's `name`, `definitionName` or
+    /// `implementationName`, ignoring case.
+    pub name: Option<String>,
+    /// The template's exact `implementation` or `implementationName`.
+    pub implementation: Option<String>,
+}
+
+impl SchemaFilter {
+    /// Keeps templates with `value` in one of their names, ignoring case.
+    #[must_use]
+    pub fn name(mut self, value: impl Into<String>) -> Self {
+        self.name = Some(value.into());
+        self
+    }
+
+    /// Keeps templates of exactly the implementation `value`.
+    #[must_use]
+    pub fn implementation(mut self, value: impl Into<String>) -> Self {
+        self.implementation = Some(value.into());
+        self
+    }
+
+    fn keeps(&self, template: &RawValue) -> bool {
+        if *self == Self::default() {
+            return true;
+        }
+        let Ok(names) = serde_json::from_str::<TemplateNames>(template.get()) else {
+            return false;
+        };
+        let name_matches = self.name.as_ref().is_none_or(|part| {
+            let part = part.to_lowercase();
+            [
+                &names.name,
+                &names.definition_name,
+                &names.implementation_name,
+            ]
+            .into_iter()
+            .filter_map(|name| name.as_str())
+            .any(|name| name.to_lowercase().contains(&part))
+        });
+        let implementation_matches = self.implementation.as_ref().is_none_or(|exact| {
+            [&names.implementation, &names.implementation_name]
+                .into_iter()
+                .filter_map(|name| name.as_str())
+                .any(|name| name == exact)
+        });
+        name_matches && implementation_matches
+    }
+}
+
+/// The names of a template that [`SchemaFilter`] matches.
+///
+/// Each is read as any JSON value: one that isn't text matches nothing, and
+/// can't fail a search that the template has no part in.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct TemplateNames {
+    name: Value,
+    definition_name: Value,
+    implementation: Value,
+    implementation_name: Value,
+}
+
 impl<R: ProviderResource> Resources<'_, R> {
     /// Reads templates for every supported implementation of the resource.
     ///
@@ -82,6 +164,45 @@ impl<R: ProviderResource> Resources<'_, R> {
     ///
     /// This method is cancel safe. Dropping its future only discards the response.
     pub async fn schemas(&self) -> Result<Vec<R>> {
+        self.schema_response().await?.json()
+    }
+
+    /// Reads one page of the implementation templates that `filter` keeps.
+    ///
+    /// `GET /api/v1/{PATH}/schema`
+    ///
+    /// Prowlarr has no paging for this route and always sends every template.
+    /// Only the templates on the page are decoded, which makes this much
+    /// cheaper than [`Self::schemas`] for indexers, with their hundreds of
+    /// templates.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
+    /// [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::Forbidden`] for HTTP 403,
+    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::Api`] for
+    /// other non-success statuses, and [`crate::Error::Deserialization`] when
+    /// a successful response is not a JSON array or a template on the page
+    /// does not match its documented JSON shape.
+    ///
+    /// # Cancel safety
+    ///
+    /// This method is cancel safe. Dropping its future only discards the response.
+    pub async fn schemas_page(
+        &self,
+        filter: &SchemaFilter,
+        page: Page,
+        page_size: PageSize,
+    ) -> Result<RecordPage<R>> {
+        self.schema_response()
+            .await?
+            .json_page(page, page_size, |template| filter.keeps(template))
+    }
+
+    async fn schema_response(&self) -> Result<Response> {
         self.client
             .call(
                 Method::GET,
@@ -89,8 +210,7 @@ impl<R: ProviderResource> Resources<'_, R> {
                 &[],
                 RequestBody::None,
             )
-            .await?
-            .json()
+            .await
     }
 
     /// Tests a candidate resource and may contact its external service.

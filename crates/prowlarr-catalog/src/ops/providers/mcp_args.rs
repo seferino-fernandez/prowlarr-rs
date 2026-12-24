@@ -1,12 +1,12 @@
 //! The MCP face of the kind-keyed provider operations: inline bodies decoded
-//! as the kind's model, compact summaries by default, and exact
-//! implementation filtering of schemas.
+//! as the kind's model, compact summaries by default, and filtered pages of
+//! schemas.
 
 use prowlarr_core::models::{
-    Application, DownloadClient, Indexer, IndexerProxy, Notification, ProviderTestAllResult,
-    ProviderTestResult, TagId,
+    Application, DownloadClient, Indexer, IndexerProxy, Notification, Page, PageSize,
+    ProviderTestAllResult, ProviderTestResult, RecordPage, TagId,
 };
-use prowlarr_core::{ForceSave, ForceTest};
+use prowlarr_core::{ForceSave, ForceTest, SchemaFilter};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -93,33 +93,6 @@ impl From<AnyProvider> for ProviderSummary {
 }
 
 impl AnyProvider {
-    /// The stable implementation identifier and the human-readable
-    /// implementation name.
-    fn implementations(&self) -> [Option<&str>; 2] {
-        match self {
-            Self::Indexer(r) => [
-                r.implementation.as_deref(),
-                r.implementation_name.as_deref(),
-            ],
-            Self::IndexerProxy(r) => [
-                r.implementation.as_deref(),
-                r.implementation_name.as_deref(),
-            ],
-            Self::Application(r) => [
-                r.implementation.as_deref(),
-                r.implementation_name.as_deref(),
-            ],
-            Self::DownloadClient(r) => [
-                r.implementation.as_deref(),
-                r.implementation_name.as_deref(),
-            ],
-            Self::Notification(r) => [
-                r.implementation.as_deref(),
-                r.implementation_name.as_deref(),
-            ],
-        }
-    }
-
     /// Decodes `body` as the model of `kind`.
     fn decode(kind: ProviderKind, body: serde_json::Value) -> Result<Self, Failure> {
         by_kind!(kind, K => Ok(decode_body::<K>(body, "body", K::MODEL)?.into()))
@@ -178,11 +151,26 @@ pub struct KindIdParams {
 pub struct SchemaParams {
     /// Provider kind.
     pub kind: ProviderKind,
+    /// Any part of the template's name, definition name or implementation name, ignoring case.
+    pub name: Option<String>,
     /// Exact implementation name to select, or all implementations when omitted.
     pub implementation: Option<String>,
+    /// Optional positive one-based page number.
+    pub page: Option<Page>,
+    /// Number of templates per page, from 1 through 100.
+    #[serde(default = "default_schema_page_size")]
+    pub page_size: PageSize<MAX_SCHEMA_PAGE_SIZE>,
     /// Return full schema resources instead of compact summaries.
     #[serde(default)]
     pub verbose: bool,
+}
+
+/// Most templates one `prowlarr_get_provider_schema` page returns, so a page
+/// of summaries fits the MCP response budget.
+const MAX_SCHEMA_PAGE_SIZE: i32 = 100;
+
+const fn default_schema_page_size() -> PageSize<MAX_SCHEMA_PAGE_SIZE> {
+    PageSize::new_const::<25>()
 }
 
 /// Parameters for creating a provider.
@@ -282,19 +270,19 @@ impl McpOperation for GetProvider {
 
 impl McpOperation for GetProviderSchema {
     type Args = SchemaParams;
-    type Shape = (Option<String>, bool);
+    type Shape = bool;
     type Result = Items<ProviderView>;
-    fn params(params: SchemaParams) -> Result<(ProviderKind, Self::Shape), Failure> {
-        Ok((params.kind, (params.implementation, params.verbose)))
+    fn params(params: SchemaParams) -> Result<(Self::Params, bool), Failure> {
+        let filter = SchemaFilter {
+            name: params.name,
+            implementation: params.implementation,
+        };
+        let page = params.page.unwrap_or(Page::new_const::<1>());
+        let query = (params.kind, filter, page, params.page_size.uncapped());
+        Ok((query, params.verbose))
     }
-    fn result(
-        mut output: Vec<AnyProvider>,
-        (implementation, verbose): Self::Shape,
-    ) -> Self::Result {
-        if let Some(implementation) = implementation.as_deref() {
-            output.retain(|schema| schema.implementations().contains(&Some(implementation)));
-        }
-        Items::project(output, verbose)
+    fn result(output: RecordPage<AnyProvider>, verbose: bool) -> Self::Result {
+        Items::project_page(output, verbose)
     }
 }
 
