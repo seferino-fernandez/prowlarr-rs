@@ -175,10 +175,11 @@ fn no_secret_reaches_the_log_at_the_highest_verbosity() {
             }}),
         )],
     );
-    answered.join().unwrap();
 
+    // Checked before waiting for the request, which a failed call never sends.
     let reply = finished.reply.to_string();
     assert!(reply.contains(RETURNED), "{reply}");
+    answered.join().unwrap();
     // Both this workspace and the MCP library were logging.
     let stderr = finished.stderr;
     assert!(stderr.contains("request completed"), "{stderr}");

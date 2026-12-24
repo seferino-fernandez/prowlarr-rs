@@ -176,7 +176,7 @@ pub fn command_outcome(command: &Value, label: &str, timeout: u64) -> Outcome {
 
 #[cfg(test)]
 mod tests {
-    use super::read_json;
+    use super::{Outcome, command_outcome, read_json};
     use prowlarr_core::models::{DownloadProtocol, Indexer, PrivacyLevel, ProviderField, Release};
     use std::io::{Cursor, Write as _};
 
@@ -187,6 +187,28 @@ mod tests {
             crate::Failure::Input(message) => message,
             other @ (crate::Failure::Core(_) | crate::Failure::Serialize(_)) => {
                 panic!("expected an input failure, got {other:?}")
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_command_reports_its_message_with_credentials_masked() {
+        for (command, expected) in [
+            (
+                serde_json::json!({"status": "failed", "message": "GET /?apikey=secret refused"}),
+                "command failed: GET /?apikey=******** refused",
+            ),
+            (
+                serde_json::json!({"status": "failed", "message": ""}),
+                "command failed",
+            ),
+            (serde_json::json!({"status": "failed"}), "command failed"),
+        ] {
+            match command_outcome(&command, "command", 30) {
+                Outcome::Failed(message) => assert_eq!(message, expected),
+                other @ (Outcome::Success | Outcome::Pending(_)) => {
+                    panic!("expected a failure, got {other:?}")
+                }
             }
         }
     }
