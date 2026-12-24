@@ -51,8 +51,12 @@ pub(crate) async fn run() -> anyhow::Result<ExitCode> {
         None => DEFAULT_LOG_LEVEL,
     };
     install_subscriber(env_filter.unwrap_or_else(|| {
+        // Below info, rmcp prints whole messages: every request and result at
+        // trace, and those it cannot parse at debug. They hold passwords and
+        // API keys, so only `RUST_LOG` can turn that on.
+        let rmcp_filter = level_filter.min(LevelFilter::INFO);
         EnvFilter::new(format!(
-            "prowlarr_core={level_filter},prowlarr_mcp={level_filter},rmcp={level_filter}"
+            "prowlarr_core={level_filter},prowlarr_mcp={level_filter},rmcp={rmcp_filter}"
         ))
     }))?;
     if let Some(Err(_)) = level {

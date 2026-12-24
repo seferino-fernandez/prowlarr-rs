@@ -87,6 +87,11 @@ server exits at startup.
 So `prowlarr-mcp -q` quiets a run without touching config, while
 config / `PROWLARR_LOG_LEVEL` still apply when no flag is given.
 
+The log never holds the API key, tool arguments or tool results, with one
+exception: `RUST_LOG` can turn on `debug` or `trace` output from `rmcp`, the MCP
+library, which prints whole messages. The flags and config above cap it at
+`info`.
+
 ## Tools
 
 The server exposes 47 Prowlarr-prefixed tools. Tool metadata reports whether a

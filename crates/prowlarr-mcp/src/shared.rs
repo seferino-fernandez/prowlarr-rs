@@ -26,7 +26,8 @@ pub(crate) struct Args {
     /// Logging verbosity: `-v` warn, `-vv` info, `-vvv` debug, `-vvvv` trace;
     /// `-q` silences output. When passed, overrides `[log] level` and
     /// `PROWLARR_LOG_LEVEL`; with neither set, the default is info. `RUST_LOG`
-    /// overrides everything.
+    /// overrides everything; setting it to `debug` or `trace` for `rmcp` prints
+    /// whole MCP messages, secrets included.
     #[command(flatten)]
     pub verbosity: Verbosity,
 
