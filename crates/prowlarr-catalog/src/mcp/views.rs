@@ -7,7 +7,7 @@
 use jiff::Timestamp;
 use prowlarr_core::models::{
     Backup, BackupId, BackupType, Health, HealthCheckResult, History, HistoryEventType, HistoryId,
-    IndexerId, IndexerStatus, Log, Tag, TagId, Task, TaskId, TimestampSchema, Update,
+    IndexerId, IndexerStatus, Log, Reference, Tag, TagId, Task, TaskId, TimestampSchema, Update,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -36,7 +36,7 @@ summary! {
         /// Kind of event.
         event_type: HistoryEventType,
         /// Indexer the event concerns.
-        indexer_id: IndexerId,
+        indexer_id: Reference<IndexerId>,
         /// Whether the event succeeded.
         successful: bool,
     }
@@ -127,7 +127,7 @@ summary! {
     /// One indexer's failure and back-off state.
     IndexerStatusSummary from IndexerStatus {
         /// Indexer the status belongs to.
-        indexer_id: IndexerId,
+        indexer_id: Reference<IndexerId>,
         /// UTC time until which Prowlarr backs off from the indexer.
         #[schemars(with = "Option<TimestampSchema>")]
         disabled_till: Timestamp,

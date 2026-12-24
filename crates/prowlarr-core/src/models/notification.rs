@@ -64,6 +64,6 @@ pub struct Notification {
 
 impl std::fmt::Debug for Notification {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider("Notification", self, &self.extra, formatter)
+        crate::redact::fmt_redacted_provider("Notification", self, formatter)
     }
 }

@@ -349,7 +349,7 @@ fn system_host_config_shows_every_field_with_its_credentials() {
 }
 
 #[test]
-fn system_restart_posts_immediately_and_returns_a_receipt() {
+fn system_restart_posts_immediately_and_prints_the_answer() {
     let server = Prowlarr::new();
     server
         .on(Method::POST, "/api/v1/system/restart")
@@ -361,16 +361,11 @@ fn system_restart_posts_immediately_and_returns_a_receipt() {
         .args(["--output", "json", "system", "restart"])
         .assert()
         .success()
-        .stdout(
-            contains("\"operation\": \"system_restart\"")
-                .and(contains("\"systemIds\": []"))
-                .and(contains("\"count\": 0"))
-                .and(contains("\"queued\": false")),
-        );
+        .stdout(diff("{\n  \"restarting\": true\n}\n"));
 }
 
 #[test]
-fn system_shutdown_posts_immediately_and_returns_a_receipt() {
+fn system_shutdown_posts_immediately_and_prints_the_answer() {
     let server = Prowlarr::new();
     server
         .on(Method::POST, "/api/v1/system/shutdown")
@@ -382,12 +377,7 @@ fn system_shutdown_posts_immediately_and_returns_a_receipt() {
         .args(["--output", "json", "system", "shutdown"])
         .assert()
         .success()
-        .stdout(
-            contains("\"operation\": \"system_shutdown\"")
-                .and(contains("\"systemIds\": []"))
-                .and(contains("\"count\": 0"))
-                .and(contains("\"queued\": false")),
-        );
+        .stdout(diff("{\n  \"shuttingDown\": true\n}\n"));
 }
 
 fn system_task_response() -> serde_json::Value {
@@ -815,46 +805,36 @@ fn command_record(name: &str, status: &str) -> serde_json::Value {
 }
 
 #[test]
-fn commands_run_backup_prints_a_queued_receipt() {
+fn commands_run_backup_prints_the_queued_command() {
+    let queued = command_record("Backup", "queued");
     let server = Prowlarr::new();
     server
         .on(Method::POST, "/api/v1/command")
-        .json(201, &command_record("Backup", "queued"))
-        .expect(3);
+        .json(201, &queued)
+        .expect(2);
 
     server
         .command()
         .args(["commands", "run", "backup"])
         .assert()
         .code(4)
-        .stdout(
-            contains("Command IDs")
-                .and(contains("commands_run"))
-                .and(contains("| 42 "))
-                .and(contains("Yes")),
-        )
+        .stdout(contains("| 42 ").and(contains("Backup")))
         .stderr(diff(
             "prowlarr: queued; check with prowlarr commands get 42\n",
         ));
 
-    server
+    let assertion = server
         .command()
-        .args(["--output", "csv", "commands", "run", "backup"])
-        .assert()
-        .code(4)
-        .stdout(diff(
-            "operation,command_ids,count,queued\ncommands_run,42,1,true\n",
-        ));
-
-    server.command()
         .args(["--output", "json", "commands", "run", "backup"])
         .assert()
-        .code(4)
-        .stdout(diff("{\n  \"operation\": \"commands_run\",\n  \"commandIds\": [\n    42\n  ],\n  \"count\": 1,\n  \"queued\": true\n}\n",));
+        .code(4);
+    let output: serde_json::Value =
+        serde_json::from_slice(&assertion.get_output().stdout).expect("JSON output");
+    assert_eq!(output, queued);
 }
 
 #[test]
-fn commands_run_application_indexer_sync_prints_a_queued_receipt_with_or_without_force_sync() {
+fn commands_run_application_indexer_sync_sends_force_sync_either_way() {
     let server = Prowlarr::new();
     for force_sync in [true, false] {
         server
@@ -879,7 +859,7 @@ fn commands_run_application_indexer_sync_prints_a_queued_receipt_with_or_without
         ])
         .assert()
         .code(4)
-        .stdout(ends_with("commands_run,42,1,true\n"));
+        .stdout(contains("\n42,ApplicationIndexerSync,queued,"));
 
     server
         .command()
@@ -892,7 +872,7 @@ fn commands_run_application_indexer_sync_prints_a_queued_receipt_with_or_without
         ])
         .assert()
         .code(4)
-        .stdout(ends_with("commands_run,42,1,true\n"));
+        .stdout(contains("\n42,ApplicationIndexerSync,queued,"));
 }
 
 #[test]

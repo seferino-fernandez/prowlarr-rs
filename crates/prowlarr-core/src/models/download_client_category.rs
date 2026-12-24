@@ -14,4 +14,8 @@ pub struct DownloadClientCategory {
     pub client_category: Option<String>,
     /// Upstream `categories` property; missing and null both mean absent.
     pub categories: Option<Vec<i32>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

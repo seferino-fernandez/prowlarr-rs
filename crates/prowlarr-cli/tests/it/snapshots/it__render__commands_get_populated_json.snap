@@ -11,6 +11,7 @@ expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
   "name": "CheckHealth",
   "priority": "normal",
   "queued": "2026-07-15T19:20:30Z",
+  "result": "successful",
   "started": "2026-07-15T19:20:31Z",
   "status": "completed",
   "trigger": "manual"

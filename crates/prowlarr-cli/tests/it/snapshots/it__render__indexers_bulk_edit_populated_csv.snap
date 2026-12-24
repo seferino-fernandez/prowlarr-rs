@@ -2,6 +2,7 @@
 source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
-operation,indexer_ids,count,queued
-indexers_bulk_edit,4;5,2,false
+id,name,implementation,enable,protocol,priority
+4,Example Indexer,,,torrent,
+5,Example Indexer,,,torrent,
 ---END---

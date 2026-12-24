@@ -12,4 +12,8 @@ use serde::{Deserialize, Serialize};
 pub struct Ping {
     /// Upstream `status` property; missing and null both mean absent.
     pub status: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

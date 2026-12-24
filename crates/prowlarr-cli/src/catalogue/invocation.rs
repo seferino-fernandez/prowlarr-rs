@@ -6,7 +6,6 @@ use std::pin::Pin;
 
 use clap::{ArgMatches, FromArgMatches};
 use prowlarr_catalog::cli::CliOperation;
-use prowlarr_catalog::cli::Outcome;
 use prowlarr_catalog::{CliFace, View, Visitor, visit};
 use prowlarr_core::ProwlarrClient;
 
@@ -71,7 +70,7 @@ impl<O: CliOperation> Invocation for Parsed<O> {
     }
 
     fn view(&self) -> View {
-        O::view(&self.args).unwrap_or(self.face.view)
+        self.face.view
     }
 
     fn prepare(self: Box<Self>, stdin: &mut dyn Read) -> Result<Box<dyn Prepared>, CliError> {
@@ -103,12 +102,11 @@ impl<O: CliOperation> Prepared for Ready<O> {
             let Self { args, params, face } = *self;
             let data = O::handle(client, params).await?;
             let outcome = O::outcome(&args, &data);
-            let view = O::view(&args).unwrap_or(face.view);
-            let mut output = Output::new(data, view);
-            if outcome != Outcome::Success {
-                output.outcome = outcome;
-            }
-            Ok(output)
+            Ok(Output {
+                data,
+                view: face.view,
+                outcome,
+            })
         })
     }
 }

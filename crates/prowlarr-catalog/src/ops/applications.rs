@@ -114,7 +114,7 @@ mod cli_args {
                 .get("sync")
                 .filter(|value| !value.is_null())
                 .map_or(Outcome::Success, |command| {
-                    command_outcome(command, "application indexer sync", args.timeout)
+                    command_outcome(command, "application indexer sync", Some(args.timeout))
                 });
             if outcome == Outcome::Success && !all_valid {
                 Outcome::Failed("application validation failed".to_string())

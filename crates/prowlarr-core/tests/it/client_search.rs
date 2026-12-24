@@ -11,7 +11,7 @@ fn release_body(guid: &str) -> Release {
     Release {
         guid: Some(guid.to_string()),
         title: Some("Ubuntu 26.04 amd64".to_string()),
-        indexer_id: Some(IndexerId::new(7).unwrap()),
+        indexer_id: Some(IndexerId::new(7).unwrap().into()),
         ..Release::default()
     }
 }

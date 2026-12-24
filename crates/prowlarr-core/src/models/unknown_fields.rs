@@ -1,11 +1,17 @@
-//! Top-level properties kept from a response without a typed field.
+//! Properties kept from a response without a typed field.
 //!
-//! Resources that are read and saved back carry these properties so a newer
-//! Prowlarr does not lose settings this client does not model yet.
+//! Every response model carries them, so nothing Prowlarr sends is lost when
+//! the model serializes again, and a resource that is read and saved back
+//! keeps the settings of a newer Prowlarr.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::{
+    Application, DownloadClient, DownloadClientCategory, Indexer, IndexerCapability,
+    IndexerCategory, IndexerProxy, IndexerStatus, Notification, ProviderField, ProviderMessage,
+    SelectOption,
+};
 use crate::redact::MASKED_VALUE;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -99,4 +105,65 @@ impl std::fmt::Debug for UnknownFields {
             .entries(self.0.keys().map(|key| (key, MASKED_VALUE)))
             .finish()
     }
+}
+
+/// Masks the unmodelled properties of a provider before it is printed.
+///
+/// A provider serializes for its `Debug` output, which leaves nothing to tell a
+/// modelled property from an unmodelled one, so they are masked first.
+pub(crate) trait MaskUnknownFields {
+    /// Replaces the value of every unmodelled property, nested ones included.
+    fn mask_unknown_fields(&mut self);
+}
+
+impl MaskUnknownFields for UnknownFields {
+    fn mask_unknown_fields(&mut self) {
+        for value in self.0.values_mut() {
+            *value = Value::String(MASKED_VALUE.to_string());
+        }
+    }
+}
+
+impl<T: MaskUnknownFields> MaskUnknownFields for Option<T> {
+    fn mask_unknown_fields(&mut self) {
+        if let Some(value) = self {
+            value.mask_unknown_fields();
+        }
+    }
+}
+
+impl<T: MaskUnknownFields> MaskUnknownFields for Vec<T> {
+    fn mask_unknown_fields(&mut self) {
+        for value in self {
+            value.mask_unknown_fields();
+        }
+    }
+}
+
+/// Implements [`MaskUnknownFields`] for models, each listed with its fields that
+/// hold other models.
+macro_rules! mask_unknown_fields {
+    ($($model:ty { $($nested:ident),* })*) => {$(
+        impl MaskUnknownFields for $model {
+            fn mask_unknown_fields(&mut self) {
+                self.extra.mask_unknown_fields();
+                $(self.$nested.mask_unknown_fields();)*
+            }
+        }
+    )*};
+}
+
+mask_unknown_fields! {
+    Application { fields, message, presets }
+    DownloadClient { fields, message, presets, categories }
+    Indexer { fields, message, presets, capabilities, status }
+    IndexerProxy { fields, message, presets }
+    Notification { fields, message, presets }
+    DownloadClientCategory {}
+    IndexerCapability { categories }
+    IndexerCategory { sub_categories }
+    IndexerStatus {}
+    ProviderField { select_options }
+    ProviderMessage {}
+    SelectOption {}
 }

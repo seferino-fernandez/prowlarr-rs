@@ -79,4 +79,8 @@ pub struct SystemStatus {
     pub package_update_mechanism: Option<models::UpdateMechanism>,
     /// Human-readable details about how the package is updated.
     pub package_update_mechanism_message: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

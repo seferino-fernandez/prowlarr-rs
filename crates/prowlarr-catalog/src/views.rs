@@ -386,7 +386,7 @@ pub const COMMAND: View = View::Columns {
     ],
 };
 
-/// Receipts of writes without a resource to return.
+/// Receipts of deletes.
 pub const RECEIPT: View = View::Receipt;
 
 /// History records, bare or under a page's `records`.

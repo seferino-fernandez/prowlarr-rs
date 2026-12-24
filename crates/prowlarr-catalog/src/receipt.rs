@@ -1,19 +1,18 @@
-//! The result of a write that has no resource to return.
+//! The result of a delete, which Prowlarr answers without a resource.
 
 use serde::ser::{Serialize, SerializeMap, Serializer};
 
-/// What a write without a resource to return did: the operation, the ids it
-/// targeted and whether Prowlarr only queued the work.
+/// What a delete did: the operation and the ids it targeted. Prowlarr answers a
+/// delete without a resource, so there is nothing of its own to return.
 ///
 /// Serializes as `{"operation": "...", "<noun>Ids": [...], "count": n,
-/// "queued": bool}`, for example
+/// "queued": false}`, for example
 /// `{"operation":"indexers_delete","indexerIds":[7],"count":1,"queued":false}`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Receipt {
     operation: &'static str,
     noun: &'static str,
     ids: Vec<i64>,
-    queued: bool,
 }
 
 impl Receipt {
@@ -42,18 +41,6 @@ impl Receipt {
             operation,
             noun,
             ids,
-            queued: false,
-        }
-    }
-
-    /// Creates a receipt for an `operation` Prowlarr accepted and queued.
-    #[must_use]
-    pub const fn queued(operation: &'static str, noun: &'static str, ids: Vec<i64>) -> Self {
-        Self {
-            operation,
-            noun,
-            ids,
-            queued: true,
         }
     }
 }
@@ -64,7 +51,8 @@ impl Serialize for Receipt {
         map.serialize_entry("operation", self.operation)?;
         map.serialize_entry(&format!("{}Ids", self.noun), &self.ids)?;
         map.serialize_entry("count", &self.ids.len())?;
-        map.serialize_entry("queued", &self.queued)?;
+        // Prowlarr deletes at once.
+        map.serialize_entry("queued", &false)?;
         map.end()
     }
 }
@@ -130,22 +118,6 @@ mod tests {
                 "count": 3,
                 "queued": false,
             })
-        );
-    }
-
-    #[test]
-    fn a_restart_targets_no_ids() {
-        assert_eq!(
-            json(&Receipt::new("system_restart", "system", Vec::new())),
-            json!({"operation": "system_restart", "systemIds": [], "count": 0, "queued": false})
-        );
-    }
-
-    #[test]
-    fn a_queued_command_says_it_is_queued() {
-        assert_eq!(
-            json(&Receipt::queued("commands_run", "command", vec![42])),
-            json!({"operation": "commands_run", "commandIds": [42], "count": 1, "queued": true})
         );
     }
 

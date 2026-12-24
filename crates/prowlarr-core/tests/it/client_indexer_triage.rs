@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::common::{client_for, query};
 use jiff::Timestamp;
-use prowlarr_core::models::TriageHistoryLimit;
+use prowlarr_core::models::{Reference, TriageHistoryLimit};
 use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
 use prowlarr_core::{Error, IndexerTriageQuery, IndexerVerdict, Method};
 use serde_json::{Value, json};
@@ -403,7 +403,10 @@ async fn triage_keeps_name_order_and_history_ownership_when_responses_return_out
             );
         } else {
             assert_eq!(entry.recent_history.len(), 1);
-            assert_eq!(entry.recent_history[0].indexer_id, entry.id);
+            assert_eq!(
+                entry.recent_history[0].indexer_id,
+                entry.id.map(Reference::from)
+            );
         }
     }
 }

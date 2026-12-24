@@ -100,7 +100,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn run_command_without_wait_returns_a_queued_receipt() {
+    async fn run_command_without_wait_returns_the_queued_command() {
         let server = Upstream::new();
         Mock::given(Method::POST, "/api/v1/command")
             .respond_with(Reply::new(201).json(command_record("Backup", "queued")))
@@ -117,14 +117,11 @@ mod tests {
             .await,
         );
 
-        assert_eq!(
-            command,
-            json!({"operation": "commands_run", "commandIds": [42], "count": 1, "queued": true})
-        );
+        assert_eq!(command, command_record("Backup", "queued"));
     }
 
     #[tokio::test]
-    async fn run_command_with_force_sync_returns_a_queued_receipt() {
+    async fn run_command_with_force_sync_returns_the_queued_command() {
         let server = Upstream::new();
         Mock::given(Method::POST, "/api/v1/command")
             .body_json(json!({"name": "ApplicationIndexerSync", "forceSync": true}))
@@ -142,8 +139,7 @@ mod tests {
             .await,
         );
 
-        assert_eq!(command["commandIds"], json!([42]));
-        assert_eq!(command["queued"], true);
+        assert_eq!(command, command_record("ApplicationIndexerSync", "queued"));
     }
 
     #[tokio::test]

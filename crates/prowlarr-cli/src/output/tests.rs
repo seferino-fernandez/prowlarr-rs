@@ -1,17 +1,20 @@
 use prowlarr_catalog::view::Column;
 use serde_json::{Value, json};
 
-use super::{Output, OutputFormat, TableWidth, View, emit};
+use super::{Output, OutputFormat, TableStyle, TableWidth, View, emit};
 use prowlarr_catalog::cli::Outcome;
 use prowlarr_catalog::{Receipt, views as rows};
 
 const SENTINEL: &str = "sentinel-provider-secret";
 
-/// Renders at `width` with colour stripped, as a non-colour stream would.
+/// Renders at `width` without colour.
 fn rendered_at(output: &Output, format: OutputFormat, width: TableWidth) -> String {
+    let style = TableStyle {
+        width,
+        color: false,
+    };
     let mut bytes = Vec::new();
-    let mut stream = anstream::AutoStream::never(&mut bytes);
-    emit(&mut stream, format, width, output).expect("emit succeeds");
+    emit(&mut bytes, format, style, output).expect("emit succeeds");
     String::from_utf8(bytes).expect("output is UTF-8")
 }
 
@@ -20,7 +23,11 @@ fn rendered(output: &Output, format: OutputFormat) -> String {
 }
 
 fn output(value: &Value, view: View) -> Output {
-    Output::new(value.clone(), view)
+    Output {
+        data: value.clone(),
+        view,
+        outcome: Outcome::Success,
+    }
 }
 
 const NAME_COLUMN: View = View::Columns {
@@ -164,17 +171,16 @@ fn an_empty_list_shows_its_header_and_a_none_row() {
 }
 
 #[test]
-fn a_table_header_is_coloured_when_the_stream_keeps_colour() {
+fn only_the_table_header_is_coloured_and_only_with_colour_on() {
+    let names = output(&json!([{"name": "a"}]), NAME_COLUMN);
+    let style = TableStyle {
+        width: TableWidth::Unbounded,
+        color: true,
+    };
     let mut bytes = Vec::new();
-    let mut stream = anstream::AutoStream::always(&mut bytes);
-    emit(
-        &mut stream,
-        OutputFormat::Table,
-        TableWidth::Unbounded,
-        &output(&json!([{"name": "a"}]), NAME_COLUMN),
-    )
-    .expect("emit succeeds");
+    emit(&mut bytes, OutputFormat::Table, style, &names).expect("emit succeeds");
     let table = String::from_utf8(bytes).expect("output is UTF-8");
+    assert!(!rendered(&names, OutputFormat::Table).contains('\x1b'));
 
     let header = table.lines().nth(1).expect("a header line");
     assert!(header.contains("\x1b["), "{table:?}");
@@ -225,8 +231,8 @@ fn a_detail_card_flattens_nested_values_into_field_rows() {
 
 #[test]
 fn a_receipt_renders_in_every_format() {
-    let receipt = Output::new(
-        serde_json::to_value(Receipt::new(
+    let receipt = output(
+        &serde_json::to_value(Receipt::new(
             "download_clients_bulk_delete",
             "downloadClient",
             vec![7, 9],
@@ -250,25 +256,6 @@ fn a_receipt_renders_in_every_format() {
     assert_eq!(
         rendered(&receipt, OutputFormat::Json),
         "{\n  \"operation\": \"download_clients_bulk_delete\",\n  \"downloadClientIds\": [\n    7,\n    9\n  ],\n  \"count\": 2,\n  \"queued\": false\n}\n"
-    );
-    assert_eq!(receipt.outcome, Outcome::Success);
-}
-
-#[test]
-fn a_queued_receipt_is_pending_with_a_follow_up() {
-    let receipt = Output::new(
-        serde_json::to_value(Receipt::queued("commands_run", "command", vec![42]))
-            .expect("receipt serializes"),
-        View::Receipt,
-    );
-
-    assert_eq!(
-        rendered(&receipt, OutputFormat::Csv),
-        "operation,command_ids,count,queued\ncommands_run,42,1,true\n"
-    );
-    assert_eq!(
-        receipt.outcome,
-        Outcome::Pending("queued; check with prowlarr commands get 42".to_owned())
     );
 }
 

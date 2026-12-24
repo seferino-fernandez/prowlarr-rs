@@ -147,7 +147,7 @@ fn bulk_arguments<F: BulkFixture>() {
     let update = F::bulk_update();
     let update_args =
         serde_json::from_value(with_kind::<F>(json!({"body": update}))).expect("bulk edit decodes");
-    let (bulk_update, ()) =
+    let (bulk_update, _) =
         BulkEditProviders::params(update_args).unwrap_or_else(|_| panic!("bulk edit"));
     assert_eq!(wire(&bulk_update), update, "bulk edit body");
     let delete = json!({"ids": [8, 6], "tags": [4]});
@@ -191,18 +191,32 @@ async fn schemas<F: Fixture>() {
         F::resource(0, "Two", "Shared", "Second Name"),
         F::resource(0, "Three", "Other", "Other Name"),
     ];
-    for (arguments, selected, verbose) in [
-        (json!({}), vec![0, 1, 2], false),
-        (json!({"verbose": true}), vec![0, 1, 2], true),
-        (json!({"implementation": "Shared"}), vec![0, 1], false),
+    for (arguments, selected, total) in [
+        (json!({}), vec![0, 1, 2], 3),
+        (json!({"verbose": true}), vec![0, 1, 2], 3),
+        (json!({"page": 2, "page_size": 2}), vec![2], 3),
+        (json!({"page": 4, "page_size": 1}), vec![], 3),
+        (json!({"implementation": "Shared"}), vec![0, 1], 2),
+        (
+            json!({"implementation": "Shared", "page": 2, "page_size": 1}),
+            vec![1],
+            2,
+        ),
         (
             json!({"implementation": "Second Name", "verbose": true}),
             vec![1],
-            true,
+            1,
         ),
-        (json!({"implementation": "Second Name"}), vec![1], false),
-        (json!({"implementation": "shared"}), vec![], false),
-        (json!({"implementation": "Share"}), vec![], false),
+        (json!({"implementation": "Second Name"}), vec![1], 1),
+        (json!({"implementation": "shared"}), vec![], 0),
+        (json!({"implementation": "Share"}), vec![], 0),
+        (json!({"name": "first"}), vec![0], 1),
+        (json!({"name": "THREE", "verbose": true}), vec![2], 1),
+        (
+            json!({"name": "name", "implementation": "Other"}),
+            vec![2],
+            1,
+        ),
     ] {
         let server = Upstream::new();
         Mock::given(Method::GET, format!("/api/v1/{}/schema", F::PATH))
@@ -210,6 +224,9 @@ async fn schemas<F: Fixture>() {
             .expect(1)
             .mount(&server);
         let tools = tools_for(&server);
+        let verbose = arguments["verbose"] == true;
+        let page = arguments.get("page").cloned().unwrap_or(json!(1));
+        let page_size = arguments.get("page_size").cloned().unwrap_or(json!(25));
         let expected: Vec<_> = selected
             .into_iter()
             .map(|i| {
@@ -224,7 +241,16 @@ async fn schemas<F: Fixture>() {
             })
             .collect();
         let result = structured(call_tool(&tools, SCHEMA, with_kind::<F>(arguments)).await);
-        assert_eq!(result, json!({"count": expected.len(), "items": expected}));
+        assert_eq!(
+            result,
+            json!({
+                "count": expected.len(),
+                "items": expected,
+                "page": page,
+                "page_size": page_size,
+                "total_records": total,
+            })
+        );
         for item in result["items"].as_array().expect("items") {
             assert!(item.get("id").is_none());
         }
@@ -490,16 +516,28 @@ async fn bulk_tools<F: BulkFixture>() {
     ]);
     Mock::given(Method::PUT, format!("/api/v1/{}/bulk", F::PATH))
         .respond_with(Reply::new(202).json(resources.clone()))
-        .expect(1)
+        .expect(2)
         .mount(&server);
     Mock::given(Method::DELETE, format!("/api/v1/{}/bulk", F::PATH))
         .respond_with(Reply::new(200))
         .expect(1)
         .mount(&server);
     let tools = tools_for(&server);
+    let summaries = structured(
+        call_tool(
+            &tools,
+            BULK_EDIT,
+            with_kind::<F>(json!({"body": update.clone()})),
+        )
+        .await,
+    );
+    assert_eq!(summaries["count"], 2);
+    assert_eq!(summaries["items"][0]["name"], "Bulk first");
+    assert_eq!(summaries["items"][0].get("fields"), None);
+    let full = with_kind::<F>(json!({"body": update, "verbose": true}));
     assert_eq!(
-        structured(call_tool(&tools, BULK_EDIT, with_kind::<F>(json!({"body": update}))).await),
-        receipt::<F>("bulk_edit", &[9, 7])
+        structured(call_tool(&tools, BULK_EDIT, full).await),
+        json!({"items": resources, "count": 2})
     );
     assert_eq!(
         structured(
@@ -556,6 +594,21 @@ async fn application_bulk_tools_map_arguments_and_shape_results() {
 #[tokio::test]
 async fn download_client_bulk_tools_map_arguments_and_shape_results() {
     bulk_tools::<DownloadClient>().await;
+}
+
+#[tokio::test]
+async fn the_schema_tool_rejects_out_of_range_pages_before_any_request() {
+    let server = Upstream::new();
+    let tools = tools_for(&server);
+    for arguments in [
+        json!({"kind": "indexer", "page": 0}),
+        json!({"kind": "indexer", "page_size": 0}),
+        json!({"kind": "indexer", "page_size": 101}),
+    ] {
+        let result = call_tool(&tools, SCHEMA, arguments.clone()).await;
+        assert_eq!(result.is_error, Some(true), "{arguments}");
+    }
+    no_requests(&server);
 }
 
 #[tokio::test]

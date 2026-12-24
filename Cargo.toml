@@ -70,7 +70,8 @@ rustls = { version = "0.23.49", default-features = false, features = ["std"] }
 schemars = { version = "1.2.3", features = ["uuid1"] }
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+# Without `float_roundtrip`, a decimal can come back with a different last digit.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 serde_path_to_error = "0.1.20"
 serde_urlencoded = "0.7.1"
 serde_with = { version = "3.25.0", default-features = false, features = ["macros", "std"] }

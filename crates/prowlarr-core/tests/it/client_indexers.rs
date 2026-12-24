@@ -146,7 +146,7 @@ async fn indexers_status_reads_runtime_status() {
         result,
         vec![IndexerStatus {
             id: Some(IndexerStatusId::new(1).unwrap()),
-            indexer_id: Some(IndexerId::new(7).unwrap()),
+            indexer_id: Some(IndexerId::new(7).unwrap().into()),
             ..IndexerStatus::default()
         }]
     );

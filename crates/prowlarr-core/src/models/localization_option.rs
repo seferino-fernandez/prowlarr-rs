@@ -14,4 +14,8 @@ pub struct LocalizationOption {
     pub name: Option<String>,
     /// Upstream `value` property; missing and null both mean absent.
     pub value: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

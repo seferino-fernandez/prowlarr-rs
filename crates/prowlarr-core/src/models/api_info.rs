@@ -14,4 +14,8 @@ pub struct ApiInfo {
     pub current: Option<String>,
     /// Upstream `deprecated` property; missing and null both mean absent.
     pub deprecated: Option<Vec<String>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: super::UnknownFields,
 }

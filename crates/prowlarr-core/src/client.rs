@@ -62,7 +62,7 @@ pub use indexers::IndexerStatisticsQuery;
 pub use logs::{LogQuery, Logs};
 pub use providers::{
     Applications, BulkProvider, DownloadClients, IndexerProxies, Indexers, Notifications,
-    ProviderResource,
+    ProviderResource, SchemaFilter,
 };
 pub use prowlarr_client::ProwlarrClient;
 pub use raw_request::Request;

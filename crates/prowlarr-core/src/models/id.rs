@@ -1,11 +1,12 @@
 //! Validated domain identifiers used by curated client interfaces.
 //!
-//! Persisted identifiers are positive. Optional model fields read Prowlarr's
-//! unsaved-resource sentinel `0` as absent; list elements remain strictly positive.
+//! Persisted identifiers are positive. A resource's own optional `id` reads
+//! Prowlarr's unsaved-resource sentinel `0` as absent, a [`Reference`] to
+//! another resource keeps it, and list elements remain strictly positive.
 
 use std::fmt;
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::Error;
 
@@ -22,33 +23,135 @@ where
     }
 }
 
+/// A reference to another resource, as Prowlarr sends it.
+///
+/// Prowlarr sends `0` for no resource, such as an indexer that uses the default
+/// download client, and it is kept as [`Reference::Unset`].
+///
+/// # Examples
+///
+/// ```
+/// use prowlarr_core::models::{DownloadClientId, Indexer, Reference};
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let wire = serde_json::json!({ "downloadClientId": 0 });
+/// let mut indexer: Indexer = serde_json::from_value(wire.clone())?;
+/// assert_eq!(indexer.download_client_id, Some(Reference::Unset));
+/// assert_eq!(serde_json::to_value(&indexer)?, wire);
+///
+/// let client = DownloadClientId::new(3)?;
+/// indexer.download_client_id = Some(client.into());
+/// assert_eq!(indexer.download_client_id.and_then(Reference::id), Some(client));
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum Reference<T> {
+    /// No resource, `0` in JSON.
+    Unset,
+    /// The resource with this identifier.
+    Id(T),
+}
+
+impl<T> Reference<T> {
+    /// Returns the identifier, or `None` when no resource is referenced.
+    #[must_use]
+    pub fn id(self) -> Option<T> {
+        match self {
+            Self::Unset => None,
+            Self::Id(id) => Some(id),
+        }
+    }
+}
+
+impl<T> From<T> for Reference<T> {
+    fn from(id: T) -> Self {
+        Self::Id(id)
+    }
+}
+
+impl<T: Serialize> Serialize for Reference<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Unset => serializer.serialize_i32(0),
+            Self::Id(id) => id.serialize(serializer),
+        }
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Reference<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match i32::deserialize(deserializer)? {
+            0 => Ok(Self::Unset),
+            id => {
+                T::deserialize(serde::de::value::I32Deserializer::<D::Error>::new(id)).map(Self::Id)
+            }
+        }
+    }
+}
+
+#[cfg(feature = "schema")]
+impl<T> schemars::JsonSchema for Reference<T> {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Reference".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+        })
+    }
+}
+
 macro_rules! define_id {
     ($name:ident, $field:literal, $docs:literal) => {
+        define_id!(
+            $name,
+            $field,
+            $docs,
+            min: 1,
+            "must be positive for an existing resource",
+            "must be a positive 32-bit integer"
+        );
+    };
+    (
+        $name:ident,
+        $field:literal,
+        $docs:literal,
+        min: $min:literal,
+        $out_of_range:literal,
+        $unparsable:literal
+    ) => {
         #[doc = $docs]
         #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
         #[serde(transparent)]
         #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
         #[cfg_attr(feature = "schema", schemars(inline))]
-        pub struct $name(#[cfg_attr(feature = "schema", schemars(range(min = 1)))] i32);
+        pub struct $name(#[cfg_attr(feature = "schema", schemars(range(min = $min)))] i32);
 
         impl $name {
             /// Creates an identifier for an existing persisted resource.
             ///
             /// # Errors
             ///
-            /// Returns [`Error::InvalidInput`] when `value` is zero or
-            /// negative.
+            #[doc = concat!("Returns [`Error::InvalidInput`] when `value` is less than ", $min, ".")]
             pub fn new(value: i32) -> crate::Result<Self> {
-                if value <= 0 {
+                if value < $min {
                     return Err(Error::InvalidInput {
                         field: $field,
-                        message: "must be positive for an existing resource".to_string(),
+                        message: $out_of_range.to_string(),
                     });
                 }
                 Ok(Self(value))
             }
 
-            /// Returns the positive integer identifier.
+            /// Returns the integer identifier.
             #[must_use]
             pub const fn get(self) -> i32 {
                 self.0
@@ -67,7 +170,7 @@ macro_rules! define_id {
             fn from_str(value: &str) -> Result<Self, Self::Err> {
                 let value = value.parse::<i32>().map_err(|_| Error::InvalidInput {
                     field: $field,
-                    message: "must be a positive 32-bit integer".to_string(),
+                    message: $unparsable.to_string(),
                 })?;
                 Self::new(value)
             }
@@ -183,5 +286,8 @@ define_id!(
 define_id!(
     CategoryId,
     "category_id",
-    "Newznab category number, such as `2000` for movies."
+    "Newznab category number, such as `2000` for movies or `0` for other.",
+    min: 0,
+    "must not be negative",
+    "must be a non-negative 32-bit integer"
 );

@@ -1,12 +1,12 @@
 //! Result envelopes: a collection with its paging, and an opaque body.
 
+use prowlarr_core::models::RecordPage;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::views::Projection;
 
-/// Structured MCP result for a collection, with the upstream paging of a
-/// paged read.
+/// Structured MCP result for a collection, with the paging of a paged read.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Items<T> {
     /// Returned collection items.
@@ -37,8 +37,8 @@ impl<T> From<Vec<T>> for Items<T> {
 }
 
 impl<T> Items<T> {
-    /// These items with the paging Prowlarr reported; a negative value is
-    /// left out.
+    /// These items with the paging of a paged read; a negative value is left
+    /// out.
     #[must_use]
     pub fn paged(
         self,
@@ -70,6 +70,17 @@ impl<S: From<F>, F> Items<Projection<S, F>> {
             })
             .collect::<Vec<_>>()
             .into()
+    }
+
+    /// Each record of `page` as its summary, or whole when `verbose`, with
+    /// the page's paging.
+    #[must_use]
+    pub fn project_page(page: RecordPage<F>, verbose: bool) -> Self {
+        Self::project(page.records, verbose).paged(
+            Some(page.page.get()),
+            Some(page.page_size.get()),
+            i32::try_from(page.total_records).ok(),
+        )
     }
 }
 

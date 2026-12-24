@@ -420,10 +420,12 @@ fn release_search_parses_defaults_repeated_filters_and_bounds() {
 }
 
 #[test]
-fn release_search_rejects_non_positive_ids_and_out_of_range_bounds() {
+fn release_search_rejects_invalid_ids_and_out_of_range_bounds() {
+    Cli::try_parse_from(["prowlarr", "releases", "search", "--category-id", "0"])
+        .expect("0 is the Other category");
     for invalid in [
         vec!["prowlarr", "releases", "search", "--indexer-id", "0"],
-        vec!["prowlarr", "releases", "search", "--category-id", "0"],
+        vec!["prowlarr", "releases", "search", "--category-id=-1"],
         vec!["prowlarr", "releases", "search", "--limit", "1001"],
         vec!["prowlarr", "releases", "search", "--limit", "-1"],
         vec!["prowlarr", "releases", "search", "--offset", "-1"],
@@ -689,6 +691,27 @@ fn command_run_waits_only_when_asked_and_rejects_misplaced_force_sync() {
     let backup = commands::Run::params(&queued, &mut std::io::empty()).expect("converts");
     assert_eq!(backup.command, AllowedCommand::Backup);
     assert_eq!(backup.wait, None);
+    for (command, expected) in [
+        (
+            json!({"id": 3, "status": "queued"}),
+            Outcome::Pending("queued; check with prowlarr commands get 3".to_string()),
+        ),
+        (
+            json!({"id": 3}),
+            Outcome::Pending("no status; check with prowlarr commands get 3".to_string()),
+        ),
+        (json!({"id": 3, "status": "completed"}), Outcome::Success),
+        (
+            json!({"id": 3, "status": "failed"}),
+            Outcome::Failed("command failed".to_string()),
+        ),
+    ] {
+        assert_eq!(
+            commands::Run::outcome(&queued, &command),
+            expected,
+            "{command}"
+        );
+    }
     assert_eq!(commands::Run::check(&queued), Ok(()));
 
     let waited = args::<commands::Run>(&[

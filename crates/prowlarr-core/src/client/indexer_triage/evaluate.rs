@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 
 use super::{IndexerTriage, IndexerTriageEntry, IndexerVerdict, Window};
-use crate::models::{Health, Indexer, IndexerId, IndexerStatistics, IndexerStatus};
+use crate::models::{Health, Indexer, IndexerId, IndexerStatistics, IndexerStatus, Reference};
 
 /// Reports whether a health check comes from an indexer-related source.
 fn is_indexer_health_check(check: &Health) -> bool {
@@ -75,10 +75,10 @@ fn entry(
     let id = indexer.id;
     let status = statuses
         .iter()
-        .find(|status| id.is_some() && status.indexer_id == id);
+        .find(|status| id.is_some() && status.indexer_id.and_then(Reference::id) == id);
     let row = statistics
         .iter()
-        .find(|row| id.is_some() && row.indexer_id == id);
+        .find(|row| id.is_some() && row.indexer_id.and_then(Reference::id) == id);
     let enabled = indexer.enable == Some(true);
     let disabled_till = status.and_then(|status| status.disabled_till);
     let most_recent_failure = status.and_then(|status| status.most_recent_failure);

@@ -48,7 +48,7 @@ pub use client::{
     HistoryQuery, IndexerStatisticsQuery, IndexerTriage, IndexerTriageEntry, IndexerTriageQuery,
     IndexerVerdict, LogFileName, LogLevel, LogQuery, ProviderActionResult, ProviderTestAllResult,
     ProviderTestResult, ProviderValidationFailure, ProwlarrClient, ProwlarrClientBuilder, Request,
-    SearchQuery,
+    SchemaFilter, SearchQuery,
 };
 #[cfg(feature = "config")]
 pub use config::{Config, ConfigOverrides};

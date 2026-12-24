@@ -158,7 +158,10 @@ async fn since_sends_the_date_and_the_event_type_name() {
         ],
     );
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0].indexer_id, Some(IndexerId::new(9).unwrap()));
+    assert_eq!(
+        records[0].indexer_id,
+        Some(IndexerId::new(9).unwrap().into())
+    );
     assert_eq!(records[0].successful, Some(true));
 }
 
@@ -179,6 +182,38 @@ async fn since_without_an_event_type_sends_only_the_date() {
         &[("date", "2026-07-01T08:30:00+00:00")],
     );
     assert_eq!(records, [] as [prowlarr_core::models::History; 0]);
+}
+
+#[tokio::test]
+async fn since_page_sends_the_same_request_and_returns_that_slice() {
+    let server = InMemory::new();
+    let records: Vec<_> = (1..=5)
+        .map(|id| json!({ "id": id, "indexerId": 9, "eventType": "indexerRss" }))
+        .collect();
+    server.respond_json(Method::GET, "/api/v1/history/since", 200, &json!(records));
+
+    let page = client_for(&server)
+        .history()
+        .since_page(
+            utc("2026-07-01T00:00:00Z").unwrap(),
+            Some(HistoryEventFilter::IndexerRss),
+            Page::new_const::<2>(),
+            PageSize::new_const::<2>(),
+        )
+        .await
+        .unwrap();
+
+    assert_one_get(
+        &server,
+        "/api/v1/history/since",
+        &[
+            ("date", "2026-07-01T00:00:00+00:00"),
+            ("eventType", "indexerRss"),
+        ],
+    );
+    let ids: Vec<_> = page.records.iter().map(|record| record.id).collect();
+    assert_eq!(ids, [3, 4].map(|id| Some(HistoryId::new(id).unwrap())));
+    assert_eq!(page.total_records, 5);
 }
 
 #[tokio::test]

@@ -7,7 +7,7 @@ use prowlarr_core::models::{CommandOutcome, CommandStatus, Page, PageSize};
 use prowlarr_core::redact::redact_text;
 use serde_json::Value;
 
-use crate::{Failure, Operation, View};
+use crate::{Failure, Operation};
 
 /// An operation the `prowlarr` CLI exposes.
 pub trait CliOperation: Operation<Params: 'static> {
@@ -35,12 +35,6 @@ pub trait CliOperation: Operation<Params: 'static> {
     /// Classifies the output for the exit status.
     fn outcome(_args: &Self::Args, _output: &Value) -> Outcome {
         Outcome::Success
-    }
-
-    /// The view of an output whose shape the arguments decide; `None` keeps
-    /// the CLI face's view.
-    fn view(_args: &Self::Args) -> Option<View> {
-        None
     }
 
     /// What the operation acts on, such as `7` or `8, 6`, for the
@@ -75,7 +69,7 @@ pub enum Outcome {
     Success,
     /// The operation completed and reported failure.
     Failed(String),
-    /// The waited-for operation has no known final outcome.
+    /// The operation is queued, or has no known final outcome.
     Pending(String),
 }
 
@@ -130,14 +124,15 @@ pub fn read_json<T: serde::de::DeserializeOwned>(
         .map_err(|_error| Failure::Input(format!("parsing JSON from {named}")))
 }
 
-/// Classifies a waited-for command with [`CommandStatus::outcome`], reading
-/// the status from its JSON output.
+/// Classifies a command with [`CommandStatus::outcome`], reading the status
+/// from its JSON output.
 ///
-/// `label` names the work in the message; `timeout` is the wait in seconds. A
-/// failed command's own message is a diagnostic, so credentials in it are
-/// masked; the command's output keeps it as sent.
+/// `label` names the work in the message; `timeout` is the wait in seconds, or
+/// `None` when nothing waited for the command. A failed command's own message
+/// is a diagnostic, so credentials in it are masked; the command's output keeps
+/// it as sent.
 #[must_use]
-pub fn command_outcome(command: &Value, label: &str, timeout: u64) -> Outcome {
+pub fn command_outcome(command: &Value, label: &str, timeout: Option<u64>) -> Outcome {
     let follow_up = command
         .get("id")
         .and_then(Value::as_i64)
@@ -162,15 +157,15 @@ pub fn command_outcome(command: &Value, label: &str, timeout: u64) -> Outcome {
                 };
                 Outcome::Failed(message)
             }
-            CommandOutcome::Pending => Outcome::Pending(format!(
-                "{timeout_label}still {status} after {timeout}s{follow_up}"
+            CommandOutcome::Pending => Outcome::Pending(timeout.map_or_else(
+                || format!("{timeout_label}{status}{follow_up}"),
+                |timeout| format!("{timeout_label}still {status} after {timeout}s{follow_up}"),
             )),
         }
     } else {
         let has = if label == "command" { "" } else { "has " };
-        Outcome::Pending(format!(
-            "{timeout_label}{has}no status after {timeout}s{follow_up}"
-        ))
+        let waited = timeout.map_or_else(String::new, |timeout| format!(" after {timeout}s"));
+        Outcome::Pending(format!("{timeout_label}{has}no status{waited}{follow_up}"))
     }
 }
 
@@ -204,12 +199,31 @@ mod tests {
             ),
             (serde_json::json!({"status": "failed"}), "command failed"),
         ] {
-            match command_outcome(&command, "command", 30) {
+            match command_outcome(&command, "command", Some(30)) {
                 Outcome::Failed(message) => assert_eq!(message, expected),
                 other @ (Outcome::Success | Outcome::Pending(_)) => {
                     panic!("expected a failure, got {other:?}")
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_pending_command_says_what_to_check() {
+        let queued = serde_json::json!({"id": 42, "status": "queued"});
+        let no_status = serde_json::json!({"id": 42});
+        for (command, label, timeout, expected) in [
+            (&queued, "command", None, "queued"),
+            (&queued, "command", Some(30), "still queued after 30s"),
+            (&queued, "sync", Some(30), "sync still queued after 30s"),
+            (&no_status, "command", None, "no status"),
+            (&no_status, "command", Some(30), "no status after 30s"),
+            (&no_status, "sync", Some(30), "sync has no status after 30s"),
+        ] {
+            assert_eq!(
+                command_outcome(command, label, timeout),
+                Outcome::Pending(format!("{expected}; check with prowlarr commands get 42")),
+            );
         }
     }
 
@@ -229,7 +243,7 @@ mod tests {
             config_contract: Some("SyntheticSettings".to_string()),
             enable: Some(true),
             supports_search: Some(true),
-            app_profile_id: Some(prowlarr_core::models::AppProfileId::new(1).unwrap()),
+            app_profile_id: Some(prowlarr_core::models::AppProfileId::new(1).unwrap().into()),
             protocol: Some(DownloadProtocol::Usenet),
             added: Some(
                 "2026-07-17T12:34:56Z"

@@ -31,4 +31,8 @@ pub struct Task {
     pub next_execution: Option<jiff::Timestamp>,
     /// Upstream `lastDuration` property.
     pub last_duration: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

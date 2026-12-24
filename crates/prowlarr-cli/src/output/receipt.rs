@@ -1,12 +1,12 @@
-//! Receipts of writes that return no resource.
+//! Receipts of deletes.
 
 use std::io::{self, Write};
 
 use serde_json::Value;
 
 use super::cell::{Mode, snake_case};
-use super::table::{TableWidth, write_table};
-use super::{Outcome, OutputFormat, csv};
+use super::table::{TableStyle, write_table};
+use super::{OutputFormat, csv};
 
 /// The receipt's fields, read back from its JSON.
 struct Fields<'a> {
@@ -43,7 +43,7 @@ impl<'a> Fields<'a> {
 pub(super) fn write_receipt(
     out: &mut impl Write,
     format: OutputFormat,
-    width: TableWidth,
+    style: TableStyle,
     value: &Value,
 ) -> io::Result<()> {
     let fields = Fields::read(value);
@@ -84,22 +84,9 @@ pub(super) fn write_receipt(
                 out,
                 &["Operation", &ids_header, "Count", "Queued"],
                 vec![row],
-                width,
+                style,
             )
         }
-    }
-}
-
-/// The exit note of a receipt: a queued one is pending until checked.
-pub(super) fn outcome(value: &Value) -> Outcome {
-    let fields = Fields::read(value);
-    if fields.queued {
-        Outcome::Pending(format!(
-            "queued; check with prowlarr commands get {}",
-            fields.ids.join(" ")
-        ))
-    } else {
-        Outcome::Success
     }
 }
 

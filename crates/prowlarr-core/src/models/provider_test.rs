@@ -75,4 +75,8 @@ pub struct ProviderTestAllResult<Id> {
     /// Validation diagnostics for this provider.
     #[serde(rename = "validationFailures")]
     pub failures: Vec<ProviderValidationFailure>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: UnknownFields,
 }

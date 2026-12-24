@@ -3,12 +3,17 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
 {
-  "operation": "commands_run",
-  "commandIds": [
-    12
-  ],
-  "count": 1,
-  "queued": true
+  "commandName": "Check Health",
+  "duration": "00:00:04",
+  "ended": "2026-07-15T19:20:35Z",
+  "id": 12,
+  "message": "Completed",
+  "name": "CheckHealth",
+  "priority": "normal",
+  "queued": "2026-07-15T19:20:30Z",
+  "result": "successful",
+  "started": "2026-07-15T19:20:31Z",
+  "status": "completed",
+  "trigger": "manual"
 }
 ---END---
-prowlarr: queued; check with prowlarr commands get 12

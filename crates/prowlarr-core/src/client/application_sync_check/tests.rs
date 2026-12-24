@@ -39,6 +39,7 @@ fn a_test_failure_message_is_reported_as_prowlarr_sent_it() {
                 extra: UnknownFields::default(),
             },
         ],
+        extra: UnknownFields::default(),
     }];
 
     let report = build(applications, Vec::new(), Vec::new(), results).unwrap();
@@ -101,6 +102,7 @@ fn valid(id: i32) -> ProviderTestAllResult<ApplicationId> {
         id: application_id(id),
         is_valid: true,
         failures: Vec::new(),
+        extra: UnknownFields::default(),
     }
 }
 
@@ -242,6 +244,7 @@ fn each_application_keeps_prowlarr_order_with_its_tag_labels_and_test() {
         id: application_id(2),
         is_valid: false,
         failures: vec![connection_failure()],
+        extra: UnknownFields::default(),
     };
 
     let report = build(

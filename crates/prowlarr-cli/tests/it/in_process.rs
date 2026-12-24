@@ -231,6 +231,22 @@ fn clicolor_force_colours_a_table_header_on_a_buffer() {
 }
 
 #[test]
+fn data_with_escape_codes_passes_through_unchanged() {
+    const LABEL: &str = "\x1b[31mred\x1b[0m";
+    for variable in [None, Some("NO_COLOR"), Some("CLICOLOR_FORCE")] {
+        let (url, _request) = answer_one_request(&serde_json::json!([{"id": 1, "label": LABEL}]));
+        let env = variable
+            .into_iter()
+            .fold(env_at(url), |env, name| env.with(name, "1"));
+
+        let run = run(&["--output", "csv", "tags", "list"], &env, "");
+
+        assert_eq!(run.code, ExitCode::SUCCESS, "{variable:?}: {}", run.err);
+        assert_eq!(run.out, format!("id,label\n1,{LABEL}\n"), "{variable:?}");
+    }
+}
+
+#[test]
 fn no_color_keeps_escape_codes_out_of_the_failure_report() {
     let run = run(
         &["tags", "list"],
@@ -255,6 +271,54 @@ fn clicolor_force_colours_the_failure_report_on_a_buffer() {
 
     assert_eq!(run.code, ExitCode::FAILURE);
     assert!(run.err.starts_with("\x1b["), "{:?}", run.err);
+}
+
+/// Records the size of every write it receives.
+#[derive(Default)]
+struct WriteSizes(Vec<usize>);
+
+impl Write for WriteSizes {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0.push(buf.len());
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl prowlarr_cli::Stream for WriteSizes {}
+
+#[test]
+fn a_long_list_goes_out_in_large_writes() {
+    let tags: Vec<_> = (1..=5000)
+        .map(|id| serde_json::json!({"id": id, "label": format!("tag-{id}")}))
+        .collect();
+    let (url, _request) = answer_one_request(&serde_json::json!(tags));
+    let mut out = WriteSizes::default();
+    let mut err = Vec::new();
+
+    let code = prowlarr_cli::run_with_env(
+        ["prowlarr", "--output", "json", "tags", "list"],
+        &env_at(url),
+        &mut out,
+        &mut err,
+        prowlarr_cli::Input {
+            reader: &mut io::empty(),
+            is_terminal: false,
+        },
+    );
+
+    assert_eq!(code, ExitCode::SUCCESS, "{}", String::from_utf8_lossy(&err));
+    let (last, full) = out.0.split_last().unwrap();
+    assert!(full.len() > 2, "{:?}", out.0);
+    assert!(
+        full.iter().all(|size| (60_000..=65_536).contains(size)),
+        "{:?}",
+        out.0
+    );
+    assert!(*last <= 65_536, "{:?}", out.0);
 }
 
 /// A reader that has gone away, as a closed pipe leaves stdout.

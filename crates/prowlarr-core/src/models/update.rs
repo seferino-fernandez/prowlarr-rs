@@ -38,4 +38,8 @@ pub struct Update {
     pub changes: Option<models::UpdateChanges>,
     /// Upstream `hash` property; missing and null both mean absent.
     pub hash: Option<String>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

@@ -585,6 +585,19 @@ impl DeserializationError {
         }
     }
 
+    /// Moves the position past `before`, the text ahead of the decoded part.
+    pub(crate) fn after(mut self, before: &[u8]) -> Self {
+        let mut lines = before.split(|byte| *byte == b'\n');
+        let same_line = lines.next_back().unwrap_or_default();
+        if self.line == 1 {
+            self.column = self.column.saturating_add(same_line.len());
+        }
+        if self.line > 0 {
+            self.line = self.line.saturating_add(lines.count());
+        }
+        self
+    }
+
     /// Returns the one-based line where decoding failed, or zero when unknown.
     #[must_use]
     pub const fn line(&self) -> usize {
@@ -877,6 +890,27 @@ mod tests {
     fn syntax_error_keeps_serde_text() {
         let error = decode_error::<Vec<u8>>("[1 x]");
         assert_redacted(&error, "expected `,` or `]` at line 1 column 4");
+    }
+
+    #[test]
+    fn a_position_moves_past_the_text_before_the_decoded_part() {
+        let moved = |line, column, before: &str| {
+            let error = DeserializationError {
+                message: String::new(),
+                line,
+                column,
+            };
+            let moved = error.after(before.as_bytes());
+            (moved.line(), moved.column())
+        };
+
+        assert_eq!(moved(1, 4, ""), (1, 4));
+        assert_eq!(moved(1, 4, "[{},"), (1, 8));
+        assert_eq!(moved(1, 4, "[\n{},\n  "), (3, 6));
+        // Only the first line of the part shares a line with the text before.
+        assert_eq!(moved(2, 4, "[\n{},\n  "), (4, 4));
+        // An unknown position stays unknown.
+        assert_eq!(moved(0, 0, "[\n{},\n  "), (0, 0));
     }
 
     #[test]

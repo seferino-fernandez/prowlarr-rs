@@ -214,7 +214,7 @@ pub mod mcp_args {
         #[serde(default)]
         #[schemars(transform = crate::mcp::id_list_schema)]
         indexer_ids: Vec<IndexerId>,
-        /// Ordered positive Newznab category numbers.
+        /// Ordered Newznab category numbers.
         #[serde(default)]
         #[schemars(transform = crate::mcp::id_list_schema)]
         categories: Vec<CategoryId>,

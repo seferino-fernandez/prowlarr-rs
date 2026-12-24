@@ -23,4 +23,8 @@ pub struct LogPage {
     pub total_records: Option<i32>,
     /// Upstream `records` property; missing and null both mean absent.
     pub records: Option<Vec<models::Log>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

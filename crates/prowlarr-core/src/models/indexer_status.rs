@@ -15,8 +15,7 @@ pub struct IndexerStatus {
     #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
     pub id: Option<super::IndexerStatusId>,
     /// Upstream `indexerId` property.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
-    pub indexer_id: Option<models::IndexerId>,
+    pub indexer_id: Option<models::Reference<models::IndexerId>>,
     /// Upstream `disabledTill` UTC date-time; missing and null both mean absent.
     #[cfg_attr(feature = "schema", schemars(with = "Option<super::TimestampSchema>"))]
     pub disabled_till: Option<jiff::Timestamp>,
@@ -26,4 +25,8 @@ pub struct IndexerStatus {
     /// Upstream `initialFailure` UTC date-time; missing and null both mean absent.
     #[cfg_attr(feature = "schema", schemars(with = "Option<super::TimestampSchema>"))]
     pub initial_failure: Option<jiff::Timestamp>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

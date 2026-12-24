@@ -7,8 +7,8 @@ use serde_json::Value;
 
 use super::card::write_card;
 use super::cell::{Mode, snake_case};
-use super::receipt::{self, write_receipt};
-use super::table::{TableWidth, write_table};
+use super::receipt::write_receipt;
+use super::table::{TableStyle, write_table};
 use super::{Outcome, OutputFormat, View, csv};
 
 /// An operation's result and how to present it.
@@ -21,23 +21,6 @@ pub(crate) struct Output {
     pub outcome: Outcome,
 }
 
-impl Output {
-    /// Pairs `data` with its view. A queued receipt is pending; anything else
-    /// succeeded.
-    pub(crate) fn new(data: Value, view: View) -> Self {
-        let outcome = if matches!(view, View::Receipt) {
-            receipt::outcome(&data)
-        } else {
-            Outcome::Success
-        };
-        Self {
-            data,
-            view,
-            outcome,
-        }
-    }
-}
-
 /// Writes a result once, deriving all cells from its JSON representation.
 ///
 /// # Errors
@@ -47,7 +30,7 @@ impl Output {
 pub(crate) fn emit(
     out: &mut impl Write,
     format: OutputFormat,
-    width: TableWidth,
+    style: TableStyle,
     output: &Output,
 ) -> io::Result<()> {
     let value = &output.data;
@@ -58,12 +41,12 @@ pub(crate) fn emit(
         ));
     }
     match (&output.view, format) {
-        (View::Receipt, _) => write_receipt(out, format, width, value),
+        (View::Receipt, _) => write_receipt(out, format, style, value),
         (_, OutputFormat::Json) => {
             serde_json::to_writer_pretty(&mut *out, value)?;
             writeln!(out)
         }
-        (View::Detail, _) => write_card(out, format, width, value),
+        (View::Detail, _) => write_card(out, format, style, value),
         (View::Lines, _) => write_lines(out, value),
         (View::Rows { headers, rows }, OutputFormat::Csv) => {
             csv::write_row(out, headers.iter().map(|header| snake_case(header)))?;
@@ -72,7 +55,7 @@ pub(crate) fn emit(
                 .try_for_each(|row| csv::write_row(out, row))
         }
         (View::Rows { headers, rows }, OutputFormat::Table) => {
-            write_table(out, headers, rows(value), width)
+            write_table(out, headers, rows(value), style)
         }
         (View::Fields { fields }, OutputFormat::Csv) => {
             csv::write_row(out, fields.iter().map(|(key, _)| snake_case(key)))?;
@@ -88,7 +71,7 @@ pub(crate) fn emit(
                 .iter()
                 .map(|(key, label)| vec![(*label).to_owned(), Mode::Table.text(value.get(*key))])
                 .collect();
-            write_table(out, &["Field", "Value"], rows, width)
+            write_table(out, &["Field", "Value"], rows, style)
         }
         (View::Columns { columns }, _) => {
             let items = match value {
@@ -99,14 +82,14 @@ pub(crate) fn emit(
                 | Value::String(_)
                 | Value::Object(_)) => std::slice::from_ref(other),
             };
-            write_columns(out, format, width, columns, items)
+            write_columns(out, format, style, columns, items)
         }
         (View::Nested { key, columns }, _) => {
             let items = value.get(*key).unwrap_or(value).as_array();
             write_columns(
                 out,
                 format,
-                width,
+                style,
                 columns,
                 items.map_or(&[], Vec::as_slice),
             )
@@ -117,7 +100,7 @@ pub(crate) fn emit(
 fn write_columns(
     out: &mut impl Write,
     format: OutputFormat,
-    width: TableWidth,
+    style: TableStyle,
     columns: &[Column],
     items: &[Value],
 ) -> io::Result<()> {
@@ -137,7 +120,7 @@ fn write_columns(
                 .collect()
         })
         .collect();
-    write_table(out, &headers, rows, width)
+    write_table(out, &headers, rows, style)
 }
 
 fn write_lines(out: &mut impl Write, value: &Value) -> io::Result<()> {

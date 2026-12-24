@@ -59,8 +59,7 @@ pub struct Indexer {
     /// Whether search results can be fetched in pages.
     pub supports_pagination: Option<bool>,
     /// Application profile controlling permitted search modes.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
-    pub app_profile_id: Option<models::AppProfileId>,
+    pub app_profile_id: Option<models::Reference<models::AppProfileId>>,
     /// Download protocol provided by the indexer.
     pub protocol: Option<models::DownloadProtocol>,
     /// Membership requirements for accessing the indexer.
@@ -70,8 +69,7 @@ pub struct Indexer {
     /// Selection priority used when multiple indexers return a release.
     pub priority: Option<i32>,
     /// Download client selected for grabs from this indexer.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
-    pub download_client_id: Option<models::DownloadClientId>,
+    pub download_client_id: Option<models::Reference<models::DownloadClientId>>,
     /// UTC time when the indexer was added to Prowlarr.
     #[cfg_attr(feature = "schema", schemars(with = "Option<super::TimestampSchema>"))]
     pub added: Option<jiff::Timestamp>,
@@ -87,6 +85,6 @@ pub struct Indexer {
 
 impl std::fmt::Debug for Indexer {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider("Indexer", self, &self.extra, formatter)
+        crate::redact::fmt_redacted_provider("Indexer", self, formatter)
     }
 }

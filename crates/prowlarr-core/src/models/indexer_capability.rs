@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 /// Describes the categories, limits, and search parameters supported by an indexer.
 pub struct IndexerCapability {
     /// Upstream `id` property.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
     pub id: Option<super::CategoryId>,
     /// Upstream `limitsMax` property; missing and null both mean absent.
     pub limits_max: Option<i32>,
@@ -32,4 +31,8 @@ pub struct IndexerCapability {
     pub music_search_params: Option<Vec<models::MusicSearchParam>>,
     /// Upstream `bookSearchParams` property; missing and null both mean absent.
     pub book_search_params: Option<Vec<models::BookSearchParam>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }

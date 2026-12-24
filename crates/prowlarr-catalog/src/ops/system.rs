@@ -9,8 +9,8 @@ use super::mcp;
 use super::{cli, with_examples};
 use super::{cli_without_args, mcp_by_id, mcp_without_args, spec};
 #[cfg(feature = "cli")]
-use crate::{CliFace, Shortcut, views};
-use crate::{Operation, Policy, Receipt, Spec};
+use crate::{CliFace, Shortcut, View, views};
+use crate::{Operation, Policy, Spec};
 
 #[cfg(feature = "cli")]
 const GROUP: &str = "system";
@@ -248,7 +248,7 @@ pub struct Restart;
 
 impl Operation for Restart {
     type Params = ();
-    type Output = Receipt;
+    type Output = models::RestartResult;
     const SPEC: Spec = spec!(
         "system_restart",
         "Restart Prowlarr system",
@@ -257,7 +257,7 @@ impl Operation for Restart {
             GROUP,
             "restart",
             "Immediately restart the Prowlarr process",
-            views::RECEIPT
+            View::Detail
         ),
         mcp(
             "prowlarr_restart_system",
@@ -266,8 +266,7 @@ impl Operation for Restart {
     );
 
     async fn call(client: &ProwlarrClient, (): ()) -> prowlarr_core::Result<Self::Output> {
-        client.system().restart().await?;
-        Ok(Receipt::new(Self::SPEC.id, "system", Vec::new()))
+        client.system().restart().await
     }
 }
 
@@ -276,7 +275,7 @@ pub struct Shutdown;
 
 impl Operation for Shutdown {
     type Params = ();
-    type Output = Receipt;
+    type Output = models::ShutdownResult;
     const SPEC: Spec = spec!(
         "system_shutdown",
         "Shut down Prowlarr system",
@@ -285,7 +284,7 @@ impl Operation for Shutdown {
             GROUP,
             "shutdown",
             "Immediately shut down the Prowlarr process",
-            views::RECEIPT
+            View::Detail
         ),
         mcp(
             "prowlarr_shutdown_system",
@@ -294,8 +293,7 @@ impl Operation for Shutdown {
     );
 
     async fn call(client: &ProwlarrClient, (): ()) -> prowlarr_core::Result<Self::Output> {
-        client.system().shutdown().await?;
-        Ok(Receipt::new(Self::SPEC.id, "system", Vec::new()))
+        client.system().shutdown().await
     }
 }
 

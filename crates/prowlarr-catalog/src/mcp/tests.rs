@@ -32,8 +32,6 @@ fn result_types_generate_root_object_schemas() {
             .expect("list schema serializes"),
         serde_json::to_value(schemars::schema_for!(crate::Receipt))
             .expect("receipt schema serializes"),
-        serde_json::to_value(schemars::schema_for!(crate::ops::commands::CommandRun))
-            .expect("command-run schema serializes"),
         serde_json::to_value(schemars::schema_for!(OpaqueResult))
             .expect("opaque-result schema serializes"),
     ] {

@@ -331,6 +331,40 @@ mod tests {
         }
     }
 
+    /// A Prowlarr model listed here would drop the properties it does not know.
+    #[tokio::test]
+    async fn only_types_this_project_defines_are_closed() {
+        let tools = tools_for(&InMemory::new());
+
+        let listed = list_tools(&tools, Client::Legacy).await;
+        let closed: std::collections::BTreeSet<&str> = listed
+            .iter()
+            .filter_map(|tool| tool.output_schema.as_ref()?.get("$defs")?.as_object())
+            .flatten()
+            .filter(|(_, schema)| schema["additionalProperties"] == false)
+            .map(|(name, _)| name.as_str())
+            .collect();
+
+        assert_eq!(
+            closed.into_iter().collect::<Vec<_>>(),
+            [
+                "ApplicationSyncEntry",
+                "BackupSummary",
+                "HealthSummary",
+                "HistorySummary",
+                "IndexerStatusSummary",
+                "IndexerSummary",
+                "IndexerTriageEntry",
+                "LogSummary",
+                "ProviderSummary",
+                "ProviderTestResult",
+                "TagSummary",
+                "TaskSummary",
+                "UpdateSummary",
+            ]
+        );
+    }
+
     #[tokio::test]
     async fn list_tools_matches_get_tool() {
         let tools = tools_for(&InMemory::new());

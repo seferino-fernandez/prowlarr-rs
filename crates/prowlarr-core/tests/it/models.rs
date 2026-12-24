@@ -18,17 +18,17 @@ use prowlarr_core::models::{
     CustomFilterId, DatabaseType, DevelopmentConfig, DevelopmentConfigId, DownloadClient,
     DownloadClientBulk, DownloadClientCategory, DownloadClientConfig, DownloadClientConfigId,
     DownloadClientId, DownloadProtocol, FileSystemEntityType, FileSystemEntry, FileSystemResult,
-    Health, HealthCheckResult, HealthId, History, HistoryEventType, HistoryId, HistoryPage,
-    HostConfig, HostConfigId, HostStatistics, Indexer, IndexerBulk, IndexerCapability,
+    FileSystemType, Health, HealthCheckResult, HealthId, History, HistoryEventType, HistoryId,
+    HistoryPage, HostConfig, HostConfigId, HostStatistics, Indexer, IndexerBulk, IndexerCapability,
     IndexerCategory, IndexerId, IndexerPrivacy, IndexerProxy, IndexerProxyId, IndexerStatistics,
     IndexerStats, IndexerStatsId, IndexerStatus, IndexerStatusId, Localization, LocalizationOption,
     Log, LogFile, LogFileId, LogId, LogPage, MovieSearchParam, MusicSearchParam, Notification,
     NotificationId, Ping, PrivacyLevel, ProviderActionResult, ProviderField, ProviderMessage,
     ProviderMessageType, ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
-    ProxyType, Release, ReleaseId, RestartResult, RestoreResult, RuntimeMode, SearchParam,
-    SearchType, SelectOption, ShutdownResult, SortDirection, SystemStatus, Tag, TagDetails, TagId,
-    Task, TaskId, TvSearchParam, UiConfig, UiConfigId, Update, UpdateChanges, UpdateId,
-    UpdateMechanism, UserAgentStatistics,
+    ProxyType, Reference, Release, ReleaseId, RestartResult, RestoreResult, RuntimeMode,
+    SearchParam, SearchType, SelectOption, ShutdownResult, SortDirection, SystemStatus, Tag,
+    TagDetails, TagId, Task, TaskId, TvSearchParam, UiConfig, UiConfigId, Update, UpdateChanges,
+    UpdateId, UpdateMechanism, UserAgentStatistics,
 };
 use prowlarr_core::testing::InMemory;
 use prowlarr_core::{Error, ExposeSecret, LogLevel, SecretString};
@@ -714,10 +714,14 @@ fn optional_schema_feature_covers_owned_models_and_ids() {
     assert_positive_id_schema::<CommandId>();
     assert_positive_id_schema::<TagId>();
     assert_positive_id_schema::<TaskId>();
+    let category = serde_json::to_value(schemars::schema_for!(CategoryId)).unwrap();
+    assert_eq!(category["minimum"], json!(0));
+    let history = serde_json::to_value(schemars::schema_for!(History)).unwrap();
+    assert_eq!(history["properties"]["indexerId"]["minimum"], json!(0));
     assert_schema::<FileSystemEntry>();
     assert_schema::<FileSystemResult>();
     assert_schema::<FileSystemEntityType>();
-    assert_schema::<prowlarr_core::models::FileSystemType>();
+    assert_schema::<FileSystemType>();
     assert_schema::<RestoreResult>();
     assert_schema::<RestartResult>();
     assert_schema::<ShutdownResult>();
@@ -735,6 +739,173 @@ fn bulk_ids_are_always_sent() {
     assert_eq!(serde_json::to_value(body).unwrap(), json!({"ids": []}));
 }
 
+/// Adds a property no model has to every object in `value`.
+fn add_unmodelled_property(value: &mut Value, property: &str) {
+    match value {
+        Value::Object(object) => {
+            for nested in object.values_mut() {
+                add_unmodelled_property(nested, property);
+            }
+            object.insert("notModelled".to_string(), json!(property));
+        }
+        Value::Array(items) => {
+            for item in items {
+                add_unmodelled_property(item, property);
+            }
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+    }
+}
+
+/// Asserts that `T` gives back `sample` unchanged with an unmodelled property
+/// in each of its objects.
+fn assert_keeps_everything<T: Serialize + DeserializeOwned>(mut sample: Value) {
+    add_unmodelled_property(&mut sample, "kept");
+    let model: T = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!(
+        serde_json::to_value(model).unwrap(),
+        sample,
+        "{}",
+        std::any::type_name::<T>()
+    );
+}
+
+/// A provider with every nested object the provider models share, and the
+/// properties in `more`.
+fn nested_provider(more: &Value) -> Value {
+    let mut provider = json!({
+        "fields": [{"name": "category", "selectOptions": [{"value": 1, "name": "Movies"}]}],
+        "message": {"message": "Shutting down", "type": "warning"},
+        "presets": [{"fields": [{"name": "host"}], "message": {"type": "info"}}],
+    });
+    provider
+        .as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    provider
+}
+
+fn nested_download_client() -> Value {
+    nested_provider(&json!({
+        "categories": [{"clientCategory": "movies", "categories": [2000]}]
+    }))
+}
+
+fn nested_indexer() -> Value {
+    nested_provider(&json!({
+        "appProfileId": 0,
+        "downloadClientId": 0,
+        "capabilities": {
+            "categories": [{"id": 0, "name": "Other", "subCategories": [{"id": 10}]}]
+        },
+        "status": {"indexerId": 0},
+    }))
+}
+
+#[test]
+fn response_models_give_back_everything_they_received() {
+    assert_keeps_everything::<Application>(nested_provider(&json!({})));
+    assert_keeps_everything::<DownloadClient>(nested_download_client());
+    assert_keeps_everything::<Indexer>(nested_indexer());
+    assert_keeps_everything::<IndexerProxy>(nested_provider(&json!({})));
+    assert_keeps_everything::<Notification>(nested_provider(&json!({})));
+    assert_keeps_everything::<Command>(json!({"body": {"trigger": "manual"}}));
+    assert_keeps_everything::<HistoryPage>(
+        json!({"records": [{"indexerId": 0, "data": {"query": null}}]}),
+    );
+    assert_keeps_everything::<LogPage>(json!({"records": [{"level": "info"}]}));
+    assert_keeps_everything::<IndexerStats>(json!({
+        "indexers": [{"indexerId": 0}], "userAgents": [{}], "hosts": [{}]
+    }));
+    assert_keeps_everything::<Release>(json!({
+        "indexerId": 0, "downloadClientId": 0, "ageHours": 1.5, "categories": [{"id": 0}]
+    }));
+    assert_keeps_everything::<Update>(json!({"changes": {"new": ["one"], "fixed": []}}));
+    assert_keeps_everything::<ProviderTestAllResult<IndexerId>>(json!({
+        "id": 4,
+        "isValid": false,
+        "validationFailures": [{"propertyName": "Host", "errorMessage": "refused"}],
+    }));
+    let entry = json!({"type": "folder", "name": "etc", "path": "/etc", "size": 0});
+    assert_keeps_everything::<FileSystemResult>(json!({"directories": [entry], "files": []}));
+    assert_keeps_everything::<FileSystemType>(json!({"type": "file"}));
+    assert_keeps_everything::<Localization>(json!({"Strings": {"Add": "Add"}}));
+    assert_keeps_everything::<RestartResult>(json!({"restarting": true}));
+    assert_keeps_everything::<RestoreResult>(json!({"restartRequired": true}));
+    assert_keeps_everything::<ShutdownResult>(json!({"shuttingDown": true}));
+
+    assert_keeps_everything::<ApiInfo>(json!({}));
+    assert_keeps_everything::<AppProfile>(json!({}));
+    assert_keeps_everything::<Backup>(json!({}));
+    assert_keeps_everything::<CustomFilter>(json!({"filters": [{"key": "protocol"}]}));
+    assert_keeps_everything::<DevelopmentConfig>(json!({}));
+    assert_keeps_everything::<DownloadClientConfig>(json!({}));
+    assert_keeps_everything::<Health>(json!({}));
+    assert_keeps_everything::<HostConfig>(json!({}));
+    assert_keeps_everything::<LocalizationOption>(json!({}));
+    assert_keeps_everything::<LogFile>(json!({}));
+    assert_keeps_everything::<Ping>(json!({}));
+    assert_keeps_everything::<SystemStatus>(json!({}));
+    assert_keeps_everything::<Tag>(json!({}));
+    assert_keeps_everything::<TagDetails>(json!({}));
+    assert_keeps_everything::<Task>(json!({}));
+    assert_keeps_everything::<UiConfig>(json!({}));
+}
+
+#[test]
+fn provider_debug_masks_unmodelled_properties_at_every_depth() {
+    fn assert_masked<T: Debug + DeserializeOwned>(mut sample: Value) {
+        const SUBMITTED: &str = "test-submitted-value";
+        add_unmodelled_property(&mut sample, SUBMITTED);
+        let rendered = format!("{:?}", serde_json::from_value::<T>(sample).unwrap());
+        assert!(rendered.contains("notModelled"), "{rendered}");
+        assert!(!rendered.contains(SUBMITTED), "{rendered}");
+    }
+
+    assert_masked::<Application>(nested_provider(&json!({})));
+    assert_masked::<DownloadClient>(nested_download_client());
+    assert_masked::<Indexer>(nested_indexer());
+    assert_masked::<IndexerProxy>(nested_provider(&json!({})));
+    assert_masked::<Notification>(nested_provider(&json!({})));
+    assert_masked::<ProviderField>(json!({"selectOptions": [{"value": 1}]}));
+}
+
+#[test]
+fn decimals_keep_every_digit() {
+    for wire in [
+        r#"{"ageHours":103.20024332133333}"#,
+        r#"{"ageMinutes":1812.0145921716667}"#,
+        r#"{"ageHours":2,"ageMinutes":120}"#,
+        r#"{"ageHours":0}"#,
+        r#"{"ageHours":-1.5}"#,
+    ] {
+        let release: Release = serde_json::from_str(wire).unwrap();
+        assert_eq!(serde_json::to_string(&release).unwrap(), wire);
+    }
+}
+
+#[test]
+fn a_reference_is_zero_or_a_positive_id() {
+    let reference = |value: Value| serde_json::from_value::<Reference<IndexerId>>(value);
+
+    assert_eq!(reference(json!(0)).unwrap(), Reference::Unset);
+    let id = IndexerId::new(4).unwrap();
+    assert_eq!(reference(json!(4)).unwrap(), Reference::Id(id));
+    assert_eq!(Reference::from(id).id(), Some(id));
+    assert_eq!(Reference::<IndexerId>::Unset.id(), None);
+    for invalid in [json!(-1), json!(null), json!("4")] {
+        reference(invalid).unwrap_err();
+    }
+}
+
+#[test]
+fn category_zero_is_a_category() {
+    assert_eq!(CategoryId::new(0).unwrap().get(), 0);
+    assert_eq!("0".parse::<CategoryId>().unwrap().get(), 0);
+    CategoryId::new(-1).unwrap_err();
+    "-1".parse::<CategoryId>().unwrap_err();
+}
+
 #[test]
 fn model_ids_read_zero_as_none() {
     let unsaved: Indexer = serde_json::from_value(json!({"id": 0})).unwrap();
@@ -748,8 +919,8 @@ fn model_ids_read_zero_as_none() {
         "appProfileId": 0, "downloadClientId": 0
     }))
     .unwrap();
-    assert_eq!(template.app_profile_id, None);
-    assert_eq!(template.download_client_id, None);
+    assert_eq!(template.app_profile_id, Some(Reference::Unset));
+    assert_eq!(template.download_client_id, Some(Reference::Unset));
     for id in [0, -1] {
         serde_json::from_value::<Indexer>(json!({"tags": [id]})).unwrap_err();
         serde_json::from_value::<IndexerBulk>(json!({"ids": [id]})).unwrap_err();
@@ -792,8 +963,6 @@ fn record_ids_read_zero_as_none_and_positive_values_as_typed_ids() {
     assert_record_id(|record: &IndexerStatus| record.id, IndexerStatusId::new);
     assert_record_id(|record: &IndexerStats| record.id, IndexerStatsId::new);
     assert_record_id(|record: &Release| record.id, ReleaseId::new);
-    assert_record_id(|record: &IndexerCategory| record.id, CategoryId::new);
-    assert_record_id(|record: &IndexerCapability| record.id, CategoryId::new);
 }
 
 #[tokio::test]

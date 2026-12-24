@@ -15,8 +15,7 @@ pub struct History {
     #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
     pub id: Option<super::HistoryId>,
     /// Upstream `indexerId` property.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
-    pub indexer_id: Option<models::IndexerId>,
+    pub indexer_id: Option<models::Reference<models::IndexerId>>,
     /// Upstream `date` UTC date-time property.
     #[cfg_attr(feature = "schema", schemars(with = "Option<super::TimestampSchema>"))]
     pub date: Option<jiff::Timestamp>,
@@ -28,4 +27,8 @@ pub struct History {
     pub event_type: Option<models::HistoryEventType>,
     /// Upstream `data` heterogeneous JSON; missing and null both mean absent.
     pub data: Option<std::collections::HashMap<String, serde_json::Value>>,
+    /// Keeps the properties this client does not model. They are not typed
+    /// API.
+    #[serde(flatten)]
+    pub extra: models::UnknownFields,
 }
