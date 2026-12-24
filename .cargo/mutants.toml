@@ -1,6 +1,6 @@
 test_tool = "nextest"
 profile = "mutants"
 additional_cargo_args = ["--all-features"]
-# A mutant can leave an unused import or variable behind. CI denies warnings,
-# so without this such a mutant fails to build and is never tested.
+# A mutant can leave an unused import or variable behind. Where warnings are
+# denied, such a mutant would fail to build and never be tested.
 cap_lints = true
