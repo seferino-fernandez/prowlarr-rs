@@ -27,15 +27,22 @@ impl TableWidth {
     }
 }
 
+/// How a table is drawn on the stream it goes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TableStyle {
+    /// How wide the table may grow.
+    pub(crate) width: TableWidth,
+    /// Whether header cells carry colour codes.
+    pub(crate) color: bool,
+}
+
 /// Writes a table whose every row is one line, with a `(none)` row when
 /// there are no rows.
-///
-/// Header cells carry colour codes; the stream decides whether to keep them.
 pub(super) fn write_table(
     out: &mut impl Write,
     headers: &[&str],
     rows: Vec<Vec<String>>,
-    width: TableWidth,
+    style: TableStyle,
 ) -> io::Result<()> {
     let mut table = Table::new();
     // Width and styling are decided by the caller's stream, not by whether
@@ -45,13 +52,16 @@ pub(super) fn write_table(
         .enforce_styling()
         .set_content_arrangement(ContentArrangement::Dynamic)
         .set_truncation_indicator("…");
-    if let TableWidth::Terminal(columns) = width {
+    if let TableWidth::Terminal(columns) = style.width {
         table.set_width(columns);
     }
     table.set_header(headers.iter().map(|header| {
-        Cell::new(header)
-            .add_attribute(Attribute::Bold)
-            .fg(Color::Cyan)
+        let cell = Cell::new(header);
+        if style.color {
+            cell.add_attribute(Attribute::Bold).fg(Color::Cyan)
+        } else {
+            cell
+        }
     }));
     let rows = if rows.is_empty() {
         vec![vec!["(none)".to_owned()]]

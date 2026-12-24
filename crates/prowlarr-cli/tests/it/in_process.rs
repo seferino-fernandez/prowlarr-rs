@@ -231,6 +231,22 @@ fn clicolor_force_colours_a_table_header_on_a_buffer() {
 }
 
 #[test]
+fn data_with_escape_codes_passes_through_unchanged() {
+    const LABEL: &str = "\x1b[31mred\x1b[0m";
+    for variable in [None, Some("NO_COLOR"), Some("CLICOLOR_FORCE")] {
+        let (url, _request) = answer_one_request(&serde_json::json!([{"id": 1, "label": LABEL}]));
+        let env = variable
+            .into_iter()
+            .fold(env_at(url), |env, name| env.with(name, "1"));
+
+        let run = run(&["--output", "csv", "tags", "list"], &env, "");
+
+        assert_eq!(run.code, ExitCode::SUCCESS, "{variable:?}: {}", run.err);
+        assert_eq!(run.out, format!("id,label\n1,{LABEL}\n"), "{variable:?}");
+    }
+}
+
+#[test]
 fn no_color_keeps_escape_codes_out_of_the_failure_report() {
     let run = run(
         &["tags", "list"],

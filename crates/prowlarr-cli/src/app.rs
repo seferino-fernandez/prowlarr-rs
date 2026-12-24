@@ -18,7 +18,7 @@ use crate::commands::{completions, man};
 use crate::confirm::confirm;
 use crate::error::CliError;
 use crate::input::Input;
-use crate::output::{Outcome, OutputFormat, TableWidth, emit};
+use crate::output::{Outcome, OutputFormat, TableStyle, TableWidth, emit};
 use crate::stream::{Stream, color_choice};
 
 /// Returns the command tree, for shell completion and documentation tools.
@@ -159,8 +159,17 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    let width = TableWidth::detect(out.is_terminal());
     let out_color = source.color(out.is_terminal());
+    let style = TableStyle {
+        width: TableWidth::detect(out.is_terminal()),
+        color: out_color != ColorChoice::Never,
+    };
+    // Without colour nothing below writes colour codes, so the data passes
+    // through as it is instead of being scanned for codes to strip.
+    let out_color = match out_color {
+        ColorChoice::Never => ColorChoice::AlwaysAnsi,
+        color @ (ColorChoice::Auto | ColorChoice::AlwaysAnsi | ColorChoice::Always) => color,
+    };
     let err_color = source.color(err.is_terminal());
     let err: &mut (dyn Write + 'static) = err;
     let mut err = AutoStream::new(err, err_color);
@@ -168,7 +177,7 @@ where
     let out: &mut (dyn Write + 'static) = out;
     let mut data = Data {
         stream: BufWriter::new(AutoStream::new(out, out_color)),
-        width,
+        style,
     };
     let result = try_run(argv, source, &mut data, err, stdin).and_then(|outcome| {
         data.flush()?;
@@ -182,10 +191,10 @@ where
     }
 }
 
-/// The stream command data goes to, and the table width that suits it.
+/// The stream command data goes to, and the table style that suits it.
 struct Data<W> {
     stream: W,
-    width: TableWidth,
+    style: TableStyle,
 }
 
 impl<W: Write> Write for Data<W> {
@@ -266,8 +275,8 @@ where
         .build()
         .map_err(|error| CliError::Runtime(format!("starting the async runtime: {error}")))?;
     let result = runtime.block_on(prepared.run(&client))?;
-    let width = out.width;
-    emit(out, output, width, &result)?;
+    let style = out.style;
+    emit(out, output, style, &result)?;
     Ok(result.outcome)
 }
 

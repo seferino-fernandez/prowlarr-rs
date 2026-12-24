@@ -1,17 +1,20 @@
 use prowlarr_catalog::view::Column;
 use serde_json::{Value, json};
 
-use super::{Output, OutputFormat, TableWidth, View, emit};
+use super::{Output, OutputFormat, TableStyle, TableWidth, View, emit};
 use prowlarr_catalog::cli::Outcome;
 use prowlarr_catalog::{Receipt, views as rows};
 
 const SENTINEL: &str = "sentinel-provider-secret";
 
-/// Renders at `width` with colour stripped, as a non-colour stream would.
+/// Renders at `width` without colour.
 fn rendered_at(output: &Output, format: OutputFormat, width: TableWidth) -> String {
+    let style = TableStyle {
+        width,
+        color: false,
+    };
     let mut bytes = Vec::new();
-    let mut stream = anstream::AutoStream::never(&mut bytes);
-    emit(&mut stream, format, width, output).expect("emit succeeds");
+    emit(&mut bytes, format, style, output).expect("emit succeeds");
     String::from_utf8(bytes).expect("output is UTF-8")
 }
 
@@ -164,17 +167,16 @@ fn an_empty_list_shows_its_header_and_a_none_row() {
 }
 
 #[test]
-fn a_table_header_is_coloured_when_the_stream_keeps_colour() {
+fn only_the_table_header_is_coloured_and_only_with_colour_on() {
+    let names = output(&json!([{"name": "a"}]), NAME_COLUMN);
+    let style = TableStyle {
+        width: TableWidth::Unbounded,
+        color: true,
+    };
     let mut bytes = Vec::new();
-    let mut stream = anstream::AutoStream::always(&mut bytes);
-    emit(
-        &mut stream,
-        OutputFormat::Table,
-        TableWidth::Unbounded,
-        &output(&json!([{"name": "a"}]), NAME_COLUMN),
-    )
-    .expect("emit succeeds");
+    emit(&mut bytes, OutputFormat::Table, style, &names).expect("emit succeeds");
     let table = String::from_utf8(bytes).expect("output is UTF-8");
+    assert!(!rendered(&names, OutputFormat::Table).contains('\x1b'));
 
     let header = table.lines().nth(1).expect("a header line");
     assert!(header.contains("\x1b["), "{table:?}");

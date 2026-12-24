@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use serde_json::Value;
 
 use super::cell::{Mode, is_scalar, snake_case};
-use super::table::{TableWidth, write_table};
+use super::table::{TableStyle, write_table};
 use super::{OutputFormat, csv};
 
 /// Writes `value` as a `Field | Value` table, or as one CSV header row and
@@ -13,7 +13,7 @@ use super::{OutputFormat, csv};
 pub(super) fn write_card(
     out: &mut impl Write,
     format: OutputFormat,
-    width: TableWidth,
+    style: TableStyle,
     value: &Value,
 ) -> io::Result<()> {
     let mut fields = Vec::new();
@@ -31,7 +31,7 @@ pub(super) fn write_card(
                 .into_iter()
                 .map(|(path, leaf)| vec![path, Mode::Table.text(Some(leaf))])
                 .collect();
-            write_table(out, &["Field", "Value"], rows, width)
+            write_table(out, &["Field", "Value"], rows, style)
         }
     }
 }
