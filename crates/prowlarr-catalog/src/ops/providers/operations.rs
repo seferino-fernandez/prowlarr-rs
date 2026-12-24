@@ -196,7 +196,7 @@ impl<K: Family> Operation for Action<K> {
 
 impl<K: BulkFamily> Operation for BulkUpdate<K> {
     type Params = K::Bulk;
-    type Output = Receipt;
+    type Output = Vec<K>;
     const SPEC: Spec = family_spec!(
         K::BULK_UPDATE,
         CLOSED_BULK_UPDATE,
@@ -205,17 +205,12 @@ impl<K: BulkFamily> Operation for BulkUpdate<K> {
             "bulk-edit",
             bulk_update_about::<K>,
             14,
-            views::RECEIPT,
+            K::LIST_VIEW,
         ),
     );
 
-    async fn call(client: &ProwlarrClient, body: K::Bulk) -> prowlarr_core::Result<Receipt> {
-        client.providers::<K>().bulk_update(&body).await?;
-        Ok(Receipt::new(
-            Self::SPEC.id,
-            K::RECEIPT_NOUN,
-            K::bulk_ids(&body),
-        ))
+    async fn call(client: &ProwlarrClient, body: K::Bulk) -> prowlarr_core::Result<Vec<K>> {
+        client.providers::<K>().bulk_update(&body).await
     }
 }
 

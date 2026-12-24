@@ -8,7 +8,6 @@ use prowlarr_core::models::{Command, CommandId};
 #[cfg(feature = "mcp")]
 use prowlarr_core::models::{CommandOutcome, CommandStatus};
 use prowlarr_core::{CommandWaitOptions, ProwlarrClient};
-use serde::Serialize;
 
 #[cfg(feature = "mcp")]
 use super::mcp;
@@ -17,7 +16,7 @@ use super::{cli, with_examples};
 use super::{mcp_by_id, spec};
 #[cfg(feature = "cli")]
 use crate::views;
-use crate::{Operation, Policy, Receipt, Spec};
+use crate::{Operation, Policy, Spec};
 
 #[cfg(feature = "cli")]
 const GROUP: &str = "commands";
@@ -37,22 +36,9 @@ pub(crate) fn wait_for(seconds: u64) -> prowlarr_core::Result<CommandWaitOptions
 pub struct RunCommand {
     /// Allowlisted command.
     pub command: AllowedCommand,
-    /// How to wait for the command to finish; `None` returns a queued
-    /// receipt.
+    /// How to wait for the command to finish; `None` returns the record of
+    /// the queued command.
     pub wait: Option<CommandWaitOptions>,
-}
-
-/// What running a command returns: a receipt for a command only queued, or
-/// the last record of a command waited for.
-#[derive(Debug, Serialize)]
-#[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
-#[cfg_attr(feature = "mcp", schemars(extend("type" = "object")))]
-#[serde(untagged)]
-pub enum CommandRun {
-    /// The command is queued; nothing waited for it.
-    Queued(Receipt),
-    /// The last record read while waiting.
-    Waited(Box<Command>),
 }
 
 /// Queues one allowlisted background command.
@@ -60,7 +46,7 @@ pub struct Run;
 
 impl Operation for Run {
     type Params = RunCommand;
-    type Output = CommandRun;
+    type Output = Command;
     const SPEC: Spec = spec!(
         "commands_run",
         "Run Prowlarr command",
@@ -81,25 +67,11 @@ impl Operation for Run {
         },
     );
 
-    async fn call(client: &ProwlarrClient, run: RunCommand) -> prowlarr_core::Result<CommandRun> {
+    async fn call(client: &ProwlarrClient, run: RunCommand) -> prowlarr_core::Result<Command> {
         let commands = client.commands();
         match run.wait {
-            None => {
-                let queued = commands.run(run.command).await?;
-                let ids = queued
-                    .id
-                    .map(|id| i64::from(id.get()))
-                    .into_iter()
-                    .collect();
-                Ok(CommandRun::Queued(Receipt::queued(
-                    Self::SPEC.id,
-                    "command",
-                    ids,
-                )))
-            }
-            Some(wait) => Ok(CommandRun::Waited(Box::new(
-                commands.run_and_wait(run.command, wait).await?,
-            ))),
+            None => commands.run(run.command).await,
+            Some(wait) => commands.run_and_wait(run.command, wait).await,
         }
     }
 }
@@ -121,7 +93,7 @@ fn run_command_description() -> String {
         }
     };
     format!(
-        "Queue one allowlisted Prowlarr background command: application_indexer_sync (full-sync apps drop indexers that no longer match), check_health, backup (does not prune old backups), indexer_definition_update, or clean_up_history (deletes history older than the configured retention; nothing when retention is 0). force_sync defaults to false and is valid only with application_indexer_sync. ApplicationUpdateCheck is not available, because it installs any available update and restarts Prowlarr. With wait_seconds 0 (the default, at most 120) returns a receipt with queued true and the command id in commandIds; otherwise waits up to wait_seconds for the command to finish and returns the last record. Read status: {} means the command succeeded; {} mean it finished without succeeding; any other status means it is still running, so follow up with prowlarr_get_command",
+        "Queue one allowlisted Prowlarr background command: application_indexer_sync (full-sync apps drop indexers that no longer match), check_health, backup (does not prune old backups), indexer_definition_update, or clean_up_history (deletes history older than the configured retention; nothing when retention is 0). force_sync defaults to false and is valid only with application_indexer_sync. ApplicationUpdateCheck is not available, because it installs any available update and restarts Prowlarr. With wait_seconds 0 (the default, at most 120) returns the record of the queued command; otherwise waits up to wait_seconds for the command to finish and returns the last record. Read status: {} means the command succeeded; {} mean it finished without succeeding; any other status means it is still running, so follow up with prowlarr_get_command",
         with_outcome(CommandOutcome::Succeeded),
         with_outcome(CommandOutcome::Failed),
     )
@@ -140,7 +112,7 @@ impl Operation for Get {
         cli(GROUP, "get", "Show one command by id", views::COMMAND),
         mcp(
             "prowlarr_get_command",
-            "Get one Prowlarr background command by positive persisted id; use the id from `commandIds` or from the last record to follow a command that is still running"
+            "Get one Prowlarr background command by positive persisted id; use the `id` of the record `prowlarr_run_command` returned to follow a command that is still running"
         ),
     );
 
@@ -160,8 +132,8 @@ mod cli_args {
     use serde_json::Value;
 
     use super::RunCommand;
+    use crate::Failure;
     use crate::cli::{CliOperation, Outcome, command_outcome};
-    use crate::{Failure, View};
 
     #[derive(Debug, clap::Args)]
     pub struct RunArgs {
@@ -225,15 +197,7 @@ mod cli_args {
         }
 
         fn outcome(args: &RunArgs, output: &Value) -> Outcome {
-            if args.wait {
-                command_outcome(output, "command", args.timeout)
-            } else {
-                Outcome::Success
-            }
-        }
-
-        fn view(args: &RunArgs) -> Option<View> {
-            (!args.wait).then_some(crate::views::RECEIPT)
+            command_outcome(output, "command", args.wait.then_some(args.timeout))
         }
 
         fn target(run: &RunCommand) -> Option<String> {
@@ -260,10 +224,11 @@ mod mcp_args {
     use std::borrow::Cow;
 
     use prowlarr_core::client::AllowedCommand;
+    use prowlarr_core::models::Command;
     use schemars::{JsonSchema, Schema, SchemaGenerator};
     use serde::Deserialize;
 
-    use super::{CommandRun, RunCommand};
+    use super::RunCommand;
     use crate::Failure;
     use crate::mcp::McpOperation;
 
@@ -292,8 +257,8 @@ mod mcp_args {
         /// any other command.
         #[serde(default)]
         force_sync: bool,
-        /// Seconds to wait for the command to finish, at most 120. 0 returns a
-        /// queued receipt without waiting.
+        /// Seconds to wait for the command to finish, at most 120. 0 returns
+        /// the queued command without waiting.
         #[serde(default)]
         #[schemars(range(max = 120))]
         wait_seconds: u32,
@@ -348,12 +313,30 @@ mod mcp_args {
     impl McpOperation for super::Run {
         type Args = RunCommandRequest;
         type Shape = ();
-        type Result = CommandRun;
+        type Result = Command;
         fn params(RunCommandRequest(run): RunCommandRequest) -> Result<(RunCommand, ()), Failure> {
             Ok((run, ()))
         }
-        fn result(output: CommandRun, (): ()) -> CommandRun {
+        fn result(output: Command, (): ()) -> Command {
             output
         }
+    }
+}
+
+#[cfg(all(test, feature = "mcp"))]
+mod tests {
+    use super::run_command_description;
+
+    #[test]
+    fn the_tool_description_says_how_to_read_every_final_status() {
+        let description = run_command_description();
+
+        assert!(
+            description.contains(
+                "Read status: completed means the command succeeded; \
+                 failed, aborted, cancelled, or orphaned mean it finished without succeeding"
+            ),
+            "{description}"
+        );
     }
 }

@@ -16,9 +16,9 @@ implementing [`Operation`]:
 - `call`, which runs the parameters against a `ProwlarrClient`, and `handle`,
   which serializes the result to JSON without masking it.
 
-Writes without a resource to return (deletes, bulk updates and deletes,
-restart, shutdown, and commands run without waiting) return a [`Receipt`], such
-as `{"operation": "indexers_delete", "indexerIds": [7], "count": 1, "queued": false}`.
+Operations return what Prowlarr answered. Deletes, which it answers without a
+resource, return a [`Receipt`], such as
+`{"operation": "indexers_delete", "indexerIds": [7], "count": 1, "queued": false}`.
 [`Policy::needs_confirmation`] tells an adapter which operations to confirm.
 
 [`visit`] walks the whole catalogue. The CLI builds its clap command tree and

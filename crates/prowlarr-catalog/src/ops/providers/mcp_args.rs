@@ -226,6 +226,19 @@ pub struct ActionParams {
     pub body: serde_json::Value,
 }
 
+/// Parameters for updating providers of a bulk-capable kind.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BulkEditParams {
+    /// Bulk-capable provider kind.
+    pub kind: BulkProviderKind,
+    /// Complete bulk request body.
+    pub body: serde_json::Value,
+    /// Return full provider resources instead of compact summaries.
+    #[serde(default)]
+    pub verbose: bool,
+}
+
 /// Parameters carrying one complete bulk body of a bulk-capable kind.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -363,14 +376,14 @@ impl McpOperation for RunProviderAction {
 }
 
 impl McpOperation for BulkEditProviders {
-    type Args = BulkParams;
-    type Shape = ();
-    type Result = Receipt;
-    fn params(params: BulkParams) -> Result<(AnyBulk, ()), Failure> {
-        Ok((AnyBulk::decode(params.kind, params.body)?, ()))
+    type Args = BulkEditParams;
+    type Shape = bool;
+    type Result = Items<ProviderView>;
+    fn params(params: BulkEditParams) -> Result<(AnyBulk, bool), Failure> {
+        Ok((AnyBulk::decode(params.kind, params.body)?, params.verbose))
     }
-    fn result(output: Receipt, (): ()) -> Receipt {
-        output
+    fn result(output: Vec<AnyProvider>, verbose: bool) -> Self::Result {
+        Items::project(output, verbose)
     }
 }
 

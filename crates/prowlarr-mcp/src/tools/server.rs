@@ -358,7 +358,6 @@ mod tests {
                 "LogSummary",
                 "ProviderSummary",
                 "ProviderTestResult",
-                "Receipt",
                 "TagSummary",
                 "TaskSummary",
                 "UpdateSummary",

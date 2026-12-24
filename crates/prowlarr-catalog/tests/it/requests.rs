@@ -212,9 +212,7 @@ fn system_maintenance_rows() -> Vec<Row> {
                 .respond(&json!({"restarting": true})),
             ],
         )
-        .output(
-            json!({"operation": "system_restart", "systemIds": [], "count": 0, "queued": false}),
-        ),
+        .output(json!({"restarting": true})),
         row::<system::Shutdown>(
             || (),
             vec![
@@ -226,9 +224,7 @@ fn system_maintenance_rows() -> Vec<Row> {
                 .respond(&json!({"shuttingDown": true})),
             ],
         )
-        .output(
-            json!({"operation": "system_shutdown", "systemIds": [], "count": 0, "queued": false}),
-        ),
+        .output(json!({"shuttingDown": true})),
     ]
 }
 
@@ -618,7 +614,7 @@ fn bulk_rows<K: Wire + BulkFamily>() -> Vec<Row> {
                     .respond(&json!([provider(Some(7)), provider(Some(9))])),
             ],
         )
-        .output(receipt::<K>("bulk_edit", &[7, 9])),
+        .output(json!([provider(Some(7)), provider(Some(9))])),
         row::<BulkDelete<K>>(
             move || delete_params,
             vec![call(Method::DELETE, K::ROUTES.bulk, path::<K>("/bulk")).body(sent(&delete))],
@@ -766,7 +762,7 @@ fn kind_keyed_bulk_rows<K: BulkWire>() -> Vec<Row> {
                     .respond(&json!([provider(Some(7)), provider(Some(9))])),
             ],
         )
-        .output(receipt::<K>("bulk_edit", &[7, 9])),
+        .output(json!([provider(Some(7)), provider(Some(9))])),
         row::<BulkDeleteProviders>(
             move || delete_params,
             vec![call(Method::DELETE, K::ROUTES.bulk, path::<K>("/bulk")).body(sent(&delete))],
@@ -1041,9 +1037,7 @@ fn command_rows() -> Vec<Row> {
                     .respond(&json!({"id": 42, "name": "Backup", "status": "queued"})),
             ],
         )
-        .output(
-            json!({"operation": "commands_run", "commandIds": [42], "count": 1, "queued": true}),
-        ),
+        .output(json!({"id": 42, "name": "Backup", "status": "queued"})),
     ];
     for (command, body) in [
         (AllowedCommand::CheckHealth, json!({"name": "CheckHealth"})),
@@ -1074,7 +1068,7 @@ fn command_rows() -> Vec<Row> {
                         .respond(&json!({"id": 42, "name": name, "status": "queued"})),
                 ],
             )
-            .at("/commandIds", json!([42])),
+            .at("/id", json!(42)),
         );
     }
     rows.push(

@@ -2,7 +2,6 @@
 source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
-operation,command_ids,count,queued
-commands_run,12,1,true
+id,name,status,queued,started,ended,message
+12,CheckHealth,completed,2026-07-15T19:20:30Z,2026-07-15T19:20:31Z,2026-07-15T19:20:35Z,Completed
 ---END---
-prowlarr: queued; check with prowlarr commands get 12

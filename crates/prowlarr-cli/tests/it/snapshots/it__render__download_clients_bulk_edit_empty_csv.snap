@@ -2,6 +2,5 @@
 source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
-operation,download_client_ids,count,queued
-download_clients_bulk_edit,2;3,2,false
+id,name,implementation,protocol,enable,priority
 ---END---

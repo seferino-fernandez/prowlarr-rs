@@ -147,7 +147,7 @@ fn bulk_arguments<F: BulkFixture>() {
     let update = F::bulk_update();
     let update_args =
         serde_json::from_value(with_kind::<F>(json!({"body": update}))).expect("bulk edit decodes");
-    let (bulk_update, ()) =
+    let (bulk_update, _) =
         BulkEditProviders::params(update_args).unwrap_or_else(|_| panic!("bulk edit"));
     assert_eq!(wire(&bulk_update), update, "bulk edit body");
     let delete = json!({"ids": [8, 6], "tags": [4]});
@@ -516,16 +516,28 @@ async fn bulk_tools<F: BulkFixture>() {
     ]);
     Mock::given(Method::PUT, format!("/api/v1/{}/bulk", F::PATH))
         .respond_with(Reply::new(202).json(resources.clone()))
-        .expect(1)
+        .expect(2)
         .mount(&server);
     Mock::given(Method::DELETE, format!("/api/v1/{}/bulk", F::PATH))
         .respond_with(Reply::new(200))
         .expect(1)
         .mount(&server);
     let tools = tools_for(&server);
+    let summaries = structured(
+        call_tool(
+            &tools,
+            BULK_EDIT,
+            with_kind::<F>(json!({"body": update.clone()})),
+        )
+        .await,
+    );
+    assert_eq!(summaries["count"], 2);
+    assert_eq!(summaries["items"][0]["name"], "Bulk first");
+    assert_eq!(summaries["items"][0].get("fields"), None);
+    let full = with_kind::<F>(json!({"body": update, "verbose": true}));
     assert_eq!(
-        structured(call_tool(&tools, BULK_EDIT, with_kind::<F>(json!({"body": update}))).await),
-        receipt::<F>("bulk_edit", &[9, 7])
+        structured(call_tool(&tools, BULK_EDIT, full).await),
+        json!({"items": resources, "count": 2})
     );
     assert_eq!(
         structured(

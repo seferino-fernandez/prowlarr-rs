@@ -117,7 +117,8 @@ prowlarr -o csv status
 No format masks anything: API keys, passwords and download links are printed as
 Prowlarr returned them. Logs and error messages on stderr do mask them.
 
-A write that returns no resource prints a receipt: `Operation`,
+A write prints what Prowlarr answered. A delete, which Prowlarr answers without a
+resource, prints a receipt: `Operation`,
 `<Noun> IDs`, `Count` and `Queued` in a table; `operation,<noun>_ids,count,queued`
 in CSV, with ids joined by `;`; and
 `{"operation", "<noun>Ids", "count", "queued"}` in JSON.
@@ -141,7 +142,7 @@ piped.
 
 Code 3 covers invalid provider tests, failed application sync checks, and waited-for
 commands that finish without `completed`. Code 4 covers `commands run` without
-`--wait`, timeouts, missing command status, and status-read errors after queuing. Check the queued command's status
+`--wait` when the command has not finished, timeouts, missing command status, and status-read errors after queuing. Check the queued command's status
 before retrying. Malformed JSON bodies and core input validation errors use code 1.
 
 ## Configuration

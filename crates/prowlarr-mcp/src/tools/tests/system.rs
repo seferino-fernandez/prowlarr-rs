@@ -60,11 +60,11 @@ mod tests {
 
         assert_eq!(
             structured(call_tool(&tools, "prowlarr_restart_system", json!({})).await),
-            json!({ "operation": "system_restart", "systemIds": [], "count": 0, "queued": false })
+            json!({ "restarting": true })
         );
         assert_eq!(
             structured(call_tool(&tools, "prowlarr_shutdown_system", json!({})).await),
-            json!({ "operation": "system_shutdown", "systemIds": [], "count": 0, "queued": false })
+            json!({ "shuttingDown": true })
         );
     }
 

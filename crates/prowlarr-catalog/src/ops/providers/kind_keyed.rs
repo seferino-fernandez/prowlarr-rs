@@ -534,19 +534,19 @@ pub struct BulkEditProviders;
 
 impl Operation for BulkEditProviders {
     type Params = AnyBulk;
-    type Output = Receipt;
+    type Output = Vec<AnyProvider>;
     const SPEC: Spec = kind_spec!(
         id: "providers_bulk_edit",
         title: "Bulk update Prowlarr providers",
         policy: Policy::CLOSED_UPDATE,
         name: "prowlarr_bulk_edit_providers",
-        description: "Update the providers of one kind selected by one complete bulk `body` (`IndexerBulk`, `ApplicationBulk` or `DownloadClientBulk`).",
+        description: "Update the providers of one kind selected by one complete bulk `body` (`IndexerBulk`, `ApplicationBulk` or `DownloadClientBulk`); returns the updated providers as compact summaries, or as full resources with `verbose`.",
         kinds: BulkProviderKind,
         covers: [BulkUpdate<Indexer>, BulkUpdate<Application>, BulkUpdate<DownloadClient>],
     );
 
-    async fn call(client: &ProwlarrClient, body: AnyBulk) -> prowlarr_core::Result<Receipt> {
-        by_bulk!(body, K, body => BulkUpdate::<K>::call(client, body).await)
+    async fn call(client: &ProwlarrClient, body: AnyBulk) -> prowlarr_core::Result<Self::Output> {
+        by_bulk!(body, K, body => Ok(resources(BulkUpdate::<K>::call(client, body).await?)))
     }
 }
 

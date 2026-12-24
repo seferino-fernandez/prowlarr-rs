@@ -23,7 +23,11 @@ fn rendered(output: &Output, format: OutputFormat) -> String {
 }
 
 fn output(value: &Value, view: View) -> Output {
-    Output::new(value.clone(), view)
+    Output {
+        data: value.clone(),
+        view,
+        outcome: Outcome::Success,
+    }
 }
 
 const NAME_COLUMN: View = View::Columns {
@@ -227,8 +231,8 @@ fn a_detail_card_flattens_nested_values_into_field_rows() {
 
 #[test]
 fn a_receipt_renders_in_every_format() {
-    let receipt = Output::new(
-        serde_json::to_value(Receipt::new(
+    let receipt = output(
+        &serde_json::to_value(Receipt::new(
             "download_clients_bulk_delete",
             "downloadClient",
             vec![7, 9],
@@ -252,25 +256,6 @@ fn a_receipt_renders_in_every_format() {
     assert_eq!(
         rendered(&receipt, OutputFormat::Json),
         "{\n  \"operation\": \"download_clients_bulk_delete\",\n  \"downloadClientIds\": [\n    7,\n    9\n  ],\n  \"count\": 2,\n  \"queued\": false\n}\n"
-    );
-    assert_eq!(receipt.outcome, Outcome::Success);
-}
-
-#[test]
-fn a_queued_receipt_is_pending_with_a_follow_up() {
-    let receipt = Output::new(
-        serde_json::to_value(Receipt::queued("commands_run", "command", vec![42]))
-            .expect("receipt serializes"),
-        View::Receipt,
-    );
-
-    assert_eq!(
-        rendered(&receipt, OutputFormat::Csv),
-        "operation,command_ids,count,queued\ncommands_run,42,1,true\n"
-    );
-    assert_eq!(
-        receipt.outcome,
-        Outcome::Pending("queued; check with prowlarr commands get 42".to_owned())
     );
 }
 

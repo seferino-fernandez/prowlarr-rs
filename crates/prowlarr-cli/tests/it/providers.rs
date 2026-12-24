@@ -490,7 +490,7 @@ fn providers_reject_malformed_bodies_before_any_request_without_echoing_them() {
 }
 
 #[test]
-fn bulk_providers_use_exact_routes_and_return_receipts() {
+fn bulk_providers_use_exact_routes_and_print_the_answer() {
     for kind in KINDS {
         let server = Prowlarr::new();
         if !kind.bulk {
@@ -508,11 +508,14 @@ fn bulk_providers_use_exact_routes_and_return_receipts() {
         let file = json_file(&body);
         for (verb, http_method) in [("bulk-edit", Method::PUT), ("bulk-delete", Method::DELETE)] {
             let mock = server.on(http_method, &route(kind, "/bulk"));
-            if verb == "bulk-edit" {
-                mock.json(200, &json!([(kind.body)(7)])).expect(1);
+            let expected = if verb == "bulk-edit" {
+                let updated = json!([(kind.body)(7), (kind.body)(8)]);
+                mock.json(202, &updated).expect(1);
+                updated
             } else {
-                mock.empty(204).expect(1);
-            }
+                mock.empty(200).expect(1);
+                receipt(kind, verb, &[7, 8])
+            };
             let assertion = server
                 .command()
                 .args(["--output", "json", kind.command, verb, file_path(&file)])
@@ -520,7 +523,7 @@ fn bulk_providers_use_exact_routes_and_return_receipts() {
                 .success();
             let output: Value =
                 serde_json::from_slice(&assertion.get_output().stdout).expect("JSON output");
-            assert_eq!(output, receipt(kind, verb, &[7, 8]));
+            assert_eq!(output, expected);
         }
     }
 }

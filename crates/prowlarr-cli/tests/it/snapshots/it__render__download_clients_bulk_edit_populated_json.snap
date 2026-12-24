@@ -2,13 +2,54 @@
 source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
-{
-  "operation": "download_clients_bulk_edit",
-  "downloadClientIds": [
-    2,
-    3
-  ],
-  "count": 2,
-  "queued": false
-}
+[
+  {
+    "configContract": "QBittorrentSettings",
+    "enable": true,
+    "fields": [
+      {
+        "name": "host",
+        "privacy": "normal",
+        "value": "localhost"
+      },
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "secret-value"
+      }
+    ],
+    "id": 2,
+    "implementation": "QBittorrent",
+    "implementationName": "QBittorrent",
+    "name": "QBittorrent 2",
+    "priority": 25,
+    "tags": [
+      1
+    ]
+  },
+  {
+    "configContract": "QBittorrentSettings",
+    "enable": true,
+    "fields": [
+      {
+        "name": "host",
+        "privacy": "normal",
+        "value": "localhost"
+      },
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "secret-value"
+      }
+    ],
+    "id": 3,
+    "implementation": "QBittorrent",
+    "implementationName": "QBittorrent",
+    "name": "QBittorrent 2",
+    "priority": 25,
+    "tags": [
+      1
+    ]
+  }
+]
 ---END---

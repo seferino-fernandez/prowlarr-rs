@@ -691,6 +691,27 @@ fn command_run_waits_only_when_asked_and_rejects_misplaced_force_sync() {
     let backup = commands::Run::params(&queued, &mut std::io::empty()).expect("converts");
     assert_eq!(backup.command, AllowedCommand::Backup);
     assert_eq!(backup.wait, None);
+    for (command, expected) in [
+        (
+            json!({"id": 3, "status": "queued"}),
+            Outcome::Pending("queued; check with prowlarr commands get 3".to_string()),
+        ),
+        (
+            json!({"id": 3}),
+            Outcome::Pending("no status; check with prowlarr commands get 3".to_string()),
+        ),
+        (json!({"id": 3, "status": "completed"}), Outcome::Success),
+        (
+            json!({"id": 3, "status": "failed"}),
+            Outcome::Failed("command failed".to_string()),
+        ),
+    ] {
+        assert_eq!(
+            commands::Run::outcome(&queued, &command),
+            expected,
+            "{command}"
+        );
+    }
     assert_eq!(commands::Run::check(&queued), Ok(()));
 
     let waited = args::<commands::Run>(&[

@@ -2,7 +2,7 @@
 source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
-operation,command_ids,count,queued
-commands_run,,0,true
+id,name,status,queued,started,ended,message
+,,,,,,
 ---END---
-prowlarr: queued; check with prowlarr commands get
+prowlarr: no status

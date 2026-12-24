@@ -3,9 +3,6 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
 ---
 {
-  "operation": "system_restart",
-  "systemIds": [],
-  "count": 0,
-  "queued": false
+  "restarting": true
 }
 ---END---

@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::card::write_card;
 use super::cell::{Mode, snake_case};
-use super::receipt::{self, write_receipt};
+use super::receipt::write_receipt;
 use super::table::{TableStyle, write_table};
 use super::{Outcome, OutputFormat, View, csv};
 
@@ -19,23 +19,6 @@ pub(crate) struct Output {
     pub view: View,
     /// Status reported after emitting the data.
     pub outcome: Outcome,
-}
-
-impl Output {
-    /// Pairs `data` with its view. A queued receipt is pending; anything else
-    /// succeeded.
-    pub(crate) fn new(data: Value, view: View) -> Self {
-        let outcome = if matches!(view, View::Receipt) {
-            receipt::outcome(&data)
-        } else {
-            Outcome::Success
-        };
-        Self {
-            data,
-            view,
-            outcome,
-        }
-    }
 }
 
 /// Writes a result once, deriving all cells from its JSON representation.
