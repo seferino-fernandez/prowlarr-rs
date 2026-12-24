@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use serde_json::Value;
 
 use super::cell::{Mode, snake_case};
-use super::table::{TableWidth, write_table};
+use super::table::{TableStyle, write_table};
 use super::{Outcome, OutputFormat, csv};
 
 /// The receipt's fields, read back from its JSON.
@@ -43,7 +43,7 @@ impl<'a> Fields<'a> {
 pub(super) fn write_receipt(
     out: &mut impl Write,
     format: OutputFormat,
-    width: TableWidth,
+    style: TableStyle,
     value: &Value,
 ) -> io::Result<()> {
     let fields = Fields::read(value);
@@ -84,7 +84,7 @@ pub(super) fn write_receipt(
                 out,
                 &["Operation", &ids_header, "Count", "Queued"],
                 vec![row],
-                width,
+                style,
             )
         }
     }
