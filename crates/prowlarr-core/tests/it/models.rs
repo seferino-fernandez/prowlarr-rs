@@ -736,6 +736,20 @@ fn bulk_ids_are_always_sent() {
 }
 
 #[test]
+fn decimals_keep_every_digit() {
+    for wire in [
+        r#"{"ageHours":103.20024332133333}"#,
+        r#"{"ageMinutes":1812.0145921716667}"#,
+        r#"{"ageHours":2,"ageMinutes":120}"#,
+        r#"{"ageHours":0}"#,
+        r#"{"ageHours":-1.5}"#,
+    ] {
+        let release: Release = serde_json::from_str(wire).unwrap();
+        assert_eq!(serde_json::to_string(&release).unwrap(), wire);
+    }
+}
+
+#[test]
 fn model_ids_read_zero_as_none() {
     let unsaved: Indexer = serde_json::from_value(json!({"id": 0})).unwrap();
     assert_eq!(unsaved.id, None);

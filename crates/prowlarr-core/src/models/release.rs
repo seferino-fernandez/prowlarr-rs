@@ -3,7 +3,7 @@
 //! Nullable properties treat missing values and JSON `null` alike.
 
 use crate::models;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 #[serde_with::skip_serializing_none]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -21,8 +21,10 @@ pub struct Release {
     /// Whole age of the release in days.
     pub age: Option<i32>,
     /// Age of the release in hours.
+    #[serde(default, serialize_with = "serialize_decimal")]
     pub age_hours: Option<f64>,
     /// Age of the release in minutes.
+    #[serde(default, serialize_with = "serialize_decimal")]
     pub age_minutes: Option<f64>,
     /// Download size in bytes.
     pub size: Option<i64>,
@@ -81,4 +83,19 @@ pub struct Release {
     /// Download client selected for this release.
     #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
     pub download_client_id: Option<models::DownloadClientId>,
+}
+
+/// Writes a decimal as Prowlarr does: a whole number has no `.0`.
+#[expect(clippy::ref_option, reason = "serde passes a reference to the field")]
+fn serialize_decimal<S: Serializer>(value: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
+    /// Every whole number up to this one converts to an integer exactly.
+    const MAX_EXACT: f64 = 9_007_199_254_740_992.0;
+
+    match value {
+        #[expect(clippy::cast_possible_truncation, reason = "the guard keeps it exact")]
+        Some(whole) if whole.fract() == 0.0 && whole.abs() <= MAX_EXACT => {
+            serializer.serialize_i64(*whole as i64)
+        }
+        _ => value.serialize(serializer),
+    }
 }
