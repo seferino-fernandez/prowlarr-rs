@@ -320,6 +320,71 @@ async fn unknown_error_bodies_are_bounded_and_credentials_are_redacted() {
     assert!(message.len() <= 8_300, "body was not bounded");
 }
 
+/// Failed provider tests arrive as an HTTP 400 longer than the error cap when
+/// many providers fail.
+#[tokio::test]
+async fn failed_provider_tests_are_read_past_the_error_cap() {
+    let server = MockServer::start().await;
+    let failure = serde_json::json!({
+        "propertyName": "Host",
+        "errorMessage": "Unable to connect to the download client",
+        "severity": "error"
+    });
+    let failures = vec![failure; 200];
+    let results: Vec<_> = (1..=200)
+        .map(|id| serde_json::json!({"id": id, "isValid": false, "validationFailures": [failures[0]]}))
+        .collect();
+    assert!(serde_json::to_vec(&failures).unwrap().len() > 8 * 1024);
+    for (route, body) in [
+        ("/api/v1/downloadclient/test", serde_json::json!(failures)),
+        ("/api/v1/downloadclient/testall", serde_json::json!(results)),
+    ] {
+        Mock::given(method("POST"))
+            .and(path(route))
+            .respond_with(ResponseTemplate::new(400).set_body_json(body))
+            .mount(&server)
+            .await;
+    }
+    let client = client_for_server(&server.uri()).unwrap();
+    let clients = client.download_clients();
+
+    let tested = clients
+        .test(&DownloadClient::default(), ForceTest::No)
+        .await
+        .unwrap();
+    assert_eq!(tested.failures.len(), 200);
+
+    let all = clients.test_all().await.unwrap();
+    assert_eq!(all.len(), 200);
+    assert!(all.iter().all(|result| !result.is_valid));
+}
+
+/// Prowlarr answers a test it cannot run with an HTTP 400 error object, which
+/// is an error and not a test result.
+#[tokio::test]
+async fn an_http_400_error_object_from_a_provider_test_is_an_api_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(400)
+                .set_body_json(serde_json::json!({"message": "Invalid provider"})),
+        )
+        .mount(&server)
+        .await;
+    let client = client_for_server(&server.uri()).unwrap();
+    let clients = client.download_clients();
+
+    for error in [
+        clients
+            .test(&DownloadClient::default(), ForceTest::No)
+            .await
+            .unwrap_err(),
+        clients.test_all().await.unwrap_err(),
+    ] {
+        assert_eq!(error.to_string(), "API error (400): Invalid provider");
+    }
+}
+
 #[tokio::test]
 async fn truncated_structured_error_fails_closed_without_provider_secrets() {
     let server = MockServer::start().await;

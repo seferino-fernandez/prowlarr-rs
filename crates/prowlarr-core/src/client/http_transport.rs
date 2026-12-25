@@ -77,6 +77,7 @@ impl HttpTransport {
             TimeoutKind::Connect | TimeoutKind::Request => self.timeout,
         };
         let kind = request.timeout;
+        let result_on_400 = request.result_on_400;
         let mut builder = self
             .http
             .request(request.method.clone(), self.url(&request))
@@ -112,7 +113,9 @@ impl HttpTransport {
                 Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
             })
             .collect();
-        let body = if status.is_success() {
+        let has_result =
+            status.is_success() || (result_on_400 && status == reqwest::StatusCode::BAD_REQUEST);
+        let body = if has_result {
             response
                 .bytes()
                 .await

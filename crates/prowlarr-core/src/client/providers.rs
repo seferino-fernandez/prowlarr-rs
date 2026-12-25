@@ -239,7 +239,7 @@ impl<R: ProviderResource> Resources<'_, R> {
         self.client
             .call(
                 Method::POST,
-                Route::fixed(R::TEST_ROUTE),
+                Route::fixed(R::TEST_ROUTE).result_on_400(),
                 &[("forceTest", bool::from(force).to_string())],
                 RequestBody::json(body),
             )
@@ -271,7 +271,7 @@ impl<R: ProviderResource> Resources<'_, R> {
         self.client
             .call(
                 Method::POST,
-                Route::fixed(R::TEST_ALL_ROUTE),
+                Route::fixed(R::TEST_ALL_ROUTE).result_on_400(),
                 &[],
                 RequestBody::None,
             )
