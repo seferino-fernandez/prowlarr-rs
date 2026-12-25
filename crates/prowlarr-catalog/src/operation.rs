@@ -53,10 +53,13 @@ pub(crate) fn describe_action(title: &str, target: Option<&str>) -> String {
     action
 }
 
-/// Joins ids for [`Operation::target`].
+/// Joins ids for [`Operation::target`], and says so when there are none, which
+/// would otherwise read as all of them.
 pub(crate) fn id_list(ids: impl IntoIterator<Item = impl std::fmt::Display>) -> String {
-    ids.into_iter()
-        .map(|id| id.to_string())
-        .collect::<Vec<_>>()
-        .join(", ")
+    let ids: Vec<String> = ids.into_iter().map(|id| id.to_string()).collect();
+    if ids.is_empty() {
+        "(no ids given)".to_string()
+    } else {
+        ids.join(", ")
+    }
 }
