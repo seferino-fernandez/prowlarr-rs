@@ -2,8 +2,11 @@
 
 use serde::ser::{Serialize, SerializeMap, Serializer};
 
-/// What a delete did: the operation and the ids it targeted. Prowlarr answers a
-/// delete without a resource, so there is nothing of its own to return.
+/// What a delete asked for: the operation and the ids it targeted.
+///
+/// Prowlarr answers a delete without a resource, so there is nothing of its own
+/// to return. It also accepts the id of a provider that does not exist, so a
+/// listed id did not necessarily exist.
 ///
 /// Serializes as `{"operation": "...", "<noun>Ids": [...], "count": n,
 /// "queued": false}`, for example
