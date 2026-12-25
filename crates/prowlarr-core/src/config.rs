@@ -17,11 +17,12 @@
 use crate::Result;
 use crate::base_url::BaseUrl;
 use crate::client::{DEFAULT_TIMEOUT, DEFAULT_TRANSFER_TIMEOUT};
-use crate::env::{Env, SystemEnv, env_non_empty, env_non_empty_u64};
+use crate::env::{Env, SystemEnv, env_non_empty, invalid};
 use crate::error::{ConfigError, Error};
 use crate::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IntoDeserializer};
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -31,6 +32,9 @@ const ENV_TRANSFER_TIMEOUT_SECS: &str = "PROWLARR_HTTP_TRANSFER_TIMEOUT_SECS";
 const ENV_API_KEY: &str = "PROWLARR_API_KEY";
 const ENV_API_KEY_FILE: &str = "PROWLARR_API_KEY_FILE";
 const TOML_API_KEY_FILE: &str = "api_key_file";
+
+/// Describes the values a timeout variable accepts.
+const EXPECTED_SECONDS: &str = "a whole number of seconds, 1 or more";
 
 /// Configures authentication, logging, and HTTP behavior for the API client.
 #[derive(Debug, Clone)]
@@ -137,8 +141,8 @@ struct LogFile {
 
 #[derive(Debug, Default, Deserialize)]
 struct HttpFile {
-    timeout_secs: Option<u64>,
-    transfer_timeout_secs: Option<u64>,
+    timeout_secs: Option<NonZeroU64>,
+    transfer_timeout_secs: Option<NonZeroU64>,
 }
 
 /// Extension type for loaders that read no tables beyond core's own.
@@ -313,7 +317,7 @@ impl Config {
     where
         X: DeserializeOwned + Default,
     {
-        Self::load_from(Self::config_source(path, env), overrides, env, read)
+        Self::load_from(Self::config_source(path, env)?, overrides, env, read)
     }
 
     /// Builds the configuration from `source`, reading it through `read`.
@@ -330,7 +334,7 @@ impl Config {
 
         let base_url = if let Some(raw) = &overrides.base_url {
             BaseUrl::parse(raw).map_err(Error::Config)?
-        } else if let Some(raw) = env_non_empty(env, ENV_BASE_URL) {
+        } else if let Some(raw) = env_non_empty(env, ENV_BASE_URL).map_err(Error::Config)? {
             BaseUrl::parse(&raw).map_err(|reason| {
                 Error::Config(ConfigError::InvalidEnvBaseUrl {
                     var: ENV_BASE_URL,
@@ -349,10 +353,10 @@ impl Config {
         };
         config.log.level = file.log.level;
         if let Some(v) = file.http.timeout_secs {
-            config.http.timeout = Duration::from_secs(v);
+            config.http.timeout = Duration::from_secs(v.get());
         }
         if let Some(v) = file.http.transfer_timeout_secs {
-            config.http.transfer_timeout = Duration::from_secs(v);
+            config.http.transfer_timeout = Duration::from_secs(v.get());
         }
 
         config.api_key = Self::resolve_api_key(
@@ -362,14 +366,14 @@ impl Config {
             env,
         )?;
 
-        if let Some(v) = env_non_empty(env, "PROWLARR_LOG_LEVEL") {
+        if let Some(v) = env_non_empty(env, "PROWLARR_LOG_LEVEL").map_err(Error::Config)? {
             config.log.level = Some(v);
         }
-        if let Some(v) = env_non_empty_u64(env, ENV_TIMEOUT_SECS).map_err(Error::Config)? {
-            config.http.timeout = Duration::from_secs(v);
+        if let Some(v) = env_seconds(env, ENV_TIMEOUT_SECS)? {
+            config.http.timeout = v;
         }
-        if let Some(v) = env_non_empty_u64(env, ENV_TRANSFER_TIMEOUT_SECS).map_err(Error::Config)? {
-            config.http.transfer_timeout = Duration::from_secs(v);
+        if let Some(v) = env_seconds(env, ENV_TRANSFER_TIMEOUT_SECS)? {
+            config.http.transfer_timeout = v;
         }
 
         Ok((config, extension))
@@ -386,15 +390,15 @@ impl Config {
         if let Some(key) = override_value {
             return non_blank(key.clone()).map(Some);
         }
-        if let Some(v) = env_non_empty(env, ENV_API_KEY) {
-            return Ok(Some(SecretString::from(v)));
+        if let Some(v) = env_non_empty(env, ENV_API_KEY).map_err(Error::Config)? {
+            return non_blank(SecretString::from(v)).map(Some);
         }
-        if let Some(p) = env_non_empty(env, ENV_API_KEY_FILE) {
+        if let Some(p) = env_non_empty(env, ENV_API_KEY_FILE).map_err(Error::Config)? {
             return read_secret_file(ENV_API_KEY_FILE, &p).map(Some);
         }
         match (file_value, file_path) {
             (Some(_), Some(_)) => Err(Error::Config(ConfigError::ApiKeySourceConflict)),
-            (Some(v), None) => Ok(Some(SecretString::from(v))),
+            (Some(v), None) => non_blank(SecretString::from(v)).map(Some),
             (None, Some(p)) => read_secret_file(TOML_API_KEY_FILE, &p).map(Some),
             (None, None) => Ok(None),
         }
@@ -407,6 +411,10 @@ impl Config {
     /// exists, otherwise `~/.config/prowlarr/config.toml`. Returns `None` only
     /// when no explicit path is supplied and neither directory is known.
     ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Config`] when `PROWLARR_CONFIG` cannot be read as text.
+    ///
     /// # Examples
     ///
     /// ```
@@ -416,26 +424,42 @@ impl Config {
     ///
     /// let env = MapEnv::new().with("PROWLARR_CONFIG", "/run/prowlarr.toml");
     /// assert_eq!(
-    ///     Config::resolve_config_path(None, &env).as_deref(),
+    ///     Config::resolve_config_path(None, &env)?.as_deref(),
     ///     Some(Path::new("/run/prowlarr.toml"))
     /// );
+    /// # Ok::<(), prowlarr_core::Error>(())
     /// ```
-    pub fn resolve_config_path(path: Option<&Path>, env: &impl Env) -> Option<PathBuf> {
-        Self::config_source(path, env).map(|source| match source {
+    pub fn resolve_config_path(path: Option<&Path>, env: &impl Env) -> Result<Option<PathBuf>> {
+        let source = Self::config_source(path, env)?;
+        Ok(source.map(|source| match source {
             ConfigSource::Explicit(p) | ConfigSource::Default(p) => p,
-        })
+        }))
     }
 
     /// Resolves the configuration path and records whether it was given explicitly.
-    fn config_source(path: Option<&Path>, env: &impl Env) -> Option<ConfigSource> {
+    fn config_source(path: Option<&Path>, env: &impl Env) -> Result<Option<ConfigSource>> {
         if let Some(p) = path {
-            return Some(ConfigSource::Explicit(p.to_path_buf()));
+            return Ok(Some(ConfigSource::Explicit(p.to_path_buf())));
         }
-        if let Some(p) = env_non_empty(env, "PROWLARR_CONFIG") {
-            return Some(ConfigSource::Explicit(PathBuf::from(p)));
+        if let Some(p) = env_non_empty(env, "PROWLARR_CONFIG").map_err(Error::Config)? {
+            return Ok(Some(ConfigSource::Explicit(PathBuf::from(p))));
         }
-        default_config_path(dirs::config_dir(), dirs::home_dir()).map(ConfigSource::Default)
+        Ok(default_config_path(dirs::config_dir(), dirs::home_dir()).map(ConfigSource::Default))
     }
+}
+
+/// Returns the timeout in `key`, if set. Zero is refused, because it would
+/// time out every request.
+fn env_seconds(env: &impl Env, key: &str) -> Result<Option<Duration>> {
+    env_non_empty(env, key)
+        .map_err(Error::Config)?
+        .map(|value| {
+            value
+                .parse::<NonZeroU64>()
+                .map(|seconds| Duration::from_secs(seconds.get()))
+                .map_err(|_parse_error| Error::Config(invalid(key, EXPECTED_SECONDS)))
+        })
+        .transpose()
 }
 
 /// Chooses the default configuration file from the platform and home directories.
@@ -1140,13 +1164,48 @@ mod tests {
             "PROWLARR_HTTP_TIMEOUT_SECS",
             "PROWLARR_HTTP_TRANSFER_TIMEOUT_SECS",
         ] {
-            for value in ["abc", "3O", "-1", "1.5"] {
+            for value in ["abc", "3O", "-1", "1.5", "0"] {
                 let env = MapEnv::new().with(name, value);
                 let err = load_without_file(&ConfigOverrides::default(), &env).unwrap_err();
                 assert_invalid_env(&err, name);
-                assert!(err.to_string().contains(crate::env::EXPECTED_U64), "{err}");
-                assert!(!err.to_string().contains(value), "echoed the value: {err}");
+                assert_eq!(
+                    err.to_string(),
+                    format!("configuration error: invalid {name}: expected {EXPECTED_SECONDS}")
+                );
             }
+        }
+    }
+
+    #[test]
+    fn a_zero_timeout_in_the_file_is_a_located_error() {
+        for key in ["timeout_secs", "transfer_timeout_secs"] {
+            let err = load_file(
+                &format!("[http]\n{key} = 0\n"),
+                &ConfigOverrides::default(),
+                &MapEnv::new(),
+            )
+            .unwrap_err();
+            let text = err.to_string();
+            assert!(text.contains("line 2, "), "{text}");
+            assert!(text.ends_with("expected a nonzero u64"), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_blank_key_from_env_or_file_is_empty_api_key() {
+        let env = MapEnv::new().with(ENV_API_KEY, "  ");
+        let from_env = load_without_file(&ConfigOverrides::default(), &env).unwrap_err();
+        let from_file = load_file(
+            "api_key = \"\"\n",
+            &ConfigOverrides::default(),
+            &MapEnv::new(),
+        )
+        .unwrap_err();
+        for err in [from_env, from_file] {
+            assert!(
+                matches!(err, Error::Config(ConfigError::EmptyApiKey)),
+                "unexpected error: {err:?}"
+            );
         }
     }
 

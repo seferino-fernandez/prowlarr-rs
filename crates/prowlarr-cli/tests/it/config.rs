@@ -42,7 +42,7 @@ fn malformed_timeout_env_fails_with_a_typed_error() {
     assert_eq!(
         stderr,
         "prowlarr: configuration error: invalid PROWLARR_HTTP_TIMEOUT_SECS: \
-         expected a non-negative whole number\n"
+         expected a whole number of seconds, 1 or more\n"
     );
 }
 

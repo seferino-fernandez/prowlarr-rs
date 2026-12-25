@@ -149,7 +149,7 @@ fn apply_mcp_env(mcp: &mut McpConfig, env: &impl Env) -> Result<(), ConfigError>
     if let Some(val) = env_non_empty_bool(env, ENV_MCP_READ_ONLY)? {
         mcp.read_only = val;
     }
-    if let Some(val) = env_non_empty(env, ENV_MCP_CONFIRM_DESTRUCTIVE) {
+    if let Some(val) = env_non_empty(env, ENV_MCP_CONFIRM_DESTRUCTIVE)? {
         mcp.confirm_destructive =
             ConfirmDestructive::from_env(&val).ok_or_else(|| ConfigError::InvalidEnv {
                 var: ENV_MCP_CONFIRM_DESTRUCTIVE.to_string(),

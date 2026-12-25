@@ -266,8 +266,8 @@ The config file defaults to `~/.config/prowlarr/config.toml` (override with
 | `api_key`                    | `PROWLARR_API_KEY`                    | none                    |
 | `api_key_file`               | `PROWLARR_API_KEY_FILE`               | none                    |
 | `log.level`                  | `PROWLARR_LOG_LEVEL`                  | see [Logging](#logging) |
-| `http.timeout_secs`          | `PROWLARR_HTTP_TIMEOUT_SECS`          | `30`                    |
-| `http.transfer_timeout_secs` | `PROWLARR_HTTP_TRANSFER_TIMEOUT_SECS` | `300`                   |
+| `http.timeout_secs`          | `PROWLARR_HTTP_TIMEOUT_SECS`          | `30`, at least `1`      |
+| `http.transfer_timeout_secs` | `PROWLARR_HTTP_TRANSFER_TIMEOUT_SECS` | `300`, at least `1`     |
 | `mcp.read_only`              | `PROWLARR_MCP_READ_ONLY`              | `false`                 |
 | `mcp.confirm_destructive`    | `PROWLARR_MCP_CONFIRM_DESTRUCTIVE`    | `auto`                  |
 | `mcp.max_response_bytes`     | `PROWLARR_MCP_MAX_RESPONSE_BYTES`     | `65536` (64 KiB)        |
