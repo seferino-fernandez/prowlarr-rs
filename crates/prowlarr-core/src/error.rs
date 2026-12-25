@@ -297,6 +297,43 @@ impl Error {
         }
     }
 
+    /// Returns Prowlarr's reason for refusing the request as it was sent: the
+    /// message of an HTTP 400, 409 or 422.
+    ///
+    /// Like [`ApiError::message`], it is redacted and bounded to 8 KiB. Any
+    /// other status is `None`: its message describes a fault in Prowlarr or a
+    /// proxy, which can hold a stack trace or a web page.
+    ///
+    /// [`Error::public_message`] leaves this reason out.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use prowlarr_core::Error;
+    ///
+    /// assert_eq!(Error::Authentication.rejection_reason(), None);
+    /// ```
+    #[must_use]
+    pub fn rejection_reason(&self) -> Option<&str> {
+        match self {
+            Self::Api(api) if matches!(api.status, 400 | 409 | 422) => Some(api.message()),
+            Self::Api(_)
+            | Self::InvalidInput { .. }
+            | Self::CommandQueued { .. }
+            | Self::Http(_)
+            | Self::Timeout { .. }
+            | Self::Redirected { .. }
+            | Self::Authentication
+            | Self::Forbidden
+            | Self::NotFound { .. }
+            | Self::RateLimited { .. }
+            | Self::Deserialization { .. }
+            | Self::Config(_)
+            | Self::Io(_)
+            | Self::MissingApiKey => None,
+        }
+    }
+
     /// Returns a message that is safe to show to a CLI user or an MCP client.
     ///
     /// The message never contains a URL or a response body. Upstream API

@@ -47,7 +47,11 @@ impl CliError {
 
 impl From<Error> for CliError {
     fn from(error: Error) -> Self {
-        let message = error.public_message().into_owned();
+        let mut message = error.public_message().into_owned();
+        if let Some(reason) = error.rejection_reason() {
+            message.push_str(": ");
+            message.push_str(reason);
+        }
         if let Error::CommandQueued { id, .. } = error {
             Self::Pending(format!("{message}; check with prowlarr commands get {id}"))
         } else if error.outcome_unknown() {

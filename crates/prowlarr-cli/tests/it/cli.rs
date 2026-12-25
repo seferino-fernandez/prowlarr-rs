@@ -1295,6 +1295,45 @@ fn applications_sync_check_fails_when_test_all_does() {
         );
 }
 
+#[test]
+fn a_refused_request_says_why_with_secrets_masked() {
+    for (status, expected) in [
+        (
+            400,
+            "with status 400: Name: 'test key' is taken, not ********\n",
+        ),
+        (
+            409,
+            "with status 409: Name: 'test key' is taken, not ********\n",
+        ),
+        (
+            422,
+            "with status 422: Name: 'test key' is taken, not ********\n",
+        ),
+        (500, "with status 500\n"),
+    ] {
+        let server = Prowlarr::new();
+        server
+            .on(Method::POST, "/api/v1/appprofile")
+            .json(
+                status,
+                &serde_json::json!([{
+                    "propertyName": "Name",
+                    "errorMessage": "'test key' is taken, not test-key"
+                }]),
+            )
+            .expect(1);
+
+        server
+            .command()
+            .args(["app-profiles", "create", "-"])
+            .write_stdin(r#"{"name": "test key"}"#)
+            .assert()
+            .code(1)
+            .stderr(ends_with(expected));
+    }
+}
+
 fn history_record(id: i32, event_type: &str, successful: bool) -> serde_json::Value {
     serde_json::json!({
         "id": id,
