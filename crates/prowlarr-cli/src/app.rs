@@ -275,14 +275,25 @@ where
         confirm(&confirmation, yes, &mut stdin, err)?;
     }
 
+    let result = block_on(prepared.run(&client))??;
+    let style = out.style;
+    emit(out, output, style, &result)?;
+    Ok(result.outcome)
+}
+
+/// Runs `future` to its end on a runtime of its own.
+///
+/// Work left on the runtime's blocking threads is not waited for. A DNS lookup
+/// is such work: it cannot be interrupted, so after a connect timeout it would
+/// hold the process for as long as the system resolver keeps trying.
+fn block_on<F: Future>(future: F) -> Result<F::Output, CliError> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| CliError::Runtime(format!("starting the async runtime: {error}")))?;
-    let result = runtime.block_on(prepared.run(&client))?;
-    let style = out.style;
-    emit(out, output, style, &result)?;
-    Ok(result.outcome)
+    let output = runtime.block_on(future);
+    runtime.shutdown_background();
+    Ok(output)
 }
 
 fn operational_command(command: Operational, out: &mut impl Write) -> Result<(), CliError> {
@@ -429,6 +440,32 @@ mod outcome_tests {
             report(Outcome::Pending("running".into())),
             (ExitCode::from(4), "prowlarr: running\n".to_owned())
         );
+    }
+}
+
+#[cfg(test)]
+mod block_on_tests {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    use super::block_on;
+
+    #[test]
+    fn a_stuck_blocking_thread_does_not_hold_the_result() {
+        const STUCK: Duration = Duration::from_secs(10);
+        let begun = Instant::now();
+        let output = block_on(async {
+            let (started, running) = mpsc::channel();
+            let _stuck = tokio::task::spawn_blocking(move || {
+                started.send(()).expect("the test waits for the thread");
+                std::thread::sleep(STUCK);
+            });
+            running.recv().expect("the thread starts");
+            "done"
+        });
+
+        assert_eq!(output.expect("the runtime starts"), "done");
+        assert!(begun.elapsed() < STUCK, "waited for the stuck thread");
     }
 }
 
