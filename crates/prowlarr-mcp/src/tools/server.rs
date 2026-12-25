@@ -54,7 +54,7 @@ impl ServerHandler for AppTools {
         };
         Ok(match self.admit(entry, request, &context).await {
             Ok(Admitted::Run(call)) => {
-                enforce_response_budget(call.await, self.max_response_bytes).into()
+                enforce_response_budget(call.await, self.max_response_bytes, entry.read_only).into()
             }
             Ok(Admitted::Confirm(input_required)) => input_required.into(),
             Err(message) => ToolError::new(message).into_result().into(),
@@ -418,9 +418,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_budget_too_small_for_the_diagnostic_is_a_tool_error() {
+    async fn an_oversize_write_is_an_error_that_says_it_was_carried_out() {
         let server = InMemory::new();
-        server.respond_json(Method::POST, "/api/v1/system/restart", 200, &json!({}));
+        server.respond_json(
+            Method::POST,
+            "/api/v1/system/restart",
+            200,
+            &json!({"restarting": true}),
+        );
         let tools = tools_configured(
             &server,
             &McpConfig {
@@ -440,7 +445,11 @@ mod tests {
         );
 
         assert_eq!(result.is_error, Some(true), "{result:?}");
-        assert_eq!(error_text(&result), "response_too_large");
+        assert_eq!(
+            error_text(&result),
+            "response_too_large: the call was carried out, so do not repeat it; \
+             read the result with a get tool"
+        );
         assert_sent(&server, &[("POST", "/api/v1/system/restart")]);
     }
 
