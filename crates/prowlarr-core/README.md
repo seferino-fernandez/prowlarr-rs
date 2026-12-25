@@ -31,9 +31,8 @@ is parsed or deserialized, before any request, and takes an optional tighter
 
 ## Installation
 
-```toml
-[dependencies]
-prowlarr-core = "0.1"
+```shell
+cargo add prowlarr-core
 ```
 
 ## Quick start
