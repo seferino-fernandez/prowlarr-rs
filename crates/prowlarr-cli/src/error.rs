@@ -45,8 +45,10 @@ impl CliError {
     }
 }
 
-impl From<Error> for CliError {
-    fn from(error: Error) -> Self {
+impl CliError {
+    /// The failure of an operation that is `read_only` or not. A read changed
+    /// nothing, so whether it reached Prowlarr does not matter.
+    pub(crate) fn of(error: &Error, read_only: bool) -> Self {
         let mut message = error.public_message().into_owned();
         if let Some(reason) = error.rejection_reason() {
             message.push_str(": ");
@@ -54,11 +56,17 @@ impl From<Error> for CliError {
         }
         if let Error::CommandQueued { id, .. } = error {
             Self::Pending(format!("{message}; check with prowlarr commands get {id}"))
-        } else if error.outcome_unknown() {
+        } else if !read_only && error.outcome_unknown() {
             Self::Runtime(format!("{message}; the request may have reached Prowlarr"))
         } else {
             Self::Runtime(message)
         }
+    }
+}
+
+impl From<Error> for CliError {
+    fn from(error: Error) -> Self {
+        Self::of(&error, false)
     }
 }
 
@@ -166,6 +174,13 @@ mod tests {
                 .public_message()
             )
         );
+        let read = CliError::of(
+            &Error::Timeout {
+                kind: prowlarr_core::error::TimeoutKind::Request,
+            },
+            true,
+        );
+        assert!(!read.to_string().contains("may have reached"), "{read}");
         assert!(
             !connect.to_string().contains("may have reached"),
             "{connect}"

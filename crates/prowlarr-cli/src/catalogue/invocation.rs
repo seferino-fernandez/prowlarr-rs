@@ -97,7 +97,9 @@ impl<O: CliOperation> Prepared for Ready<O> {
     ) -> Pin<Box<dyn Future<Output = Result<Output, CliError>> + 'a>> {
         Box::pin(async move {
             let Self { args, params, face } = *self;
-            let output = O::call(client, params).await?;
+            let output = O::call(client, params)
+                .await
+                .map_err(|error| CliError::of(&error, O::SPEC.policy.read_only))?;
             let outcome = O::outcome(&args, &output);
             Ok(Output {
                 data: serde_json::to_value(output)?,
