@@ -1,6 +1,6 @@
 //! Runs the MCP server binary: operational commands, configuration, logging, then stdio.
 
-use std::io::stderr;
+use std::io::{IsTerminal as _, stderr};
 use std::process::ExitCode;
 
 use clap::{CommandFactory, Parser};
@@ -82,7 +82,8 @@ pub(crate) async fn run() -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Installs the process-wide subscriber on stderr.
+/// Installs the process-wide subscriber on stderr, in colour only on a
+/// terminal and without `NO_COLOR`.
 ///
 /// # Errors
 ///
@@ -90,6 +91,11 @@ pub(crate) async fn run() -> anyhow::Result<ExitCode> {
 fn install_subscriber(filter: EnvFilter) -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_writer(stderr)
+        // An explicit `with_ansi` replaces the subscriber's own `NO_COLOR` check.
+        .with_ansi(
+            stderr().is_terminal()
+                && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()),
+        )
         .with_env_filter(filter)
         .try_init()
         .map_err(|error| anyhow::anyhow!("cannot install the log subscriber: {error}"))
