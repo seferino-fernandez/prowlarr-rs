@@ -970,7 +970,7 @@ fn commands_run_wait_fails_with_the_status_and_message_when_the_command_fails() 
 }
 
 #[test]
-fn commands_run_wait_masks_the_failure_on_stderr_and_keeps_it_in_the_output() {
+fn commands_run_wait_quotes_the_failure_exactly() {
     let server = Prowlarr::new();
     server
         .on(Method::POST, "/api/v1/command")
@@ -990,11 +990,9 @@ fn commands_run_wait_masks_the_failure_on_stderr_and_keeps_it_in_the_output() {
         .assert()
         .code(3)
         .stdout(contains("/api?apikey=SENTINEL"))
-        .stderr(
-            contains("command failed:")
-                .and(contains("apikey=********"))
-                .and(contains("SENTINEL").not()),
-        );
+        .stderr(contains(
+            "command failed: Unable to reach http://sonarr:8989/api?apikey=SENTINEL",
+        ));
 }
 
 #[test]
@@ -1296,19 +1294,19 @@ fn applications_sync_check_fails_when_test_all_does() {
 }
 
 #[test]
-fn a_refused_request_says_why_with_secrets_masked() {
+fn a_refused_request_quotes_prowlarr_exactly() {
     for (status, expected) in [
         (
             400,
-            "with status 400: Name: 'test key' is taken, not ********\n",
+            "with status 400: Name: 'test key' is taken, not test-key\n",
         ),
         (
             409,
-            "with status 409: Name: 'test key' is taken, not ********\n",
+            "with status 409: Name: 'test key' is taken, not test-key\n",
         ),
         (
             422,
-            "with status 422: Name: 'test key' is taken, not ********\n",
+            "with status 422: Name: 'test key' is taken, not test-key\n",
         ),
         (500, "with status 500\n"),
     ] {

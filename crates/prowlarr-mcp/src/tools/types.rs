@@ -21,9 +21,6 @@ impl std::fmt::Display for ToolError {
     }
 }
 
-/// The most bytes of an upstream validation message a tool error carries.
-const UPSTREAM_MESSAGE_LIMIT: usize = 512;
-
 impl ToolError {
     /// Builds the tool's failure as one text-only error result.
     pub(crate) fn into_result(self) -> CallToolResult {
@@ -47,7 +44,7 @@ impl ToolError {
         let mut message = error.public_message().into_owned();
         if let Some(reason) = error.rejection_reason() {
             message.push_str(": ");
-            message.push_str(truncate(reason, UPSTREAM_MESSAGE_LIMIT));
+            message.push_str(reason);
         }
         if let Some(hint) = hint(error, read_only) {
             message.push_str("; ");
@@ -69,16 +66,6 @@ fn hint(error: &Error, read_only: bool) -> Option<&'static str> {
     } else {
         None
     }
-}
-
-/// The longest prefix of `text` that fits `limit` bytes and ends on a
-/// character boundary.
-fn truncate(text: &str, limit: usize) -> &str {
-    let mut end = text.len().min(limit);
-    while !text.is_char_boundary(end) {
-        end = end.saturating_sub(1);
-    }
-    text.get(..end).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -212,24 +199,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_upstream_message_echoing_the_api_key_is_masked() {
-        let text = upstream_error(400, json!({"message": "bad key test-key"})).await;
-        assert!(text.contains("bad key"), "{text}");
-        assert!(!text.contains("test-key"), "{text}");
+    async fn an_upstream_message_is_passed_on_exactly() {
+        for message in ["bad key test-key".to_string(), "é".repeat(400)] {
+            let text = upstream_error(400, json!({"message": message})).await;
+            assert_eq!(
+                text,
+                format!("Prowlarr API request failed with status 400: {message}")
+            );
+        }
     }
 
     #[tokio::test]
     async fn a_server_failure_keeps_its_upstream_message_out() {
         let text = upstream_error(500, json!({"message": "stack trace SENTINEL"})).await;
         assert_eq!(text, "Prowlarr API request failed with status 500");
-    }
-
-    #[tokio::test]
-    async fn a_long_upstream_message_is_cut_to_512_bytes() {
-        let text = upstream_error(400, json!({"message": "é".repeat(400)})).await;
-        let message = text
-            .strip_prefix("Prowlarr API request failed with status 400: ")
-            .expect("public prefix");
-        assert_eq!(message, "é".repeat(256));
     }
 }

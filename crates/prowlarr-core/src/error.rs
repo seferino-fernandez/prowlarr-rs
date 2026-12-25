@@ -198,9 +198,8 @@ impl Error {
     ///
     /// The message is taken from the body's `message`, `detail`,
     /// `error.message`, or every validation failure when the body is JSON,
-    /// and from the trimmed body otherwise. Bodies pass through credential
-    /// redaction, including structural masking for JSON. The message is then
-    /// bounded to 8 KiB.
+    /// and from the trimmed body otherwise, bounded to 8 KiB. A masked copy
+    /// serves the `Display` and `Debug` output.
     pub(crate) fn api(status: u16, body: &str) -> Self {
         Self::api_with_secrets(
             status,
@@ -217,24 +216,28 @@ impl Error {
     }
 
     /// Builds an [`Error::Api`] like [`Self::api`], also masking every exact
-    /// representation of `secrets`.
+    /// representation of `secrets` in its `Display` and `Debug` output.
     pub(crate) fn api_with_secrets(status: u16, body: &str, secrets: &PreparedSecrets) -> Self {
-        let message = if let Ok(mut json) = serde_json::from_str::<serde_json::Value>(body) {
+        let body = match body.trim() {
+            "" => "upstream returned an empty error response",
+            body => body,
+        };
+        let (message, masked) = if let Ok(mut json) =
+            serde_json::from_str::<serde_json::Value>(body)
+        {
+            let message = json_message(&json, |field, text| format!("{field}: {text}"))
+                .unwrap_or_else(|| body.to_string());
             secrets.redact_json(&mut json);
-            let message = extract_api_message(&json, secrets);
-            secrets.mask(&message, false).into_owned()
+            let masked = json_message(&json, |field, text| masked_failure(field, text, secrets))
+                .unwrap_or_else(|| json.to_string());
+            (message, secrets.mask(&masked, false).into_owned())
         } else {
-            let message = body.trim();
-            let message = if message.is_empty() {
-                "upstream returned an empty error response"
-            } else {
-                message
-            };
-            secrets.mask(message, true).into_owned()
+            (body.to_string(), secrets.mask(body, true).into_owned())
         };
         Self::Api(ApiError {
             status,
             message: bound_message(message),
+            masked: bound_message(masked),
         })
     }
 
@@ -300,7 +303,8 @@ impl Error {
     /// Returns Prowlarr's reason for refusing the request as it was sent: the
     /// message of an HTTP 400, 409 or 422.
     ///
-    /// Like [`ApiError::message`], it is redacted and bounded to 8 KiB. Any
+    /// It is [`ApiError::message`], which can quote a credential from the
+    /// request: show it to whoever made the request, but don't log it. Any
     /// other status is `None`: its message describes a fault in Prowlarr or a
     /// proxy, which can hold a stack trace or a web page.
     ///
@@ -455,12 +459,15 @@ pub(crate) fn transport_cause(error: &(dyn std::error::Error + 'static)) -> Tran
 /// Describes a non-success Prowlarr response that no other [`enum@Error`] variant
 /// describes.
 ///
-/// Only the client builds one, and it always redacts the upstream message
-/// first.
-#[derive(Debug, Clone)]
+/// Only the client builds one. [`ApiError::message`] is what Prowlarr sent;
+/// the `Display` and `Debug` output, which ends up in logs, masks the
+/// credentials in it.
+#[derive(Clone)]
 pub struct ApiError {
     status: u16,
     message: String,
+    /// `message` with its credentials masked.
+    masked: String,
 }
 
 impl ApiError {
@@ -470,16 +477,34 @@ impl ApiError {
         self.status
     }
 
-    /// Returns the redacted upstream message, bounded to 8 KiB.
+    /// Returns Prowlarr's message as it was sent, bounded to 8 KiB.
+    ///
+    /// It can quote a credential from the request, so don't log it: log the
+    /// error itself, which masks credentials.
     #[must_use]
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// What the `Display` and `Debug` output says in place of the message.
+    #[cfg(test)]
+    pub(crate) fn logged(&self) -> &str {
+        &self.masked
     }
 }
 
 impl fmt::Display for ApiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "API error ({}): {}", self.status, self.message)
+        write!(f, "API error ({}): {}", self.status, self.masked)
+    }
+}
+
+impl fmt::Debug for ApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ApiError")
+            .field("status", &self.status)
+            .field("message", &self.masked)
+            .finish()
     }
 }
 
@@ -757,27 +782,34 @@ fn bound_message(mut message: String) -> String {
     message
 }
 
-/// Reads the message of a JSON error body that is already masked.
-fn extract_api_message(value: &serde_json::Value, secrets: &PreparedSecrets) -> String {
+/// Reads the message of a JSON error body, or returns `None` when it has none.
+///
+/// `failure` writes one validation failure from its field and message.
+fn json_message(
+    value: &serde_json::Value,
+    failure: impl Fn(&str, &str) -> String,
+) -> Option<String> {
     value
         .get("message")
         .or_else(|| value.get("detail"))
         .and_then(serde_json::Value::as_str)
         .or_else(|| value.get("error")?.get("message")?.as_str())
         .map(str::to_string)
-        .or_else(|| validation_message(value, secrets))
-        .unwrap_or_else(|| value.to_string())
+        .or_else(|| validation_message(value, failure))
 }
 
-/// Joins every validation failure in a JSON error body, or returns `None`
-/// when it lists none.
-fn validation_message(value: &serde_json::Value, secrets: &PreparedSecrets) -> Option<String> {
+/// Joins every validation failure in a JSON error body. Returns `None` when it
+/// lists none, or has one this cannot read, so that nothing is left out.
+fn validation_message(
+    value: &serde_json::Value,
+    failure: impl Fn(&str, &str) -> String,
+) -> Option<String> {
     let errors = value.get("errors").unwrap_or(value);
-    let failures = if let Some(entries) = errors.as_array() {
+    let failures: Vec<String> = if let Some(entries) = errors.as_array() {
         entries
             .iter()
-            .filter_map(|entry| listed_failure(entry, secrets))
-            .collect::<Vec<_>>()
+            .map(|entry| listed_failure(entry, &failure))
+            .collect::<Option<_>>()?
     } else {
         errors
             .as_object()?
@@ -787,39 +819,40 @@ fn validation_message(value: &serde_json::Value, secrets: &PreparedSecrets) -> O
                     .as_array()
                     .map_or(std::slice::from_ref(messages), Vec::as_slice)
                     .iter()
-                    .filter_map(serde_json::Value::as_str)
                     .map(move |message| (field, message))
             })
-            .map(|(field, message)| {
-                secrets
-                    .mask(&format!("{field}: {message}"), true)
-                    .into_owned()
-            })
-            .collect()
+            .map(|(field, message)| Some(failure(field, message.as_str()?)))
+            .collect::<Option<_>>()?
     };
     (!failures.is_empty()).then(|| failures.join("; "))
 }
 
 /// Reads one `{"propertyName": ..., "errorMessage": ...}` entry.
-fn listed_failure(entry: &serde_json::Value, secrets: &PreparedSecrets) -> Option<String> {
+fn listed_failure(
+    entry: &serde_json::Value,
+    failure: impl Fn(&str, &str) -> String,
+) -> Option<String> {
     let message = entry
         .get("errorMessage")
         .or_else(|| entry.get("message"))?
         .as_str()?;
-    let Some(field) = entry
+    let field = entry
         .get("propertyName")
         .and_then(serde_json::Value::as_str)
-        .filter(|field| !field.is_empty())
-    else {
-        return Some(message.to_string());
-    };
+        .filter(|field| !field.is_empty());
+    Some(field.map_or_else(|| message.to_string(), |field| failure(field, message)))
+}
+
+/// Writes one validation failure with its credentials masked.
+///
+/// A lone word after `Password:` may be the value itself. Anything longer is
+/// a sentence, whose first word the free-text rules would mask.
+fn masked_failure(field: &str, message: &str, secrets: &PreparedSecrets) -> String {
     let failure = format!("{field}: {message}");
-    // A lone word after `Password:` may be the value itself. Anything longer
-    // is a sentence, whose first word the free-text rules would mask.
     if message.trim().contains(char::is_whitespace) {
-        Some(failure)
+        failure
     } else {
-        Some(secrets.mask(&failure, true).into_owned())
+        secrets.mask(&failure, true).into_owned()
     }
 }
 
@@ -827,6 +860,7 @@ fn listed_failure(entry: &serde_json::Value, secrets: &PreparedSecrets) -> Optio
 mod tests {
     use serde::de::Error as _;
     use serde::{Deserialize, Deserializer};
+    use serde_json::json;
 
     use std::error::Error as _;
     use std::io;
@@ -1006,13 +1040,37 @@ mod tests {
     }
 
     #[test]
-    fn api_error_keeps_status_and_redacted_message() {
-        let Error::Api(api) = Error::api(500, r#"{"message":"rejected apikey=OTHER"}"#) else {
-            panic!("expected API error");
-        };
-        assert_eq!(api.status(), 500);
-        assert_eq!(api.message(), "rejected apikey=********");
-        assert_eq!(api.to_string(), "API error (500): rejected apikey=********");
+    fn an_api_message_is_exact_and_only_the_logged_text_is_masked() {
+        let plain = "Password: hunter2 refused at http://h/?apikey=OTHER";
+        for (body, expected) in [
+            (plain.to_string(), plain),
+            (json!({"message": plain}).to_string(), plain),
+            (json!({"detail": plain}).to_string(), plain),
+            (json!({"error": {"message": plain}}).to_string(), plain),
+            (
+                json!({"errors": {"Password": ["hunter2"]}}).to_string(),
+                "Password: hunter2",
+            ),
+            (
+                json!([{"propertyName": "Password", "errorMessage": "hunter2"}]).to_string(),
+                "Password: hunter2",
+            ),
+            (
+                r#"{ "password": "hunter2", "count": 1e3 }"#.to_string(),
+                r#"{ "password": "hunter2", "count": 1e3 }"#,
+            ),
+        ] {
+            let secrets = PreparedSecrets::new(&[SecretString::from("hunter2")]);
+            let Error::Api(api) = Error::api_with_secrets(400, &body, &secrets) else {
+                panic!("expected API error");
+            };
+            assert_eq!(api.message(), expected);
+            for logged in [api.to_string(), format!("{api:?}")] {
+                assert!(logged.contains("********"), "{logged}");
+                assert!(!logged.contains("hunter2"), "{logged}");
+                assert!(!logged.contains("OTHER"), "{logged}");
+            }
+        }
     }
 
     #[test]
@@ -1217,7 +1275,7 @@ mod tests {
     }
 
     #[test]
-    fn extracted_api_message_masks_serialized_and_cross_field_secrets() {
+    fn a_logged_api_message_masks_serialized_and_cross_field_secrets() {
         for (body, secret, expected) in [
             ("12345", "12345", "********"),
             (r#"{"n":1e3,"z":{}}"#, "1000.0", r#"{"n":********,"z":{}}"#),
@@ -1239,7 +1297,7 @@ mod tests {
             ) else {
                 panic!("expected API error");
             };
-            assert_eq!(api.message(), expected, "body: {body}");
+            assert_eq!(api.logged(), expected, "body: {body}");
         }
     }
 

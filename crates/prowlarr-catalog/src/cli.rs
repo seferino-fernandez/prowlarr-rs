@@ -4,7 +4,6 @@
 use std::io::Read;
 
 use prowlarr_core::models::{Command, CommandOutcome, Page, PageSize};
-use prowlarr_core::redact::redact_text;
 
 use crate::decode::describe;
 use crate::{Failure, Operation};
@@ -107,8 +106,7 @@ pub fn read_json<T: serde::de::DeserializeOwned>(
 /// Classifies a command by its status.
 ///
 /// `timeout` is the wait in seconds, or `None` when nothing waited for the
-/// command. A failed command's own message is a diagnostic, so credentials in
-/// it are masked; the command's output keeps it as sent.
+/// command.
 #[must_use]
 pub fn command_outcome(command: &Command, timeout: Option<u64>) -> Outcome {
     let follow_up = command.id.map_or_else(String::new, |id| {
@@ -122,7 +120,7 @@ pub fn command_outcome(command: &Command, timeout: Option<u64>) -> Outcome {
         CommandOutcome::Succeeded => Outcome::Success,
         CommandOutcome::Failed => Outcome::Failed(match command.message.as_deref() {
             Some(message) if !message.is_empty() => {
-                format!("command {status}: {}", redact_text(message))
+                format!("command {status}: {message}")
             }
             _ => format!("command {status}"),
         }),
@@ -151,11 +149,11 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_command_reports_its_message_with_credentials_masked() {
+    fn a_failed_command_reports_its_message_as_sent() {
         for (command, expected) in [
             (
                 serde_json::json!({"status": "failed", "message": "GET /?apikey=secret refused"}),
-                "command failed: GET /?apikey=******** refused",
+                "command failed: GET /?apikey=secret refused",
             ),
             (
                 serde_json::json!({"status": "failed", "message": ""}),

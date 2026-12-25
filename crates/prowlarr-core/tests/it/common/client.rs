@@ -48,3 +48,14 @@ pub(crate) fn query(request: &PreparedRequest) -> Vec<(&str, &str)> {
         .map(|(key, value)| (key.as_str(), value.as_str()))
         .collect()
 }
+
+/// What the `Display` output of `api`, which ends up in logs, says after the
+/// status.
+#[expect(clippy::expect_used, reason = "the format is fixed")]
+pub(crate) fn logged(api: &prowlarr_core::error::ApiError) -> String {
+    let prefix = format!("API error ({}): ", api.status());
+    api.to_string()
+        .strip_prefix(&prefix)
+        .expect("the status comes first")
+        .to_string()
+}

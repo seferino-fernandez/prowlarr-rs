@@ -9,7 +9,7 @@
 
 use std::fmt::Debug;
 
-use crate::common::{API_KEY, client_for, json_body, query};
+use crate::common::{API_KEY, client_for, json_body, logged, query};
 use prowlarr_core::client::{BulkProvider, ProviderResource, Resource};
 use prowlarr_core::models::{
     AppProfile, Application, ApplicationBulk, DownloadClient, DownloadClientBulk, Indexer,
@@ -565,7 +565,7 @@ async fn exercise_test_all_errors<R: ProviderResource>(routes: Routes) {
             Error::Api(api)
                 if api.status() == 500
                     && api.message().len() <= 8 * 1024
-                    && !api.message().contains(SECRET)
+                    && !logged(api).contains(SECRET)
         ),
         "{failure:?}"
     );
@@ -881,10 +881,10 @@ async fn api_error_masking_cases() {
             panic!("case {case}: expected Api, got {error:?}");
         };
         assert_eq!(api.status(), 500, "case {case}");
-        if api.message() != *expected {
+        let logged = logged(&api);
+        if logged != *expected {
             failures.push(format!(
-                "case {case}: expected {expected:?}, actual {:?}",
-                api.message()
+                "case {case}: expected {expected:?}, actual {logged:?}"
             ));
         }
     }
@@ -901,7 +901,7 @@ async fn request_secret_form_ranges_mask_api_error_overlaps_and_preserve_context
         panic!("expected Api, got {error:?}");
     };
     assert_eq!(api.status(), 500);
-    assert_eq!(api.message(), "value=********");
+    assert_eq!(logged(&api), "value=********");
 }
 
 #[tokio::test]
@@ -914,7 +914,7 @@ async fn combined_free_text_and_secret_ranges_preserve_api_error_key() {
         panic!("expected Api, got {error:?}");
     };
     assert_eq!(api.status(), 500);
-    assert_eq!(api.message(), "password=********");
+    assert_eq!(logged(&api), "password=********");
 }
 
 /// A submitted body carrying two request secrets, in containment order.
@@ -1125,16 +1125,14 @@ async fn a_failed_test_keeps_the_names_and_messages_that_echo_a_secret() {
 
 #[tokio::test]
 async fn request_secret_union_masks_plain_text_api_containment() {
-    let error = test_error_for(
-        &overlapping_request_secrets(),
-        "upstream said Xhunter2Y was refused",
-    )
-    .await;
+    let sent = "upstream said Xhunter2Y was refused";
+    let error = test_error_for(&overlapping_request_secrets(), sent).await;
 
     let Error::Api(api) = error else {
         panic!("expected Api, got {error:?}");
     };
-    assert_eq!(api.message(), "upstream said ******** was refused");
+    assert_eq!(api.message(), sent);
+    assert_eq!(logged(&api), "upstream said ******** was refused");
 }
 
 #[tokio::test]
@@ -1144,10 +1142,12 @@ async fn compound_sensitive_names_register_request_secrets() {
     }))
     .unwrap();
 
-    let error = test_error_for(&candidate, "upstream said s3cret was refused").await;
+    let sent = "upstream said s3cret was refused";
+    let error = test_error_for(&candidate, sent).await;
 
     let Error::Api(api) = error else {
         panic!("expected Api, got {error:?}");
     };
-    assert_eq!(api.message(), "upstream said ******** was refused");
+    assert_eq!(api.message(), sent);
+    assert_eq!(logged(&api), "upstream said ******** was refused");
 }

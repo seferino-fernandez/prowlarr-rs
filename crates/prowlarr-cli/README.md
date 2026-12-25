@@ -114,8 +114,8 @@ prowlarr -o csv status
   version doesn't know. Keys are sorted. Prowlarr leaves out a field without a
   value; one sent as `null` may be left out too.
 
-No format masks anything: API keys, passwords and download links are printed as
-Prowlarr returned them. Logs and error messages on stderr do mask them.
+Nothing is masked: API keys, passwords and download links are printed as Prowlarr
+returned them, and so are its error messages on stderr. Only logs mask them.
 
 A write prints what Prowlarr answered. A delete, which Prowlarr answers without a
 resource, prints a receipt: `Operation`,

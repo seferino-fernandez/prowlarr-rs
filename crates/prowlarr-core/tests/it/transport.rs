@@ -12,7 +12,7 @@ use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::common::client_for_server;
+use crate::common::{client_for_server, logged};
 
 use prowlarr_core::error::{ConfigError, TimeoutKind};
 use prowlarr_core::models::{BackupUpload, DownloadClient, Indexer, IndexerId, LogFileName};
@@ -474,10 +474,10 @@ async fn dense_secret_error_is_bounded_after_redaction_and_message_extraction() 
     let Error::Api(api) = error else {
         panic!("expected API error")
     };
-    let message = api.message();
-    assert!(message.len() <= 8 * 1024);
-    assert!(!message.contains('z'));
-    assert!(message.is_char_boundary(message.len()));
+    assert_eq!(api.message(), "z".repeat(7_000));
+    let logged = logged(&api);
+    assert!(logged.len() <= 8 * 1024);
+    assert!(!logged.contains('z'));
 }
 
 #[tokio::test]
@@ -503,9 +503,10 @@ async fn dense_structured_secrets_are_bounded_after_json_serialization() {
     let Error::Api(api) = error else {
         panic!("expected API error")
     };
-    let message = api.message();
-    assert!(message.len() <= 8 * 1024);
-    assert!(!message.contains(r#""apiKey":"x""#));
+    assert!(api.message().len() <= 8 * 1024);
+    let logged = logged(&api);
+    assert!(logged.len() <= 8 * 1024);
+    assert!(!logged.contains(r#""apiKey":"x""#));
 }
 
 #[tokio::test]

@@ -1,6 +1,6 @@
 //! Every endpoint that sends a JSON body treats its request's secrets the same
-//! way: they are masked in the error an error body becomes, and a success body
-//! is returned as Prowlarr sent it.
+//! way: they are masked in the logged text of the error an error body becomes,
+//! and a success body is returned as Prowlarr sent it.
 //!
 //! `System::upload_backup` is the one non-JSON body: a streamed multipart
 //! upload whose only request secret is the API key, so it has no row here;
