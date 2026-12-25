@@ -17,12 +17,11 @@
 use crate::Result;
 use crate::base_url::BaseUrl;
 use crate::client::{DEFAULT_TIMEOUT, DEFAULT_TRANSFER_TIMEOUT};
-use crate::env::{Env, SystemEnv, env_non_empty, env_non_empty_u64, invalid};
-use crate::error::{ConfigError, Error, Located};
+use crate::env::{Env, SystemEnv, env_non_empty, env_non_empty_u64};
+use crate::error::{ConfigError, Error};
 use crate::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IntoDeserializer};
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -32,8 +31,6 @@ const ENV_TRANSFER_TIMEOUT_SECS: &str = "PROWLARR_HTTP_TRANSFER_TIMEOUT_SECS";
 const ENV_API_KEY: &str = "PROWLARR_API_KEY";
 const ENV_API_KEY_FILE: &str = "PROWLARR_API_KEY_FILE";
 const TOML_API_KEY_FILE: &str = "api_key_file";
-/// Describes the values [`BaseUrl::parse`] accepts.
-const EXPECTED_BASE_URL: &str = "an absolute http:// or https:// URL without user info";
 
 /// Configures authentication, logging, and HTTP behavior for the API client.
 #[derive(Debug, Clone)]
@@ -158,9 +155,9 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Io`] when an existing configuration file cannot be
-    /// read. Returns [`Error::Config`] when the file named by `path` or
-    /// `PROWLARR_CONFIG` does not exist, when TOML is invalid, when both TOML
+    /// Returns [`Error::Config`] when the file named by `path` or
+    /// `PROWLARR_CONFIG` does not exist, when an existing configuration file
+    /// cannot be read ([`ConfigError::FileUnreadable`]), when TOML is invalid, when both TOML
     /// API-key sources are set and no higher layer supplies the key, when the
     /// winning secret file cannot be read
     /// ([`ConfigError::SecretFile`]), when the winning API key is blank
@@ -200,9 +197,9 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Io`] when an existing configuration file cannot be
-    /// read. Returns [`Error::Config`] when the file named by `path` or
-    /// `PROWLARR_CONFIG` does not exist, when TOML is invalid, when both TOML
+    /// Returns [`Error::Config`] when the file named by `path` or
+    /// `PROWLARR_CONFIG` does not exist, when an existing configuration file
+    /// cannot be read ([`ConfigError::FileUnreadable`]), when TOML is invalid, when both TOML
     /// API-key sources are set and no higher layer supplies the key, when the
     /// winning secret file cannot be read
     /// ([`ConfigError::SecretFile`]), when the winning API key is blank
@@ -334,9 +331,12 @@ impl Config {
         let base_url = if let Some(raw) = &overrides.base_url {
             BaseUrl::parse(raw).map_err(Error::Config)?
         } else if let Some(raw) = env_non_empty(env, ENV_BASE_URL) {
-            // The reason is dropped with the value: a URL can carry credentials.
-            BaseUrl::parse(&raw)
-                .map_err(|_reason| Error::Config(invalid(ENV_BASE_URL, EXPECTED_BASE_URL)))?
+            BaseUrl::parse(&raw).map_err(|reason| {
+                Error::Config(ConfigError::InvalidEnvBaseUrl {
+                    var: ENV_BASE_URL,
+                    reason: Box::new(reason),
+                })
+            })?
         } else {
             match file.base_url {
                 Some(raw) => BaseUrl::parse(&raw).map_err(Error::Config)?,
@@ -469,6 +469,12 @@ fn read_config_file<X>(
 where
     X: DeserializeOwned + Default,
 {
+    let unreadable = |path: &Path, error: &std::io::Error| {
+        Error::Config(ConfigError::FileUnreadable {
+            path: path.to_path_buf(),
+            kind: error.kind(),
+        })
+    };
     let (path, text) = match source {
         Some(ConfigSource::Explicit(p)) => match read(&p) {
             Ok(text) => (p, text),
@@ -480,10 +486,10 @@ where
             {
                 return Err(Error::Config(ConfigError::FileNotFound(p)));
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(unreadable(&p, &e)),
         },
         Some(ConfigSource::Default(p)) if p.exists() => {
-            let text = read(&p)?;
+            let text = read(&p).map_err(|e| unreadable(&p, &e))?;
             (p, text)
         }
         Some(ConfigSource::Default(_)) | None => {
@@ -511,23 +517,13 @@ where
 }
 
 /// Locates and describes a TOML parse error without quoting the source line.
-///
-/// Displays as `line {line}, column {column}: {message}`, or the message alone
-/// when the error has no span.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TomlErrorParts {
+struct TomlErrorParts {
     /// One-based line of the error, or zero when the error has no span.
-    pub line: usize,
+    line: usize,
     /// One-based column of the error, or zero when the error has no span.
-    pub column: usize,
-    /// Parser message with quoted values masked.
-    pub message: String,
-}
-
-impl fmt::Display for TomlErrorParts {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Located::new(self.line, self.column, &self.message).fmt(f)
-    }
+    column: usize,
+    /// Parser message with the values it quotes masked.
+    message: String,
 }
 
 /// Splits a TOML parse error into its line, column, and masked message.
@@ -540,9 +536,10 @@ impl fmt::Display for TomlErrorParts {
 /// The message itself still quotes the offending value for serde type and
 /// value errors (``invalid type: integer `123456`, expected a string``), so a
 /// secret written with the wrong type would leak through it. Every `"..."` and
-/// `` `...` `` span in the message is therefore masked as `********`, keeping
-/// the delimiters; an unterminated delimiter masks to the end.
-pub fn describe_toml_error(text: &str, error: &toml::de::Error) -> TomlErrorParts {
+/// `` `...` `` span before the last `, expected ` is therefore masked as
+/// `********`, keeping the delimiters; an unterminated delimiter masks to the
+/// end. What follows `, expected ` is the parser's own text and stays.
+fn describe_toml_error(text: &str, error: &toml::de::Error) -> TomlErrorParts {
     let message = mask_quoted_values(error.message());
     let Some(span) = error.span() else {
         return TomlErrorParts {
@@ -569,7 +566,21 @@ pub fn describe_toml_error(text: &str, error: &toml::de::Error) -> TomlErrorPart
 /// Serde quotes string values with `Debug`, so a `"` inside a `"..."` span is
 /// escaped as `\"`; a backslash there skips the next character instead of
 /// letting an embedded quote end the span early.
+///
+/// The text after the last `, expected ` is kept, unless that separator is
+/// itself inside a quoted value.
 fn mask_quoted_values(message: &str) -> String {
+    if let Some((value, expected)) = message.rsplit_once(", expected ")
+        && let (masked, true) = mask_spans(value)
+    {
+        return format!("{masked}, expected {expected}");
+    }
+    mask_spans(message).0
+}
+
+/// Masks every quoted span of `message` and reports whether the last one is
+/// closed.
+fn mask_spans(message: &str) -> (String, bool) {
     let mut masked = String::with_capacity(message.len());
     let mut open: Option<char> = None;
     let mut escaped = false;
@@ -591,7 +602,7 @@ fn mask_quoted_values(message: &str) -> String {
             Some(_) => {}
         }
     }
-    masked
+    (masked, open.is_none())
 }
 
 /// Reads the API key from the secret file at `path`, named by `var`, and
@@ -604,7 +615,9 @@ fn read_secret_file(var: &'static str, path: &str) -> Result<SecretString> {
             kind: error.kind(),
         })
     })?;
-    non_blank(SecretString::from(raw.trim().to_string()))
+    // Some editors start a text file with a byte order mark.
+    let key = raw.strip_prefix('\u{feff}').unwrap_or(&raw).trim();
+    non_blank(SecretString::from(key.to_string()))
 }
 
 /// Rejects a winning API key that is blank, so it never falls through to a
@@ -862,10 +875,6 @@ mod tests {
         let described = describe_toml_error(text, &err);
         assert_eq!((described.line, described.column), (2, 15));
         assert_eq!(described.message, mask_quoted_values(err.message()));
-        assert_eq!(
-            described.to_string(),
-            format!("line 2, column 15: {}", mask_quoted_values(err.message()))
-        );
     }
 
     #[test]
@@ -874,7 +883,7 @@ mod tests {
         assert_eq!(err.span(), None);
         let described = describe_toml_error("api_key = \"k\"", &err);
         assert_eq!((described.line, described.column), (0, 0));
-        assert_eq!(described.to_string(), "boom");
+        assert_eq!(described.message, "boom");
     }
 
     #[test]
@@ -890,6 +899,18 @@ mod tests {
         assert_eq!(
             mask_quoted_values(r#"invalid type: string "ab\"cd", expected u16"#),
             r#"invalid type: string "********", expected u16"#
+        );
+        assert_eq!(
+            mask_quoted_values("unknown variant `SENTINEL`, expected `auto` or `off`"),
+            "unknown variant `********`, expected `auto` or `off`"
+        );
+        assert_eq!(
+            mask_quoted_values(r#"invalid type: string "a, expected SENTINEL", expected u16"#),
+            r#"invalid type: string "********", expected u16"#
+        );
+        assert_eq!(
+            mask_quoted_values(r#"bad string "a, expected SENTINEL""#),
+            r#"bad string "********""#
         );
         assert_eq!(
             mask_quoted_values("invalid value: `secret, expected"),
@@ -989,6 +1010,27 @@ mod tests {
     }
 
     #[test]
+    fn an_unreadable_config_file_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        for source in [ConfigSource::Explicit, ConfigSource::Default] {
+            let error = Config::load_from::<NoExtension>(
+                Some(source(dir.path().to_path_buf())),
+                &ConfigOverrides::default(),
+                &MapEnv::new(),
+                |_| Err(std::io::ErrorKind::PermissionDenied.into()),
+            )
+            .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "configuration error: cannot read config file {}: permission denied",
+                    dir.path().display()
+                )
+            );
+        }
+    }
+
+    #[test]
     fn missing_default_config_file_uses_defaults() {
         let dir = tempfile::tempdir().unwrap();
         let missing = dir.path().join("prowlarr").join("config.toml");
@@ -1066,6 +1108,24 @@ mod tests {
         assert_eq!(key(&config), Some("secret-key"));
     }
 
+    #[test]
+    fn a_byte_order_mark_is_not_part_of_the_key_or_the_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let key_file = dir.path().join("key");
+        std::fs::write(&key_file, "\u{feff}secret-key\r\n").unwrap();
+        let env = MapEnv::new().with("PROWLARR_API_KEY_FILE", key_file.to_str().unwrap());
+        let config = load_without_file(&ConfigOverrides::default(), &env).unwrap();
+        assert_eq!(key(&config), Some("secret-key"));
+
+        let from_toml = load_file(
+            "\u{feff}api_key = \"from-toml\"\n",
+            &ConfigOverrides::default(),
+            &MapEnv::new(),
+        )
+        .unwrap();
+        assert_eq!(key(&from_toml), Some("from-toml"));
+    }
+
     fn assert_invalid_env(err: &Error, name: &str) {
         assert!(
             matches!(err, Error::Config(ConfigError::InvalidEnv { var, .. }) if var == name),
@@ -1138,15 +1198,24 @@ mod tests {
 
     #[test]
     fn malformed_base_url_env_names_the_variable_without_echoing_it() {
-        for value in [
-            "not a url",
-            "ftp://prowlarr.example.test",
-            "http://sentinel-user:sentinel-pass@prowlarr.example.test",
-            "mailto:someone@example.test",
+        for (value, reason) in [
+            ("not a url", "relative URL without a base"),
+            ("http://prowlarr.example.test:96960", "invalid port number"),
+            ("ftp://prowlarr.example.test", "must be an HTTP(S) URL"),
+            (
+                "http://sentinel-user:sentinel-pass@prowlarr.example.test",
+                "must not contain username or password",
+            ),
+            ("mailto:someone@example.test", "must be an HTTP(S) URL"),
         ] {
             let env = MapEnv::new().with(ENV_BASE_URL, value);
             let err = load_without_file(&ConfigOverrides::default(), &env).unwrap_err();
-            assert_invalid_env(&err, ENV_BASE_URL);
+            let text = err.to_string();
+            assert!(
+                text.starts_with("configuration error: invalid PROWLARR_BASE_URL: "),
+                "{text}"
+            );
+            assert!(text.contains(reason), "{text}");
             assert!(!format!("{err} {err:?}").contains("sentinel"), "{err:?}");
         }
     }

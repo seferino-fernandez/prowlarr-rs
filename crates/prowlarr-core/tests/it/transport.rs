@@ -119,7 +119,10 @@ fn config_rejects_an_unparsable_base_url_at_load() {
     assert!(
         matches!(
             load_error,
-            Error::Config(ConfigError::InvalidEnv { ref var, .. }) if var == "PROWLARR_BASE_URL"
+            Error::Config(ConfigError::InvalidEnvBaseUrl {
+                var: "PROWLARR_BASE_URL",
+                ..
+            })
         ),
         "{load_error:?}"
     );
@@ -153,7 +156,10 @@ fn base_url_userinfo_is_rejected_at_config_load_without_echoing_credentials() {
     assert!(
         matches!(
             from_env,
-            Error::Config(ConfigError::InvalidEnv { ref var, .. }) if var == "PROWLARR_BASE_URL"
+            Error::Config(ConfigError::InvalidEnvBaseUrl {
+                var: "PROWLARR_BASE_URL",
+                ..
+            })
         ),
         "{from_env:?}"
     );
