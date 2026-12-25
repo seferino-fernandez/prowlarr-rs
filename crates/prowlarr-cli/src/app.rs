@@ -18,7 +18,7 @@ use crate::commands::{completions, man};
 use crate::confirm::confirm;
 use crate::error::CliError;
 use crate::input::Input;
-use crate::output::{Outcome, OutputFormat, TableStyle, TableWidth, emit};
+use crate::output::{Outcome, OutputFormat, TableStyle, TableWidth, emit, printable};
 use crate::stream::{Stream, color_choice};
 
 /// Returns the command tree, for shell completion and documentation tools.
@@ -353,11 +353,14 @@ fn report_error(err: &mut dyn Write, error: CliError) -> ExitCode {
 }
 
 /// Writes the one `prowlarr: <message>` line that explains a non-zero exit.
+///
+/// The message can quote Prowlarr, so it is made safe for a terminal.
 fn report(err: &mut dyn Write, message: &dyn std::fmt::Display) {
     let style = anstyle::Style::new()
         .bold()
         .fg_color(Some(anstyle::AnsiColor::Red.into()));
     // Nowhere is left to report a failure to write the report itself.
+    let message = printable(&message.to_string());
     let _ignored = writeln!(err, "{style}prowlarr:{style:#} {message}");
 }
 

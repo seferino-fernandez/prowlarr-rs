@@ -8,6 +8,7 @@ mod format;
 mod receipt;
 mod table;
 
+pub(crate) use cell::printable;
 pub(crate) use emit::{Output, emit};
 pub(crate) use format::OutputFormat;
 pub(crate) use prowlarr_catalog::View;

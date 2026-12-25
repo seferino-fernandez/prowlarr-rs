@@ -998,6 +998,28 @@ fn commands_run_wait_masks_the_failure_on_stderr_and_keeps_it_in_the_output() {
 }
 
 #[test]
+fn a_failed_command_message_cannot_send_escape_codes_to_the_terminal() {
+    let server = Prowlarr::new();
+    server
+        .on(Method::POST, "/api/v1/command")
+        .json(201, &command_record("Backup", "queued"))
+        .expect(1);
+    let mut failed = command_record("Backup", "failed");
+    failed["message"] = serde_json::json!("\u{1b}[2Jdisk full\nretry");
+    server
+        .on(Method::GET, "/api/v1/command/42")
+        .json(200, &failed)
+        .expect(1);
+
+    server
+        .command()
+        .args(["commands", "run", "backup", "--wait"])
+        .assert()
+        .code(3)
+        .stderr(ends_with("command failed:  [2Jdisk full retry\n"));
+}
+
+#[test]
 fn commands_run_wait_fails_with_a_follow_up_hint_when_the_timeout_elapses() {
     let server = Prowlarr::new();
     server

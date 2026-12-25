@@ -105,6 +105,21 @@ fn an_unbounded_table_keeps_a_long_cell_whole_on_one_line() {
 }
 
 #[test]
+fn table_cells_hold_no_terminal_control_characters_and_csv_keeps_them() {
+    let names = output(
+        &json!([{"name": "a\u{1b}[2Jb\u{7}c\u{9b}31md\te"}]),
+        NAME_COLUMN,
+    );
+    let table = rendered(&names, OutputFormat::Table);
+
+    assert!(table.contains("| a [2Jb c 31md e |"), "{table:?}");
+    assert_eq!(
+        rendered(&names, OutputFormat::Csv),
+        "name\na\u{1b}[2Jb\u{7}c\u{9b}31md\te\n"
+    );
+}
+
+#[test]
 fn booleans_are_yes_and_no_in_tables_and_true_and_false_in_csv() {
     const VIEW: View = View::Columns {
         columns: &[Column::new("id", "ID"), Column::new("enable", "Enabled")],
