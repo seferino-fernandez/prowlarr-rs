@@ -263,7 +263,7 @@ mod tests {
         mount_log_file(
             &server,
             "a|Debug|Api|[GET] /api/v1/system/status?apikey=(removed): 200.OK (3 ms)\n\
-             b|Info|Bootstrap|Second line\n\
+             b|Info|Bootstrap|Second line\r\n\
              c|Info|Bootstrap|Third line\n"
                 .to_string(),
         );
@@ -288,7 +288,7 @@ mod tests {
                 "filename": "prowlarr.txt",
                 "lines": [
                     "a|Debug|Api|[GET] /api/v1/system/status?apikey=(removed): 200.OK (3 ms)",
-                    "b|Info|Bootstrap|Second line",
+                    "b|Info|Bootstrap|Second line\r",
                     "c|Info|Bootstrap|Third line"
                 ],
                 "truncated": false

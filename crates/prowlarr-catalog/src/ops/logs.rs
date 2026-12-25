@@ -72,12 +72,18 @@ pub struct LogFileText {
     pub text: String,
 }
 
+/// The lines of a log file. The carriage return that ends each line of a file
+/// written on Windows is kept, because Prowlarr sent it.
+fn lines(text: &str) -> impl Iterator<Item = &str> {
+    text.split_terminator('\n')
+}
+
 impl Serialize for LogFileText {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         struct Lines<'a>(&'a str);
         impl Serialize for Lines<'_> {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                serializer.collect_seq(self.0.lines())
+                serializer.collect_seq(lines(self.0))
             }
         }
         let mut map = serializer.serialize_map(Some(2))?;
@@ -185,7 +191,7 @@ mod mcp_args {
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
 
-    use super::LogFileText;
+    use super::{LogFileText, lines};
     use crate::Failure;
     use crate::mcp::views::{LogSummary, Projection};
     use crate::mcp::{Items, McpOperation};
@@ -328,7 +334,7 @@ mod mcp_args {
 
         /// Keeps the last `max_lines` lines, oldest first.
         fn result(file: LogFileText, max_lines: usize) -> LogFileTail {
-            let lines = file.text.lines().collect::<Vec<_>>();
+            let lines = lines(&file.text).collect::<Vec<_>>();
             let dropped = lines.len().saturating_sub(max_lines);
             LogFileTail {
                 filename: file.filename.as_str().to_string(),

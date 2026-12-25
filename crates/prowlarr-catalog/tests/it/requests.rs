@@ -1221,12 +1221,12 @@ fn log_rows() -> Vec<Row> {
                     "/api/v1/log/file/{filename}",
                     "/api/v1/log/file/prowlarr.txt",
                 )
-                .respond_text(format!("first line\nsecond apikey={SENTINEL}\nthird")),
+                .respond_text(format!("first line\r\n\nsecond apikey={SENTINEL}\nthird\n")),
             ],
         )
         .output(json!({
             "filename": "prowlarr.txt",
-            "lines": ["first line", format!("second apikey={SENTINEL}"), "third"]
+            "lines": ["first line\r", "", format!("second apikey={SENTINEL}"), "third"]
         })),
     ]
 }
