@@ -59,7 +59,7 @@ prowlarr releases search --query "example" --indexer-id 7
 prowlarr indexers stats
 prowlarr indexers triage --history-limit 5
 prowlarr history list --page 2 --page-size 100
-prowlarr applications sync-check --sync
+prowlarr applications sync-check
 ```
 
 Paged reads (`history list`, `logs list`) take `--page` (from 1) and

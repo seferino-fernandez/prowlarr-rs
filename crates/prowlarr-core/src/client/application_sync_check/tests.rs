@@ -302,7 +302,6 @@ fn each_application_keeps_prowlarr_order_with_its_tag_labels_and_test() {
                 },
             ],
             unsynced_indexers: Vec::new(),
-            sync: None,
         }
     );
 }

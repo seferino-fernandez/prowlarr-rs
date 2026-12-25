@@ -29,7 +29,7 @@ read_only: false
 destructive: false
 idempotent: false
 open_world: true
-properties: [force_sync, sync, timeout_secs]
+properties: []
 required: []
 
 tool: prowlarr_create_app_profile

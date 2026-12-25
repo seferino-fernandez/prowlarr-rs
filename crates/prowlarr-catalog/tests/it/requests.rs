@@ -25,16 +25,15 @@ use prowlarr_catalog::ops::{
     app_profiles, applications, commands, history, indexers, logs, releases, system, tags,
 };
 use prowlarr_catalog::{Operation, Visitor, visit};
-use prowlarr_core::client::{AllowedCommand, ApplicationSyncRequest};
+use prowlarr_core::client::AllowedCommand;
 use prowlarr_core::models::{
     AppProfile, AppProfileId, Application, CategoryId, CommandId, DownloadClient, DownloadProtocol,
     HistoryEventFilter, HistoryLimit, Indexer, IndexerId, IndexerProxy, Notification, Offset, Page,
     PageSize, Release, SearchLimit, SearchType, SortDirection, TagId, TaskId, TriageHistoryLimit,
 };
 use prowlarr_core::{
-    ApplicationSyncCheckOptions, CommandWaitOptions, ForceSave, ForceTest, HistoryQuery,
-    IndexerStatisticsQuery, IndexerTriageQuery, LogFileName, LogLevel, LogQuery, Method,
-    SchemaFilter, SearchQuery,
+    CommandWaitOptions, ForceSave, ForceTest, HistoryQuery, IndexerStatisticsQuery,
+    IndexerTriageQuery, LogFileName, LogLevel, LogQuery, Method, SchemaFilter, SearchQuery,
 };
 use serde_json::{Value, json};
 
@@ -888,38 +887,10 @@ fn application_rows() -> Vec<Row> {
             .respond(&json!([{"id": 1, "isValid": true, "validationFailures": []}])),
         ]
     };
-    let mut rows = vec![
-        row::<applications::SyncCheck>(ApplicationSyncCheckOptions::default, configuration())
-            .at("/applications/0/eligibleIndexers/0/id", json!(10))
-            .at("/sync", Value::Null),
-    ];
-    for force_sync in [true, false] {
-        let mut calls = configuration();
-        calls.push(
-            call(Method::POST, "/api/v1/command", "/api/v1/command")
-                .body(json!({"name": "ApplicationIndexerSync", "forceSync": force_sync}))
-                .status(201)
-                .respond(&json!({"id": 42, "name": "ApplicationIndexerSync", "status": "queued"})),
-        );
-        calls.push(
-            call(Method::GET, "/api/v1/command/{id}", "/api/v1/command/42").respond(
-                &json!({"id": 42, "name": "ApplicationIndexerSync", "status": "completed"}),
-            ),
-        );
-        rows.push(
-            row::<applications::SyncCheck>(
-                move || ApplicationSyncCheckOptions {
-                    sync: Some(ApplicationSyncRequest {
-                        force_sync,
-                        wait: wait(),
-                    }),
-                },
-                calls,
-            )
-            .at("/sync/status", json!("completed")),
-        );
-    }
-    rows
+    vec![
+        row::<applications::SyncCheck>(|| (), configuration())
+            .at("/applications/0/eligibleIndexers/0/id", json!(10)),
+    ]
 }
 
 /// An app profile; one not yet saved has no `id`.

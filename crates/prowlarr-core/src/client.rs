@@ -47,8 +47,7 @@ pub use crate::models::{
     ProviderActionResult, ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
 };
 pub use application_sync_check::{
-    ApplicationSyncCheck, ApplicationSyncCheckOptions, ApplicationSyncEntry,
-    ApplicationSyncRequest, IndexerSummary, TagSummary,
+    ApplicationSyncCheck, ApplicationSyncEntry, IndexerSummary, TagSummary,
 };
 pub use applications::AppProfiles;
 pub use background_commands::{AllowedCommand, Commands};

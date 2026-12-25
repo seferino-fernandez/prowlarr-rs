@@ -21,10 +21,7 @@ mod build;
 mod types;
 
 pub(crate) use build::build;
-pub use types::{
-    ApplicationSyncCheck, ApplicationSyncCheckOptions, ApplicationSyncEntry,
-    ApplicationSyncRequest, IndexerSummary, TagSummary,
-};
+pub use types::{ApplicationSyncCheck, ApplicationSyncEntry, IndexerSummary, TagSummary};
 
 #[cfg(test)]
 mod tests;

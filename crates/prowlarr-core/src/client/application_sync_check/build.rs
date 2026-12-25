@@ -14,7 +14,7 @@ struct EnabledIndexer {
     tags: Vec<TagId>,
 }
 
-/// Builds the report without a sync from the data the workflow read.
+/// Builds the report from the data the workflow read.
 ///
 /// Applies tag eligibility, finds the enabled indexers no application is
 /// eligible for, and joins each application with its test-all result. An
@@ -101,7 +101,6 @@ pub(crate) fn build(
     Ok(ApplicationSyncCheck {
         applications: entries,
         unsynced_indexers,
-        sync: None,
     })
 }
 
