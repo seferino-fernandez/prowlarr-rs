@@ -31,16 +31,25 @@ impl ToolError {
     }
 }
 
-impl From<Error> for ToolError {
+impl ToolError {
+    /// The failure of a tool that is `read_only` or not.
+    pub(crate) fn of(failure: impl Into<Failure>, read_only: bool) -> Self {
+        match failure.into() {
+            Failure::Core(error) => Self::upstream(&error, read_only),
+            Failure::Serialize(_) => Self::new("failed to serialize tool result"),
+            Failure::Input(message) => Self(message),
+        }
+    }
+
     /// The public message, the upstream validation message of a rejected
     /// request, and a hint at the agent's next step.
-    fn from(error: Error) -> Self {
+    fn upstream(error: &Error, read_only: bool) -> Self {
         let mut message = error.public_message().into_owned();
         if let Some(reason) = error.rejection_reason() {
             message.push_str(": ");
             message.push_str(truncate(reason, UPSTREAM_MESSAGE_LIMIT));
         }
-        if let Some(hint) = hint(&error) {
+        if let Some(hint) = hint(error, read_only) {
             message.push_str("; ");
             message.push_str(hint);
         }
@@ -49,12 +58,13 @@ impl From<Error> for ToolError {
 }
 
 /// What the agent should do next after `error`, when there is a clear answer.
-fn hint(error: &Error) -> Option<&'static str> {
+/// A read changed nothing, so repeating it needs no care.
+fn hint(error: &Error, read_only: bool) -> Option<&'static str> {
     if error.is_not_found() {
         Some("use the matching list tool to find valid ids")
     } else if matches!(error, Error::CommandQueued { .. }) {
         Some("check with prowlarr_get_command")
-    } else if error.outcome_unknown() {
+    } else if !read_only && error.outcome_unknown() {
         Some("the request may have reached Prowlarr; read the resource before retrying")
     } else {
         None
@@ -69,22 +79,6 @@ fn truncate(text: &str, limit: usize) -> &str {
         end = end.saturating_sub(1);
     }
     text.get(..end).unwrap_or_default()
-}
-
-impl From<Failure> for ToolError {
-    fn from(failure: Failure) -> Self {
-        match failure {
-            Failure::Core(error) => error.into(),
-            Failure::Serialize(error) => error.into(),
-            Failure::Input(message) => Self(message),
-        }
-    }
-}
-
-impl From<serde_json::Error> for ToolError {
-    fn from(_error: serde_json::Error) -> Self {
-        Self::new("failed to serialize tool result")
-    }
 }
 
 #[cfg(test)]
@@ -108,33 +102,39 @@ mod tests {
                     .into(),
             }),
         };
-        let queued_message = ToolError::from(queued).to_string();
+        let queued_message = ToolError::of(queued, false).to_string();
         assert_eq!(
             queued_message,
             "Prowlarr returned an unexpected response; command 42 is already queued; check with prowlarr_get_command"
         );
         assert!(!queued_message.contains(SENTINEL));
 
-        let not_found = ToolError::from(Error::NotFound {
-            kind: "indexer",
-            id: "7".to_string(),
-        })
+        let not_found = ToolError::of(
+            Error::NotFound {
+                kind: "indexer",
+                id: "7".to_string(),
+            },
+            true,
+        )
         .to_string();
         assert_eq!(
             not_found,
             "indexer 7 was not found; use the matching list tool to find valid ids"
         );
 
-        let timeout = ToolError::from(Error::Timeout {
-            kind: prowlarr_core::error::TimeoutKind::Request,
-        })
-        .to_string();
+        let timeout = |read_only| {
+            let kind = prowlarr_core::error::TimeoutKind::Request;
+            ToolError::of(Error::Timeout { kind }, read_only).to_string()
+        };
+        let write = timeout(false);
         assert!(
-            timeout.ends_with(
+            write.ends_with(
                 "; the request may have reached Prowlarr; read the resource before retrying"
             ),
-            "{timeout}"
+            "{write}"
         );
+        let read = timeout(true);
+        assert!(!read.contains("before retrying"), "{read}");
 
         let source = serde_json::from_str::<String>("{")
             .expect_err("malformed JSON creates a decoder error");
@@ -153,7 +153,7 @@ mod tests {
                  any reverse-proxy rules",
             ),
         ] {
-            let message = ToolError::from(error).to_string();
+            let message = ToolError::of(error, false).to_string();
             assert_eq!(message, expected);
             assert!(!message.contains(SENTINEL), "leaked: {message}");
         }
@@ -173,7 +173,7 @@ mod tests {
         }
 
         let error = serde_json::to_value(FailingResult).expect_err("serialization fails");
-        let contents = ToolError::from(error).into_result().content;
+        let contents = ToolError::of(error, true).into_result().content;
         assert_eq!(
             contents,
             vec![ContentBlock::text("failed to serialize tool result")]
