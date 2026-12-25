@@ -134,9 +134,9 @@ let error = prowlarr_core::error::ApiError {
 
 ## Cancellation
 
-Every async method is cancel-safe in the same way: dropping its future stops
-local response handling and leaves the client usable. A read can be
-retried. Once a request has been sent, Prowlarr may already have acted on it,
+Dropping the future of any async method stops local response handling and leaves
+the client usable. Reads are cancel safe and can be retried. Writes are not:
+once a request has been sent, Prowlarr may already have acted on it,
 so a dropped write leaves the outcome unknown, as [`Error::outcome_unknown`]
 reports for a failed one: read the resource back before retrying.
 

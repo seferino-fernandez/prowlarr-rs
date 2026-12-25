@@ -253,12 +253,16 @@ The [`prowlarr-mcp` README](crates/prowlarr-mcp/README.md) lists the tools.
 Both binaries read the same configuration. Each key is resolved on its own,
 highest precedence first: CLI flag, then `PROWLARR_*` env, then
 `PROWLARR_*_FILE` env, then `config.toml`, then built-in defaults. Only the
-winning source is used: a lower layer's API-key file is never opened and a lower
-layer's value is never validated, while a blank winning API key is an error
-rather than a fall-through.
+winning source is used: a lower layer's API-key file is never opened, while a
+blank winning API key is an error rather than a fall-through. The config file
+itself is always checked, so a wrong type or a timeout of `0` in it is an error
+even when an environment variable overrides that key.
 
-The config file defaults to `~/.config/prowlarr/config.toml` (override with
-`--config` or `PROWLARR_CONFIG`).
+The config file defaults to `prowlarr/config.toml` in the platform's
+configuration directory (`~/Library/Application Support` on macOS, `%APPDATA%`
+on Windows) when that file exists, and otherwise to
+`~/.config/prowlarr/config.toml`. Override it with `--config` or
+`PROWLARR_CONFIG`.
 
 | TOML key                     | Environment variable                  | Default                 |
 | ---------------------------- | ------------------------------------- | ----------------------- |
@@ -289,7 +293,7 @@ Without a flag, `PROWLARR_LOG_LEVEL` or `[log] level` in `config.toml` sets the
 level. With none of them set, the CLI reports only errors and the MCP server
 logs at `info`.
 
-Place the flag before the subcommand: `prowlarr -v status`. Setting `RUST_LOG`
+The flag works before or after the subcommand. Setting `RUST_LOG`
 overrides the flags and the configured level entirely
 (e.g. `RUST_LOG=prowlarr_core=trace,reqwest=debug`).
 

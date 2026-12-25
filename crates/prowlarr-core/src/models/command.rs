@@ -16,9 +16,9 @@ pub struct Command {
     /// Persisted command identifier.
     #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
     pub id: Option<models::CommandId>,
-    /// Display name for the command.
+    /// Stable command name, such as `ApplicationIndexerSync`.
     pub name: Option<String>,
-    /// Stable command name used when dispatching the request.
+    /// Display name for the command, such as `Application Indexer Sync`.
     pub command_name: Option<String>,
     /// Progress or completion message reported by the command.
     pub message: Option<String>,

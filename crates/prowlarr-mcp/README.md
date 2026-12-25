@@ -159,7 +159,9 @@ man -l ./man/prowlarr-mcp.1
 
 ## Configuration
 
-Config file default: `~/.config/prowlarr/config.toml` (or `--config` / `PROWLARR_CONFIG`).
+Config file default: `prowlarr/config.toml` in the platform's configuration
+directory when that file exists, otherwise `~/.config/prowlarr/config.toml` (or
+`--config` / `PROWLARR_CONFIG`).
 
 | Variable                            | Description                          |
 | ----------------------------------- | ------------------------------------ |

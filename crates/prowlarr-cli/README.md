@@ -147,8 +147,10 @@ before retrying. Malformed JSON bodies and core input validation errors use code
 
 ## Configuration
 
-Config file default location: `~/.config/prowlarr/config.toml`
-(override with `--config <PATH>` or `PROWLARR_CONFIG`).
+Config file default location: `prowlarr/config.toml` in the platform's
+configuration directory when that file exists, otherwise
+`~/.config/prowlarr/config.toml` (override with `--config <PATH>` or
+`PROWLARR_CONFIG`).
 
 Resolution precedence per key (highest first): CLI flag, then `PROWLARR_*` env,
 then `PROWLARR_*_FILE` env, then `config.toml`, then built-in defaults. Only the
