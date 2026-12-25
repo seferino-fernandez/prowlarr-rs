@@ -1,0 +1,44 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+------+------------+------------+------------+-------------+
+| ID     | Date | Indexer ID | Event Type | Successful | Download ID |
++====================================================================+
+| (none) |      |            |            |            |             |
++--------+------+------------+------------+------------+-------------+
+---END---
+=== empty csv: exit 0
+id,date,indexer_id,event_type,successful,download_id
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++----+----------------------+------------+--------------+------------+-------------+
+| ID | Date                 | Indexer ID | Event Type   | Successful | Download ID |
++==================================================================================+
+| 90 | 2026-07-15T19:20:30Z | 4          | indexerQuery | Yes        |             |
++----+----------------------+------------+--------------+------------+-------------+
+---END---
+=== populated csv: exit 0
+id,date,indexer_id,event_type,successful,download_id
+90,2026-07-15T19:20:30Z,4,indexerQuery,true,
+---END---
+=== populated json: exit 0
+[
+  {
+    "data": {
+      "elapsedTime": "215",
+      "query": "ubuntu",
+      "successful": "True"
+    },
+    "date": "2026-07-15T19:20:30Z",
+    "eventType": "indexerQuery",
+    "id": 90,
+    "indexerId": 4,
+    "successful": true
+  }
+]
+---END---

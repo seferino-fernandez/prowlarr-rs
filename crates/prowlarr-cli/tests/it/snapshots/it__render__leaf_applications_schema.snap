@@ -1,0 +1,54 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+----------------+----------------+
+| Name   | Implementation | ConfigContract |
++==========================================+
+| (none) |                |                |
++--------+----------------+----------------+
+---END---
+=== empty csv: exit 0
+name,implementation,config_contract
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++--------+----------------+----------------+
+| Name   | Implementation | ConfigContract |
++==========================================+
+| Sonarr | Sonarr         |                |
++--------+----------------+----------------+
+---END---
+=== populated csv: exit 0
+name,implementation,config_contract
+Sonarr,Sonarr,
+---END---
+=== populated json: exit 0
+[
+  {
+    "fields": [
+      {
+        "name": "baseUrl",
+        "privacy": "normal",
+        "value": "http://sonarr:8989"
+      },
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "test-key"
+      }
+    ],
+    "id": 3,
+    "implementation": "Sonarr",
+    "name": "Sonarr",
+    "syncLevel": "fullSync",
+    "tags": [
+      1,
+      2
+    ]
+  }
+]
+---END---

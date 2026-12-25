@@ -1,0 +1,47 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+----------+--------------+-----------------+---------------+
+| ID     | Label | Indexers | Applications | Indexer Proxies | Notifications |
++============================================================================+
+| (none) |       |          |              |                 |               |
++--------+-------+----------+--------------+-----------------+---------------+
+---END---
+=== empty csv: exit 0
+id,label,indexer_ids,application_ids,indexer_proxy_ids,notification_ids
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++----+--------+----------+--------------+-----------------+---------------+
+| ID | Label  | Indexers | Applications | Indexer Proxies | Notifications |
++=========================================================================+
+| 1  | movies | 4,9      | 2            |                 | 3             |
++----+--------+----------+--------------+-----------------+---------------+
+---END---
+=== populated csv: exit 0
+id,label,indexer_ids,application_ids,indexer_proxy_ids,notification_ids
+1,movies,"4,9",2,,3
+---END---
+=== populated json: exit 0
+[
+  {
+    "applicationIds": [
+      2
+    ],
+    "id": 1,
+    "indexerIds": [
+      4,
+      9
+    ],
+    "indexerProxyIds": [],
+    "label": "movies",
+    "notificationIds": [
+      3
+    ]
+  }
+]
+---END---

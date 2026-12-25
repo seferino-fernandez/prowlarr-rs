@@ -1,0 +1,58 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+--------+---------+
+| Time   | Level | Logger | Message |
++===================================+
+| (none) |       |        |         |
++--------+-------+--------+---------+
+---END---
+=== empty csv: exit 0
+time,level,logger,message
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++----------------------+-------+--------------------+----------------------+
+| Time                 | Level | Logger             | Message              |
++==========================================================================+
+| 2026-07-15T19:20:30Z | warn  | IndexerStatusCheck | Indexers unavailable |
+|----------------------+-------+--------------------+----------------------|
+| 2026-07-15T19:20:00Z | info  | Bootstrap          | Starting Prowlarr    |
++----------------------+-------+--------------------+----------------------+
+---END---
+=== populated csv: exit 0
+time,level,logger,message
+2026-07-15T19:20:30Z,warn,IndexerStatusCheck,Indexers unavailable
+2026-07-15T19:20:00Z,info,Bootstrap,Starting Prowlarr
+---END---
+=== populated json: exit 0
+{
+  "page": 1,
+  "pageSize": 50,
+  "records": [
+    {
+      "id": 2,
+      "level": "warn",
+      "logger": "IndexerStatusCheck",
+      "message": "Indexers unavailable",
+      "time": "2026-07-15T19:20:30Z"
+    },
+    {
+      "exception": "System.Exception: boom",
+      "exceptionType": "System.Exception",
+      "id": 1,
+      "level": "info",
+      "logger": "Bootstrap",
+      "message": "Starting Prowlarr",
+      "time": "2026-07-15T19:20:00Z"
+    }
+  ],
+  "sortDirection": "descending",
+  "sortKey": "time",
+  "totalRecords": 2
+}
+---END---

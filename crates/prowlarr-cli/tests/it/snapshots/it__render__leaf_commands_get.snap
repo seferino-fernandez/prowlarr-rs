@@ -1,0 +1,45 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++----+------+--------+--------+---------+-------+---------+
+| ID | Name | Status | Queued | Started | Ended | Message |
++=========================================================+
+|    |      |        |        |         |       |         |
++----+------+--------+--------+---------+-------+---------+
+---END---
+=== empty csv: exit 0
+id,name,status,queued,started,ended,message
+,,,,,,
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++----+-------------+-----------+----------------------+----------------------+----------------------+-----------+
+| ID | Name        | Status    | Queued               | Started              | Ended                | Message   |
++===============================================================================================================+
+| 12 | CheckHealth | completed | 2026-07-15T19:20:30Z | 2026-07-15T19:20:31Z | 2026-07-15T19:20:35Z | Completed |
++----+-------------+-----------+----------------------+----------------------+----------------------+-----------+
+---END---
+=== populated csv: exit 0
+id,name,status,queued,started,ended,message
+12,CheckHealth,completed,2026-07-15T19:20:30Z,2026-07-15T19:20:31Z,2026-07-15T19:20:35Z,Completed
+---END---
+=== populated json: exit 0
+{
+  "commandName": "Check Health",
+  "duration": "00:00:04",
+  "ended": "2026-07-15T19:20:35Z",
+  "id": 12,
+  "message": "Completed",
+  "name": "CheckHealth",
+  "priority": "normal",
+  "queued": "2026-07-15T19:20:30Z",
+  "result": "successful",
+  "started": "2026-07-15T19:20:31Z",
+  "status": "completed",
+  "trigger": "manual"
+}
+---END---

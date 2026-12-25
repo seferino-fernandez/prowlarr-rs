@@ -1,6 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-id,label,indexer_ids,application_ids,indexer_proxy_ids,notification_ids
----END---

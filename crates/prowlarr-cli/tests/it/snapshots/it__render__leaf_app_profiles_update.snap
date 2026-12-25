@@ -1,0 +1,49 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+
+| Field  | Value |
++================+
+| (none) |       |
++--------+-------+
+---END---
+=== empty csv: exit 0
+
+
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++-------------------------+----------+
+| Field                   | Value    |
++====================================+
+| enableAutomaticSearch   | Yes      |
+|-------------------------+----------|
+| enableInteractiveSearch | Yes      |
+|-------------------------+----------|
+| enableRss               | Yes      |
+|-------------------------+----------|
+| id                      | 1        |
+|-------------------------+----------|
+| minimumSeeders          | 1        |
+|-------------------------+----------|
+| name                    | Standard |
++-------------------------+----------+
+---END---
+=== populated csv: exit 0
+enable_automatic_search,enable_interactive_search,enable_rss,id,minimum_seeders,name
+true,true,true,1,1,Standard
+---END---
+=== populated json: exit 0
+{
+  "enableAutomaticSearch": true,
+  "enableInteractiveSearch": true,
+  "enableRss": true,
+  "id": 1,
+  "minimumSeeders": 1,
+  "name": "Standard"
+}
+---END---

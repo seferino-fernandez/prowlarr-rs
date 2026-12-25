@@ -1,0 +1,26 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------------------+-------+
+| Field              | Value |
++============================+
+| isValid            | Yes   |
+|--------------------+-------|
+| validationFailures |       |
++--------------------+-------+
+---END---
+=== empty csv: exit 0
+is_valid,validation_failures
+true,
+---END---
+=== empty json: exit 0
+{
+  "isValid": true,
+  "validationFailures": []
+}
+---END---
+=== populated table: same as empty table
+=== populated csv: same as empty csv
+=== populated json: same as empty json

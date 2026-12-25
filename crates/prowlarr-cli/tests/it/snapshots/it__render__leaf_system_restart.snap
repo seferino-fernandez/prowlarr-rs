@@ -1,0 +1,25 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 1
+---END---
+prowlarr: Prowlarr returned an unexpected response; the request may have reached Prowlarr
+=== empty csv: same as empty table
+=== empty json: same as empty table
+=== populated table: exit 0
++------------+-------+
+| Field      | Value |
++====================+
+| restarting | Yes   |
++------------+-------+
+---END---
+=== populated csv: exit 0
+restarting
+true
+---END---
+=== populated json: exit 0
+{
+  "restarting": true
+}
+---END---

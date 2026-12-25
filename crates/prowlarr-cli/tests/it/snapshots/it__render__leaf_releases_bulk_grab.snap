@@ -1,0 +1,65 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+------------+----------+------+---------+---------+------+
+| Title  | Indexer ID | Protocol | Size | Age (h) | Seeders | GUID |
++==================================================================+
+| (none) |            |          |      |         |         |      |
++--------+------------+----------+------+---------+---------+------+
+---END---
+=== empty csv: exit 0
+title,indexer_id,protocol,size,age_hours,seeders,guid
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++--------------------+------------+----------+------------+---------+---------+------+
+| Title              | Indexer ID | Protocol | Size       | Age (h) | Seeders | GUID |
++====================================================================================+
+| Ubuntu 26.04 amd64 | 4          | torrent  | 4294967296 |         | 42      | one  |
+|--------------------+------------+----------+------------+---------+---------+------|
+| Ubuntu 26.04 amd64 | 4          | torrent  | 4294967296 |         | 42      | two  |
++--------------------+------------+----------+------------+---------+---------+------+
+---END---
+=== populated csv: exit 0
+title,indexer_id,protocol,size,age_hours,seeders,guid
+Ubuntu 26.04 amd64,4,torrent,4294967296,,42,one
+Ubuntu 26.04 amd64,4,torrent,4294967296,,42,two
+---END---
+=== populated json: exit 0
+[
+  {
+    "categories": [
+      {
+        "id": 2000,
+        "name": "Movies"
+      }
+    ],
+    "guid": "one",
+    "indexerId": 4,
+    "protocol": "torrent",
+    "publishDate": "2025-07-15T19:30:00Z",
+    "seeders": 42,
+    "size": 4294967296,
+    "title": "Ubuntu 26.04 amd64"
+  },
+  {
+    "categories": [
+      {
+        "id": 2000,
+        "name": "Movies"
+      }
+    ],
+    "guid": "two",
+    "indexerId": 4,
+    "protocol": "torrent",
+    "publishDate": "2025-07-15T19:30:00Z",
+    "seeders": 42,
+    "size": 4294967296,
+    "title": "Ubuntu 26.04 amd64"
+  }
+]
+---END---

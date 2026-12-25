@@ -1,0 +1,47 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+------+-------------+
+| ID     | Name | Description |
++=============================+
+| (none) |      |             |
++--------+------+-------------+
+---END---
+=== empty csv: exit 0
+id,name,description
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++------+-----------+-------------+
+| ID   | Name      | Description |
++================================+
+| 2000 | Movies    | Films       |
+|------+-----------+-------------|
+| 2040 | Movies/HD |             |
++------+-----------+-------------+
+---END---
+=== populated csv: exit 0
+id,name,description
+2000,Movies,Films
+2040,Movies/HD,
+---END---
+=== populated json: exit 0
+[
+  {
+    "description": "Films",
+    "id": 2000,
+    "name": "Movies",
+    "subCategories": [
+      {
+        "id": 2040,
+        "name": "Movies/HD",
+        "subCategories": []
+      }
+    ]
+  }
+]
+---END---

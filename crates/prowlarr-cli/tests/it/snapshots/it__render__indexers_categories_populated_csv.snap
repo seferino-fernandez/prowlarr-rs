@@ -1,8 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-id,name,description
-2000,Movies,Films
-2040,Movies/HD,
----END---

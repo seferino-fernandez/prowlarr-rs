@@ -1,8 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-title,indexer_id,protocol,size,age_hours,seeders,guid
-Ubuntu 26.04 amd64,4,torrent,4294967296,,42,one
-Ubuntu 26.04 amd64,4,torrent,4294967296,,42,two
----END---

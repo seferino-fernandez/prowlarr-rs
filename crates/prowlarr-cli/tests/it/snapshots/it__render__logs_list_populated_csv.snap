@@ -1,8 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-time,level,logger,message
-2026-07-15T19:20:30Z,warn,IndexerStatusCheck,Indexers unavailable
-2026-07-15T19:20:00Z,info,Bootstrap,Starting Prowlarr
----END---

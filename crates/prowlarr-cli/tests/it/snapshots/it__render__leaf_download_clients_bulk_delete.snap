@@ -1,0 +1,29 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++------------------------------+---------------------+-------+--------+
+| Operation                    | Download Client IDs | Count | Queued |
++=====================================================================+
+| download_clients_bulk_delete | 2, 3                | 2     | No     |
++------------------------------+---------------------+-------+--------+
+---END---
+=== empty csv: exit 0
+operation,download_client_ids,count,queued
+download_clients_bulk_delete,2;3,2,false
+---END---
+=== empty json: exit 0
+{
+  "operation": "download_clients_bulk_delete",
+  "downloadClientIds": [
+    2,
+    3
+  ],
+  "count": 2,
+  "queued": false
+}
+---END---
+=== populated table: same as empty table
+=== populated csv: same as empty csv
+=== populated json: same as empty json

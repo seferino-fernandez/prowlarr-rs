@@ -1,0 +1,39 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++----------+-----------------+
+| Filename | Last Write Time |
++============================+
+| (none)   |                 |
++----------+-----------------+
+---END---
+=== empty csv: exit 0
+filename,last_write_time
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++--------------+----------------------+
+| Filename     | Last Write Time      |
++=====================================+
+| prowlarr.txt | 2026-07-15T19:20:30Z |
++--------------+----------------------+
+---END---
+=== populated csv: exit 0
+filename,last_write_time
+prowlarr.txt,2026-07-15T19:20:30Z
+---END---
+=== populated json: exit 0
+[
+  {
+    "contentsUrl": "/api/v1/log/file/prowlarr.txt",
+    "downloadUrl": "/logfile/prowlarr.txt",
+    "filename": "prowlarr.txt",
+    "id": 1,
+    "lastWriteTime": "2026-07-15T19:20:30Z"
+  }
+]
+---END---

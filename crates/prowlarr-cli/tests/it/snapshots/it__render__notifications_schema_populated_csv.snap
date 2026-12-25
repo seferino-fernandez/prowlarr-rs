@@ -1,7 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-name,implementation,config_contract
-Webhook 3,Webhook,WebhookSettings
----END---

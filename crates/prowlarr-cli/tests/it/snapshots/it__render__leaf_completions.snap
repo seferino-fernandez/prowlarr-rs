@@ -1,0 +1,12 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
+<125944 bytes, sha256 bf253a425a6ff799316b4a39b27bffe59a829e2f46dbe54a789e14e04bfdab91>
+---END---
+=== empty csv: same as empty table
+=== empty json: same as empty table
+=== populated table: same as empty table
+=== populated csv: same as empty table
+=== populated json: same as empty table

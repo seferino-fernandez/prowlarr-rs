@@ -1,0 +1,28 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++----------------------+------------------+-------+--------+
+| Operation            | Notification IDs | Count | Queued |
++==========================================================+
+| notifications_delete | 3                | 1     | No     |
++----------------------+------------------+-------+--------+
+---END---
+=== empty csv: exit 0
+operation,notification_ids,count,queued
+notifications_delete,3,1,false
+---END---
+=== empty json: exit 0
+{
+  "operation": "notifications_delete",
+  "notificationIds": [
+    3
+  ],
+  "count": 1,
+  "queued": false
+}
+---END---
+=== populated table: same as empty table
+=== populated csv: same as empty csv
+=== populated json: same as empty json

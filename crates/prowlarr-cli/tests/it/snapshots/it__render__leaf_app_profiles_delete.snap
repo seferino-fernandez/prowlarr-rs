@@ -1,0 +1,28 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++---------------------+-----------------+-------+--------+
+| Operation           | App Profile IDs | Count | Queued |
++========================================================+
+| app_profiles_delete | 1               | 1     | No     |
++---------------------+-----------------+-------+--------+
+---END---
+=== empty csv: exit 0
+operation,app_profile_ids,count,queued
+app_profiles_delete,1,1,false
+---END---
+=== empty json: exit 0
+{
+  "operation": "app_profiles_delete",
+  "appProfileIds": [
+    1
+  ],
+  "count": 1,
+  "queued": false
+}
+---END---
+=== populated table: same as empty table
+=== populated csv: same as empty csv
+=== populated json: same as empty json

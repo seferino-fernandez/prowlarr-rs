@@ -1,7 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-operation,download_client_ids,count,queued
-download_clients_bulk_delete,2;3,2,false
----END---
