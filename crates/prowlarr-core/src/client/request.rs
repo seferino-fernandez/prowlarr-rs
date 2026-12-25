@@ -353,7 +353,7 @@ impl super::ProwlarrClient {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] before any I/O when a path segment is
-    /// empty, `.` or `..`.
+    /// empty, `.` or `..`, or holds a tab or line break.
     pub(super) async fn call(
         &self,
         method: Method,
@@ -370,7 +370,7 @@ impl super::ProwlarrClient {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] before any I/O when a path segment is
-    /// empty, `.` or `..`.
+    /// empty, `.` or `..`, or holds a tab or line break.
     #[tracing::instrument(
         name = "call",
         level = "debug",
@@ -415,7 +415,8 @@ impl super::ProwlarrClient {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] when a path segment is empty, `.` or
-    /// `..`, or when a JSON body cannot be serialized.
+    /// `..`, or holds a tab or line break, and when a JSON body cannot be
+    /// serialized.
     fn prepare<K, V>(
         &self,
         method: Method,

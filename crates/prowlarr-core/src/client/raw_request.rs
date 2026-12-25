@@ -14,8 +14,8 @@ use crate::{Error, Method, Result};
 /// A request to any Prowlarr path, built by [`ProwlarrClient::request`].
 ///
 /// It goes through the same path as every typed call: each path segment is
-/// percent-encoded and an empty, `.` or `..` segment is refused before any
-/// I/O; error bodies are capped and have the API key and the JSON body's
+/// percent-encoded, and a segment that is empty, `.` or `..`, or that holds a
+/// tab or line break, is refused before any I/O; error bodies are capped and have the API key and the JSON body's
 /// secrets masked; and tracing and [`Error::Deserialization`] name the route
 /// `(raw)`, never the path. A response is returned as Prowlarr sent it.
 ///

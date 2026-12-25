@@ -51,7 +51,7 @@ cargo install prowlarr-mcp
 The archives are also on
 [GitHub Releases](https://github.com/seferino-fernandez/prowlarr-rs/releases).
 The `prowlarr-cli` crate installs the `prowlarr` binary. To use the library,
-add `prowlarr-core = "0.1"` to `[dependencies]`. From a checkout,
+run `cargo add prowlarr-core` in your project. From a checkout,
 `just install` builds and installs both binaries.
 
 Both binaries need CA certificates to start a connection, even to a plain

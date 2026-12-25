@@ -301,7 +301,8 @@ impl<R: ProviderResource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`crate::Error::InvalidInput`] for the field `path` before
-    /// sending a request when `name` is empty, `.` or `..`. Returns
+    /// sending a request when `name` is empty, `.` or `..`, or holds a tab or
+    /// line break. Returns
     /// [`crate::Error::Http`] for transport failures, [`crate::Error::Timeout`]
     /// when Prowlarr does not answer within the connect or request limit,
     /// [`crate::Error::Redirected`] for HTTP 3xx,
