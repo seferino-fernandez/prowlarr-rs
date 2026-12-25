@@ -726,6 +726,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_call_cancelled_before_its_confirmation_never_runs() {
+        let server = deletable_indexer();
+        server.respond_json(Method::GET, "/api/v1/tag", 200, &json!([]));
+        let tools = tools_for(&server);
+        let mut conn = McpConnection::open_legacy(
+            &tools,
+            LEGACY_ELICITATION_PROTOCOL,
+            json!({ "elicitation": {} }),
+            None,
+        )
+        .await;
+
+        conn.cancel_then_answer(delete_indexer(), accept()).await;
+        // Another call, answered after the cancelled one had its chance to run.
+        let result = complete(conn.call(request("prowlarr_list_tags", json!({}))).await);
+
+        assert_ne!(result.is_error, Some(true), "{result:?}");
+        assert_sent(&server, &[("GET", "/api/v1/tag")]);
+    }
+
+    #[tokio::test]
     async fn legacy_2025_06_18_require_asks_and_executes_on_accept() {
         let server = deletable_indexer();
         let tools = tools_confirming(&server, ConfirmDestructive::Require);
