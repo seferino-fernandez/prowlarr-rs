@@ -31,6 +31,7 @@ use crate::models::{CategoryId, IndexerId, Offset, Release, SearchLimit, SearchT
 /// # Ok::<(), prowlarr_core::Error>(())
 /// ```
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct SearchQuery {
     /// Optional free-form search text.
     pub query: Option<String>,

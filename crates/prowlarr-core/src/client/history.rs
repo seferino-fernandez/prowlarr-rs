@@ -37,6 +37,7 @@ use crate::models::{
 /// # Ok::<(), prowlarr_core::Error>(())
 /// ```
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct HistoryQuery {
     /// Optional one-based page number.
     pub page: Option<Page>,

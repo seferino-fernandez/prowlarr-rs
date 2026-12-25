@@ -289,10 +289,9 @@ impl McpOperation for GetProviderSchema {
     type Shape = bool;
     type Result = Items<ProviderView>;
     fn params(params: SchemaParams) -> Result<(Self::Params, bool), Failure> {
-        let filter = SchemaFilter {
-            name: params.name,
-            implementation: params.implementation,
-        };
+        let mut filter = SchemaFilter::default();
+        filter.name = params.name;
+        filter.implementation = params.implementation;
         let page = params.page.unwrap_or(Page::new_const::<1>());
         let query = (params.kind, filter, page, params.page_size.uncapped());
         Ok((query, params.verbose))

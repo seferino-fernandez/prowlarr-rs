@@ -40,6 +40,7 @@ use crate::{Error, Result};
 /// # Ok::<(), prowlarr_core::Error>(())
 /// ```
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct IndexerStatisticsQuery {
     /// Optional inclusive UTC range start.
     pub start_date: Option<Timestamp>,
