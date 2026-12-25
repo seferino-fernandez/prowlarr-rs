@@ -88,6 +88,47 @@ fn redact_json_masks_provider_fields_sensitive_keys_and_urls_at_any_depth() {
 }
 
 #[test]
+fn redact_json_masks_fields_by_privacy_or_credential_name() {
+    let named = |name: &str, value: &str| ProviderField {
+        name: Some(name.to_string()),
+        ..field(PrivacyLevel::Normal, value)
+    };
+    // Prowlarr's indexer definitions mark these fields `normal`.
+    for name in [
+        "password",
+        "apikey",
+        "passkey",
+        "cookie",
+        "2facode",
+        "twoFactorAuthCode",
+        "csrf_token",
+        "staffpass",
+        "pin",
+        "mamId",
+        "webHookUrl",
+    ] {
+        let value = redacted_value(&named(name, SENTINEL));
+        assert_eq!(value["value"], MASKED_VALUE, "{name}");
+
+        let unmarked = ProviderField {
+            privacy: None,
+            ..named(name, SENTINEL)
+        };
+        assert_eq!(redacted_value(&unmarked)["value"], MASKED_VALUE, "{name}");
+    }
+    for name in [
+        "baseUrl",
+        "username",
+        "category",
+        "port",
+        "additionalParameters",
+    ] {
+        let value = redacted_value(&named(name, "visible"));
+        assert_eq!(value["value"], "visible", "{name}");
+    }
+}
+
+#[test]
 fn redact_json_masks_password_and_api_key_fields_only() {
     let indexer = Indexer {
         fields: Some(vec![
@@ -223,7 +264,8 @@ fn source_secret_ranges_preserve_safe_messages_and_encoded_echo_context() {
         "apiKey": "direct-api-secret",
         "fields": [
             {"privacy": "password", "value": "provider password"},
-            {"privacy": "normal", "value": "ordinary-field-value"}
+            {"privacy": "normal", "name": "baseUrl", "value": "ordinary-field-value"},
+            {"privacy": "normal", "name": "cookie", "value": "uid=1 pass=2"}
         ]
     });
     let secrets = PreparedSecrets::new(&source_secrets(&source));
@@ -237,6 +279,7 @@ fn source_secret_ranges_preserve_safe_messages_and_encoded_echo_context() {
             "encoded provider+password was rejected",
             "encoded ******** was rejected",
         ),
+        ("the site refused uid=1 pass=2", "the site refused ********"),
         ("URL must use HTTP or HTTPS", "URL must use HTTP or HTTPS"),
         (
             "ordinary-provider-name and ordinary-field-value stay visible",
@@ -252,19 +295,22 @@ fn source_secret_ranges_preserve_safe_messages_and_encoded_echo_context() {
 }
 
 #[test]
-fn indexer_debug_masks_url_user_info_in_normal_fields() {
+fn provider_debug_hides_every_field_value() {
     let indexer = Indexer {
-        fields: Some(vec![field(
-            PrivacyLevel::Normal,
-            &format!("https://u:{SENTINEL}@example.invalid"),
-        )]),
+        name: Some("Movies".to_string()),
+        fields: Some(vec![ProviderField {
+            name: Some("comment".to_string()),
+            ..field(PrivacyLevel::Normal, SENTINEL)
+        }]),
         ..Indexer::default()
     };
 
     let debug = format!("{indexer:?}");
 
-    assert!(!debug.contains(SENTINEL));
-    assert!(debug.contains("https://u:********@example.invalid"));
+    assert!(!debug.contains(SENTINEL), "{debug}");
+    for kept in ["Movies", "comment", MASKED_VALUE] {
+        assert!(debug.contains(kept), "{debug}");
+    }
 }
 
 #[test]
@@ -287,6 +333,10 @@ fn structural_masking_uses_the_compound_sensitive_key_rule() {
         "X-Api-Key": "abc",
         "auth_token": "abc",
         "client_secret": "abc",
+        "accessToken": "abc",
+        "authkey": "abc",
+        "torrent_pass": "abc",
+        "rssKey": "abc",
         "mytoken": "abc",
         "sortKey": "abc"
     });
@@ -298,6 +348,10 @@ fn structural_masking_uses_the_compound_sensitive_key_rule() {
             "X-Api-Key": MASKED_VALUE,
             "auth_token": MASKED_VALUE,
             "client_secret": MASKED_VALUE,
+            "accessToken": MASKED_VALUE,
+            "authkey": MASKED_VALUE,
+            "torrent_pass": MASKED_VALUE,
+            "rssKey": MASKED_VALUE,
             "mytoken": "abc",
             "sortKey": "abc"
         })
@@ -319,6 +373,17 @@ fn compound_sensitive_names_are_request_secrets() {
     secrets.sort();
 
     assert_eq!(secrets, ["pw", "s3cret"]);
+}
+
+#[test]
+fn a_percent_encoded_query_is_read_like_a_plain_one() {
+    assert_eq!(
+        redact_text("http://host/go?to=http%3A%2F%2Fsite%2Frss%3Fapikey%3Dabc"),
+        "http://host/go?to=http%3A%2F%2Fsite%2Frss%3Fapikey%3D********"
+    );
+    assert_eq!(redact_text("tr%26passkey=abc"), "tr%26passkey=********");
+    // A `%` that starts no escape is ordinary text.
+    assert_eq!(redact_text("50%apikey=abc"), "50%apikey=********");
 }
 
 #[test]

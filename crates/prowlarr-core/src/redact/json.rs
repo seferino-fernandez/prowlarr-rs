@@ -3,20 +3,29 @@
 use std::borrow::Cow;
 
 use super::free_text::redact_free_text;
+use super::keys::is_credential_field_name;
 use super::{MASKED_VALUE, is_sensitive_key};
-use crate::models::MaskUnknownFields;
+use crate::models::MaskForDebug;
 
 /// Whether a provider field's `privacy` name marks its value as a secret:
 /// `password`, `apiKey`, or a level this client does not recognize.
-pub(super) fn is_secret_privacy_name(privacy: &str) -> bool {
+fn is_secret_privacy_name(privacy: &str) -> bool {
     !matches!(privacy, "normal" | "userName")
+}
+
+/// Whether `object` is a provider field that holds a credential, by its
+/// `privacy` or, because Prowlarr marks many credentials `normal`, by its
+/// `name`.
+pub(super) fn is_secret_field(object: &serde_json::Map<String, serde_json::Value>) -> bool {
+    let text = |key| object.get(key).and_then(serde_json::Value::as_str);
+    text("privacy").is_some_and(is_secret_privacy_name)
+        || text("name").is_some_and(is_credential_field_name)
 }
 
 /// Recursively masks credentials embedded in JSON.
 ///
-/// Provider-field objects with `privacy` set to `password`, `apiKey`, or an
-/// unrecognized level have their `value` replaced. Values under
-/// credential-like keys are masked, and every string gets the free-text
+/// Provider-field objects that [hold a credential](is_secret_field) have
+/// their `value` replaced. Values under credential-like keys are masked, and every string gets the free-text
 /// rules of [`redact_text`](super::redact_text).
 pub(super) fn redact_json(value: &mut serde_json::Value) {
     redact_json_with(value, &redact_free_text);
@@ -34,11 +43,7 @@ pub(super) fn redact_json_with(
             }
         }
         serde_json::Value::Object(object) => {
-            let secret = object
-                .get("privacy")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(is_secret_privacy_name);
-            if secret && object.contains_key("value") {
+            if object.contains_key("value") && is_secret_field(object) {
                 let _old = object.insert(
                     "value".to_string(),
                     serde_json::Value::String(MASKED_VALUE.to_string()),
@@ -65,18 +70,19 @@ pub(super) fn redact_json_with(
     }
 }
 
-/// Writes `value` as `Debug` output named `name`, with its credentials and
-/// every property it does not model, nested ones included, masked.
+/// Writes `value` as `Debug` output named `name`, with its credentials, every
+/// provider-field value and every property it does not model, nested ones
+/// included, masked.
 pub(crate) fn fmt_redacted_provider<T>(
     name: &str,
     value: &T,
     formatter: &mut std::fmt::Formatter<'_>,
 ) -> std::fmt::Result
 where
-    T: Clone + serde::Serialize + MaskUnknownFields,
+    T: Clone + serde::Serialize + MaskForDebug,
 {
     let mut value = value.clone();
-    value.mask_unknown_fields();
+    value.mask_for_debug();
     match serde_json::to_value(value) {
         Ok(mut json) => {
             redact_json(&mut json);

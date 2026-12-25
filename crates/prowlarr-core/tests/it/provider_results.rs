@@ -164,7 +164,11 @@ fn selected_provider_debug_redacts_secret_fields_without_mutating_exact_values()
         value: Some(json!("visible-provider-value")),
         ..ProviderField::default()
     };
-    assert!(format!("{plain_field:?}").contains("visible-provider-value"));
+    let plain_debug = format!("{plain_field:?}");
+    assert!(
+        !plain_debug.contains("visible-provider-value"),
+        "{plain_debug}"
+    );
 
     for value in [
         &indexer.fields,

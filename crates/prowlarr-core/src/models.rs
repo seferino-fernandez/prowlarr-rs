@@ -241,7 +241,7 @@ pub use self::tv_search_param::TvSearchParam;
 pub mod ui_config;
 pub use self::ui_config::UiConfig;
 pub mod unknown_fields;
-pub(crate) use self::unknown_fields::MaskUnknownFields;
+pub(crate) use self::unknown_fields::MaskForDebug;
 pub use self::unknown_fields::UnknownFields;
 pub mod update_changes;
 pub use self::update_changes::UpdateChanges;

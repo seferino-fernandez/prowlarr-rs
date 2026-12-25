@@ -2,19 +2,58 @@
 
 use super::free_text::is_part_separator;
 
-/// The sensitive keys, in lower case.
-const SENSITIVE_KEYS: [&str; 10] = [
+/// The sensitive keys, in lower case and without `-` and `_`.
+const SENSITIVE_KEYS: [&str; 12] = [
     "apikey",
-    "api_key",
     "apitoken",
+    "authkey",
     "password",
     "passwordconfirmation",
     "sslcertpassword",
     "proxypassword",
     "passkey",
+    "rsskey",
     "secret",
     "token",
+    "torrentpass",
 ];
+
+/// Text in the name of a provider field that holds a credential, in lower
+/// case and without `-` and `_`.
+const CREDENTIAL_FIELD_WORDS: [&str; 9] = [
+    "2fa",
+    "apikey",
+    "authkey",
+    "cookie",
+    "pass",
+    "secret",
+    "token",
+    "twofactor",
+    "webhook",
+];
+
+/// Whole names of provider fields that hold a credential, written like
+/// [`CREDENTIAL_FIELD_WORDS`]. `mamid` is a tracker's session cookie.
+const CREDENTIAL_FIELD_NAMES: [&str; 3] = ["mamid", "pin", "rsskey"];
+
+/// Whether the name of a provider field, such as `passkey` or `2facode`,
+/// marks its value as a credential.
+///
+/// Prowlarr's indexer definitions mark most passwords, API keys and cookies
+/// with the `normal` privacy, so the name has to say it. This is wider than
+/// [`is_sensitive_key`], which also reads ordinary text, where `pass: no` or
+/// `cookie: expired` holds nothing to hide.
+pub(super) fn is_credential_field_name(name: &str) -> bool {
+    let name = name
+        .chars()
+        .filter(|character| !matches!(character, '-' | '_'))
+        .map(|character| character.to_ascii_lowercase())
+        .collect::<String>();
+    CREDENTIAL_FIELD_NAMES.contains(&name.as_str())
+        || CREDENTIAL_FIELD_WORDS
+            .iter()
+            .any(|word| name.contains(word))
+}
 
 /// The length of the longest of the [`SENSITIVE_KEYS`].
 const LONGEST_SENSITIVE_KEY: usize = {
@@ -36,9 +75,10 @@ const LONGEST_SENSITIVE_KEY: usize = {
 /// URL query and path components, and free text.
 ///
 /// A leading `x-` or `x_` is dropped and the name is split into parts at
-/// `-` and `_`. The name matches when its parts, or some trailing run of
-/// them, joined, are a sensitive key, compared in any case. So `X-Api-Key`
-/// names `apikey`, and `access_token` and `X-Auth-Token` end in `token`, but
+/// `-` and `_`, and before a capital that follows a small letter or a digit.
+/// The name matches when its parts, or some trailing run of them, joined, are
+/// a sensitive key, compared in any case. So `X-Api-Key` names `apikey`, and
+/// `access_token`, `accessToken` and `X-Auth-Token` end in `token`, but
 /// `mytoken` and `authtoken` have no part boundary before `token`.
 ///
 /// The name is read backwards, without `-` and `_`, into a buffer as long as
@@ -67,7 +107,11 @@ pub(super) fn is_sensitive_key(key: &str) -> bool {
         let starts_part = index
             .checked_sub(1)
             .and_then(|before| bytes.get(before))
-            .is_none_or(|&before| is_part_separator(before));
+            .is_none_or(|&before| {
+                is_part_separator(before)
+                    || (byte.is_ascii_uppercase()
+                        && (before.is_ascii_lowercase() || before.is_ascii_digit()))
+            });
         if starts_part
             && tail.get(start..).is_some_and(|run| {
                 SENSITIVE_KEYS

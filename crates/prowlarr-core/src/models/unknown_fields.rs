@@ -107,53 +107,54 @@ impl std::fmt::Debug for UnknownFields {
     }
 }
 
-/// Masks the unmodelled properties of a provider before it is printed.
+/// Masks what `Debug` output never shows, before a model is printed.
 ///
-/// A provider serializes for its `Debug` output, which leaves nothing to tell a
+/// A model serializes for its `Debug` output, which leaves nothing to tell a
 /// modelled property from an unmodelled one, so they are masked first.
-pub(crate) trait MaskUnknownFields {
-    /// Replaces the value of every unmodelled property, nested ones included.
-    fn mask_unknown_fields(&mut self);
+pub(crate) trait MaskForDebug {
+    /// Replaces the value of every provider field and unmodelled property,
+    /// nested ones included.
+    fn mask_for_debug(&mut self);
 }
 
-impl MaskUnknownFields for UnknownFields {
-    fn mask_unknown_fields(&mut self) {
+impl MaskForDebug for UnknownFields {
+    fn mask_for_debug(&mut self) {
         for value in self.0.values_mut() {
             *value = Value::String(MASKED_VALUE.to_string());
         }
     }
 }
 
-impl<T: MaskUnknownFields> MaskUnknownFields for Option<T> {
-    fn mask_unknown_fields(&mut self) {
+impl<T: MaskForDebug> MaskForDebug for Option<T> {
+    fn mask_for_debug(&mut self) {
         if let Some(value) = self {
-            value.mask_unknown_fields();
+            value.mask_for_debug();
         }
     }
 }
 
-impl<T: MaskUnknownFields> MaskUnknownFields for Vec<T> {
-    fn mask_unknown_fields(&mut self) {
+impl<T: MaskForDebug> MaskForDebug for Vec<T> {
+    fn mask_for_debug(&mut self) {
         for value in self {
-            value.mask_unknown_fields();
+            value.mask_for_debug();
         }
     }
 }
 
-/// Implements [`MaskUnknownFields`] for models, each listed with its fields that
+/// Implements [`MaskForDebug`] for models, each listed with its fields that
 /// hold other models.
-macro_rules! mask_unknown_fields {
+macro_rules! mask_for_debug {
     ($($model:ty { $($nested:ident),* })*) => {$(
-        impl MaskUnknownFields for $model {
-            fn mask_unknown_fields(&mut self) {
-                self.extra.mask_unknown_fields();
-                $(self.$nested.mask_unknown_fields();)*
+        impl MaskForDebug for $model {
+            fn mask_for_debug(&mut self) {
+                self.extra.mask_for_debug();
+                $(self.$nested.mask_for_debug();)*
             }
         }
     )*};
 }
 
-mask_unknown_fields! {
+mask_for_debug! {
     Application { fields, message, presets }
     DownloadClient { fields, message, presets, categories }
     Indexer { fields, message, presets, capabilities, status }
@@ -163,7 +164,17 @@ mask_unknown_fields! {
     IndexerCapability { categories }
     IndexerCategory { sub_categories }
     IndexerStatus {}
-    ProviderField { select_options }
     ProviderMessage {}
     SelectOption {}
+}
+
+/// Prowlarr marks many credentials `normal`, so no value is shown.
+impl MaskForDebug for ProviderField {
+    fn mask_for_debug(&mut self) {
+        if let Some(value) = &mut self.value {
+            *value = Value::String(MASKED_VALUE.to_string());
+        }
+        self.extra.mask_for_debug();
+        self.select_options.mask_for_debug();
+    }
 }
