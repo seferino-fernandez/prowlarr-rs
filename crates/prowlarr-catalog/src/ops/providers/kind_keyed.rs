@@ -443,7 +443,7 @@ impl Operation for DeleteProvider {
     const SPEC: Spec = kind_spec!(
         id: "providers_delete",
         title: "Delete Prowlarr provider",
-        policy: Policy::DELETE,
+        policy: Policy::EXTERNAL_DELETE,
         name: "prowlarr_delete_provider",
         description: "Permanently delete one provider of one kind by positive persisted `id`.",
         kinds: ProviderKind,
@@ -545,7 +545,7 @@ impl Operation for BulkEditProviders {
     const SPEC: Spec = kind_spec!(
         id: "providers_bulk_edit",
         title: "Bulk update Prowlarr providers",
-        policy: Policy::CLOSED_UPDATE,
+        policy: Policy::EXTERNAL_UPDATE,
         name: "prowlarr_bulk_edit_providers",
         description: "Update the providers of one kind selected by one complete bulk `body` (`IndexerBulk`, `ApplicationBulk` or `DownloadClientBulk`); returns the updated providers as compact summaries, or as full resources with `verbose`.",
         kinds: BulkProviderKind,
@@ -566,7 +566,7 @@ impl Operation for BulkDeleteProviders {
     const SPEC: Spec = kind_spec!(
         id: "providers_bulk_delete",
         title: "Bulk delete Prowlarr providers",
-        policy: Policy::DELETE,
+        policy: Policy::EXTERNAL_DELETE,
         name: "prowlarr_bulk_delete_providers",
         description: "Permanently delete the providers of one kind selected by one complete bulk `body` (`IndexerBulk`, `ApplicationBulk` or `DownloadClientBulk`).",
         kinds: BulkProviderKind,

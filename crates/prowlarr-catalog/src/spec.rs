@@ -158,6 +158,12 @@ impl Policy {
         idempotent: true,
         open_world: false,
     };
+    /// Permanently deletes resources, which Prowlarr may also remove from its
+    /// downstream applications.
+    pub const EXTERNAL_DELETE: Self = Self {
+        open_world: true,
+        ..Self::DELETE
+    };
     /// Tests, actions and grabs that contact external services.
     pub const EXTERNAL_ACTION: Self = Self::EXTERNAL_CREATE;
     /// External work that may also destroy data, such as a background command.

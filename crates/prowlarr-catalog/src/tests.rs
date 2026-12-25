@@ -61,8 +61,22 @@ fn policies_fall_into_the_safety_classes() {
                 "{id}: writes declare destructiveness"
             );
         }
-        if id.ends_with("_delete") {
+    }
+}
+
+#[test]
+fn risky_operations_have_the_policy_of_their_kind() {
+    for spec in specs() {
+        let id = spec.id;
+        let policy = spec.policy;
+        if id == "app_profiles_delete" {
             assert_eq!(policy, Policy::DELETE, "{id}");
+        } else if id.ends_with("_delete") {
+            // Prowlarr removes a deleted indexer from its applications.
+            assert_eq!(policy, Policy::EXTERNAL_DELETE, "{id}");
+        }
+        if id.ends_with("_bulk_edit") {
+            assert!(policy.open_world, "{id}: applications receive the edit");
         }
         if matches!(id, "system_restart" | "system_shutdown") {
             assert_eq!(policy, Policy::PROCESS_ACTION, "{id}");
@@ -81,6 +95,7 @@ fn policies_fall_into_the_safety_classes() {
 fn exactly_the_destructive_presets_need_confirmation() {
     let destructive = [
         Policy::DELETE,
+        Policy::EXTERNAL_DELETE,
         Policy::DESTRUCTIVE_EXTERNAL_ACTION,
         Policy::PROCESS_ACTION,
     ];
