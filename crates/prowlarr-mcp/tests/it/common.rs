@@ -7,7 +7,6 @@
     reason = "a missing test binary or failed setup must fail the test"
 )]
 
-use std::ffi::OsString;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::TcpListener;
 use std::thread::JoinHandle;
@@ -15,32 +14,23 @@ use std::thread::JoinHandle;
 use serde_json::Value;
 use tempfile::NamedTempFile;
 
-/// The coverage tools' profile path, which a child must inherit for its
-/// coverage data to be collected; `None` outside a coverage run.
-fn profile_file() -> Option<OsString> {
-    std::env::var_os("LLVM_PROFILE_FILE")
-}
-
-/// The server binary with an empty environment, except the coverage
-/// profile path.
-pub(crate) fn command() -> assert_cmd::Command {
-    let mut command = assert_cmd::Command::cargo_bin("prowlarr-mcp").expect("binary exists");
-    command.env_clear();
-    if let Some(profile) = profile_file() {
-        command.env("LLVM_PROFILE_FILE", profile);
-    }
-    command
-}
-
-/// [`command`] as a [`std::process::Command`], for tests that talk to the
-/// server while it runs.
+/// The server binary with an empty environment, except the coverage profile
+/// path, without which a coverage run would lose the child's data, and
+/// `SystemRoot`, without which Windows opens no socket.
 pub(crate) fn spawnable() -> std::process::Command {
     let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("prowlarr-mcp"));
     command.env_clear();
-    if let Some(profile) = profile_file() {
-        command.env("LLVM_PROFILE_FILE", profile);
+    for name in ["LLVM_PROFILE_FILE", "SystemRoot"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
     }
     command
+}
+
+/// [`spawnable`] with `assert_cmd`'s assertions.
+pub(crate) fn command() -> assert_cmd::Command {
+    assert_cmd::Command::from_std(spawnable())
 }
 
 /// A config file holding `contents`, removed when dropped.
