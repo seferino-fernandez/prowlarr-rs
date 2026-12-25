@@ -1,6 +1,6 @@
 //! Result envelopes: a collection with its paging, and an opaque body.
 
-use prowlarr_core::models::{RecordPage, SortDirection};
+use prowlarr_core::models::{RecordPage, SortDirection, UnknownFields};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -28,6 +28,9 @@ pub struct Items<T> {
     /// Direction Prowlarr sorted a paged read in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort_direction: Option<SortDirection>,
+    /// Other properties Prowlarr sent with a paged read, as it sent them.
+    #[serde(default, skip_serializing_if = "UnknownFields::is_empty")]
+    pub extra: UnknownFields,
 }
 
 impl<T> From<Vec<T>> for Items<T> {
@@ -40,6 +43,7 @@ impl<T> From<Vec<T>> for Items<T> {
             total_records: None,
             sort_key: None,
             sort_direction: None,
+            extra: UnknownFields::default(),
         }
     }
 }
@@ -70,6 +74,12 @@ impl<T> Items<T> {
             sort_direction,
             ..self
         }
+    }
+
+    /// These items with the page properties this client does not model.
+    #[must_use]
+    pub fn with_extra(self, extra: UnknownFields) -> Self {
+        Self { extra, ..self }
     }
 }
 

@@ -118,6 +118,7 @@ mod tests {
                 "sortKey": "date",
                 "sortDirection": "descending",
                 "totalRecords": 31,
+                "filters": [{ "key": "eventType" }],
                 "records": [history_record()]
             }),
             "prowlarr_list_history",
@@ -133,7 +134,8 @@ mod tests {
                 "page_size": 10,
                 "total_records": 31,
                 "sort_key": "date",
-                "sort_direction": "descending"
+                "sort_direction": "descending",
+                "extra": { "filters": [{ "key": "eventType" }] }
             })
         );
     }

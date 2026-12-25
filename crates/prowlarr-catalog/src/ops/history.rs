@@ -402,6 +402,7 @@ mod mcp_args {
             Items::project(output.records.unwrap_or_default(), verbose)
                 .paged(output.page, output.page_size, output.total_records)
                 .sorted(output.sort_key, output.sort_direction)
+                .with_extra(output.extra)
         }
     }
 
