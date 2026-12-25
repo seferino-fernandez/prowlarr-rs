@@ -104,7 +104,7 @@ mod tests {
             ),
             (
                 Error::Http(http),
-                "cannot reach Prowlarr: request failed".to_string(),
+                "the request could not be built".to_string(),
             ),
             (
                 Error::Io(std::io::Error::other("missing.key")),

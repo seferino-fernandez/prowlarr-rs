@@ -46,9 +46,9 @@ impl<'a> Applications<'a> {
     /// [`crate::Error::Authentication`] for HTTP 401,
     /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::Api`] for
     /// other non-success statuses, and [`crate::Error::Deserialization`] when a
-    /// successful response does not match its documented JSON shape. Returns
-    /// [`crate::Error::InvalidInput`] when Prowlarr lists an application,
-    /// enabled indexer, or application tag without a positive id.
+    /// successful response does not match its documented JSON shape. A
+    /// [`crate::Error::Api`] with a success status means that Prowlarr listed
+    /// an application or an enabled indexer without an id.
     ///
     /// When several requests fail, the first failure is returned. A failed read
     /// does not stop the application tests from being sent.

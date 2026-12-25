@@ -428,8 +428,10 @@ async fn run_and_wait_rejects_a_queued_record_without_an_id() {
     let requests = server.requests();
     assert_eq!(requests.len(), 1);
     assert_queues(&requests[0], &json!({ "name": "Backup" }));
+    assert!(error.outcome_unknown(), "{error:?}");
     assert!(
-        matches!(error, Error::InvalidInput { field: "command_id", message } if message == "Prowlarr queued the command without an id")
+        matches!(&error, Error::Api(api) if api.message() == "Prowlarr queued the command without an id"),
+        "{error:?}"
     );
 }
 

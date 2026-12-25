@@ -308,23 +308,27 @@ fn each_application_keeps_prowlarr_order_with_its_tag_labels_and_test() {
 
 #[test]
 fn an_application_or_enabled_indexer_with_a_zero_or_absent_id_is_rejected() {
-    for (applications, indexers, expected_field) in [
+    for (applications, indexers, expected) in [
         (
             json!([{"id": 0, "name": "Sonarr"}]),
             json!([]),
-            Some("application_id"),
+            Some("Prowlarr listed an application without an id"),
         ),
         (
             json!([{"name": "Sonarr"}]),
             json!([]),
-            Some("application_id"),
+            Some("Prowlarr listed an application without an id"),
         ),
         (
             json!([]),
             json!([{"id": 0, "enable": true}]),
-            Some("indexer_id"),
+            Some("Prowlarr listed an indexer without an id"),
         ),
-        (json!([]), json!([{"enable": true}]), Some("indexer_id")),
+        (
+            json!([]),
+            json!([{"enable": true}]),
+            Some("Prowlarr listed an indexer without an id"),
+        ),
         (json!([]), json!([{"id": 0, "enable": false}]), None),
         (json!([]), json!([{"id": 0}]), None),
     ] {
@@ -334,11 +338,11 @@ fn an_application_or_enabled_indexer_with_a_zero_or_absent_id_is_rejected() {
 
         let result = build(applications, indexers, Vec::new(), Vec::new());
 
-        match expected_field {
-            Some(expected_field) => assert!(
+        match expected {
+            Some(expected) => assert!(
                 matches!(
-                    result,
-                    Err(Error::InvalidInput { field, .. }) if field == expected_field
+                    &result,
+                    Err(Error::Api(api)) if api.message() == expected
                 ),
                 "{label}: {result:?}"
             ),
