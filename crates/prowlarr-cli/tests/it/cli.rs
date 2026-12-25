@@ -1294,6 +1294,33 @@ fn applications_sync_check_fails_when_test_all_does() {
 }
 
 #[test]
+fn only_a_failed_write_says_that_it_may_have_reached_prowlarr() {
+    let server = Prowlarr::new();
+    for (method, path) in [
+        (Method::GET, "/api/v1/system/status"),
+        (Method::POST, "/api/v1/appprofile"),
+    ] {
+        server.on(method, path).empty(502).expect(1);
+    }
+
+    server
+        .command()
+        .arg("status")
+        .assert()
+        .code(1)
+        .stderr(ends_with("with status 502\n"));
+    server
+        .command()
+        .args(["app-profiles", "create", "-"])
+        .write_stdin(r#"{"name": "new"}"#)
+        .assert()
+        .code(1)
+        .stderr(ends_with(
+            "with status 502; the request may have reached Prowlarr\n",
+        ));
+}
+
+#[test]
 fn a_refused_request_quotes_prowlarr_exactly() {
     for (status, expected) in [
         (
