@@ -73,7 +73,8 @@ fn collect_secret_strings(value: &serde_json::Value, secrets: &mut Vec<String>) 
     }
 }
 
-/// Request-secret matchers prepared once per request, before it is sent.
+/// Request-secret matchers, built when a failed request needs its error text
+/// masked.
 /// Raw patterns also match the decoded byte view; the original view includes
 /// their JSON-escaped forms.
 pub(crate) struct PreparedSecrets {
