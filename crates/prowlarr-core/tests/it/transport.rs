@@ -16,7 +16,9 @@ use crate::common::client_for_server;
 
 use prowlarr_core::error::{ConfigError, TimeoutKind};
 use prowlarr_core::models::{BackupUpload, DownloadClient, Indexer, IndexerId, LogFileName};
+use prowlarr_core::testing::InMemory;
 use prowlarr_core::{Config, Error, ForceTest, Method, ProwlarrClient, SecretString};
+use serde_json::json;
 use tracing::subscriber::DefaultGuard;
 use tracing_subscriber::EnvFilter;
 use wiremock::matchers::{header, method, path};
@@ -1444,4 +1446,27 @@ async fn transport_failure_emits_event_without_url_or_api_key() {
     assert_absent(&output, "status=");
     assert_absent(&output, &address);
     assert_absent(&output, TRACE_API_KEY);
+}
+
+#[tokio::test]
+async fn a_404_for_one_tag_or_command_names_it() {
+    let server = InMemory::new();
+    let missing = json!({ "message": "NotFound" });
+    server.respond_json(Method::GET, "/api/v1/tag/detail/{id}", 404, &missing);
+    server.respond_json(Method::DELETE, "/api/v1/command/{id}", 404, &missing);
+    let client = crate::common::client_for(&server);
+
+    let tag = client
+        .tags()
+        .get_details(prowlarr_core::models::TagId::new(7).unwrap())
+        .await
+        .unwrap_err();
+    let command = client
+        .commands()
+        .cancel(prowlarr_core::models::CommandId::new(7).unwrap())
+        .await
+        .unwrap_err();
+
+    assert_eq!(tag.to_string(), "tag 7 was not found");
+    assert_eq!(command.to_string(), "command 7 was not found");
 }
