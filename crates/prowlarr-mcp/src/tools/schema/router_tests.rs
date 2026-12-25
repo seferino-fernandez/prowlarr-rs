@@ -164,7 +164,6 @@ fn id_properties_are_positive_inline_integers() {
         // Typed IDs, bounded query values, and inlined request enums must add
         // no `$defs` entries beyond the shared enums listed here.
         let expected_definitions: &[&str] = match expected.name {
-            "prowlarr_get_indexer_stats" => &["DownloadProtocol"],
             "prowlarr_list_history" => &["SortDirection"],
             _ => &[],
         };
