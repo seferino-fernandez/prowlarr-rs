@@ -783,8 +783,8 @@ async fn https_against_plain_http_names_the_tls_handshake() {
     );
 }
 
-#[tokio::test]
-async fn a_success_body_cut_short_is_a_transport_error_even_when_the_body_is_ignored() {
+/// The error of a write whose connection closes once `answer` is sent.
+async fn error_after_partial_answer(answer: &'static [u8]) -> Error {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -793,10 +793,7 @@ async fn a_success_body_cut_short_is_a_transport_error_even_when_the_body_is_ign
         let (mut stream, _) = listener.accept().await.unwrap();
         let mut request = [0_u8; 4096];
         let _read = stream.read(&mut request).await.unwrap();
-        stream
-            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1048576\r\nConnection: close\r\n\r\n")
-            .await
-            .unwrap();
+        stream.write_all(answer).await.unwrap();
     });
 
     let client = client_for_server(&base_url).unwrap();
@@ -806,7 +803,36 @@ async fn a_success_body_cut_short_is_a_transport_error_even_when_the_body_is_ign
         .await
         .unwrap_err();
     server.await.unwrap();
+    error
+}
+
+#[tokio::test]
+async fn a_success_body_cut_short_is_a_transport_error_even_when_the_body_is_ignored() {
+    let error = error_after_partial_answer(
+        b"HTTP/1.1 200 OK\r\nContent-Length: 1048576\r\nConnection: close\r\n\r\n",
+    )
+    .await;
     assert!(matches!(error, Error::Http(_)), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_connection_closed_before_the_answer_is_not_an_unreachable_server() {
+    let error = error_after_partial_answer(b"").await;
+    assert!(matches!(error, Error::Http(_)), "{error:?}");
+    assert!(error.outcome_unknown());
+    assert_eq!(error.public_message(), "lost the connection to Prowlarr");
+}
+
+#[tokio::test]
+async fn an_error_body_cut_short_keeps_its_status_and_drops_the_part_read() {
+    let error = error_after_partial_answer(
+        b"HTTP/1.1 500 Oops\r\nContent-Length: 100\r\n\r\nrejected test-k",
+    )
+    .await;
+    assert_eq!(
+        error.to_string(),
+        "API error (500): the error response could not be read"
+    );
 }
 
 #[test]

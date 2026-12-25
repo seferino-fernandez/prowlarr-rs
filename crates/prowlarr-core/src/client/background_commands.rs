@@ -180,8 +180,8 @@ impl<'a> Commands<'a> {
     /// # Errors
     ///
     /// Returns queue failures unchanged from [`Self::run`],
-    /// [`crate::Error::InvalidInput`] when the queued record has no positive id,
-    /// and [`crate::Error::CommandQueued`] with that id when a status read fails.
+    /// [`crate::Error::Api`] with a success status when the queued record has
+    /// no positive id, and [`crate::Error::CommandQueued`] with that id when a status read fails.
     ///
     /// # Cancel safety
     ///
@@ -193,9 +193,8 @@ impl<'a> Commands<'a> {
         options: CommandWaitOptions,
     ) -> crate::Result<Command> {
         let queued = self.run(command).await?;
-        let id = queued.id.ok_or_else(|| crate::Error::InvalidInput {
-            field: "command_id",
-            message: "Prowlarr queued the command without an id".to_string(),
+        let id = queued.id.ok_or_else(|| {
+            crate::Error::unusable_answer("Prowlarr queued the command without an id")
         })?;
         self.wait(id, options)
             .await

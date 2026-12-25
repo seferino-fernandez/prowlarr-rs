@@ -121,7 +121,7 @@ impl HttpTransport {
                 .await
                 .map_err(|source| Error::transport(source, kind))?
         } else {
-            read_capped(&mut response, kind).await?
+            read_capped(&mut response).await
         };
         Ok(RawResponse {
             status: status.as_u16(),
@@ -131,9 +131,18 @@ impl HttpTransport {
     }
 }
 
+/// Stands for the body of a failed response that could not be read whole.
+///
+/// The part that was read is dropped, because a secret cut in two would not be
+/// found and masked.
+const UNREADABLE_ERROR_BODY: &[u8] = b"the error response could not be read";
+
 /// Reads a failed response's body, stopping one byte past the error-body
 /// cap so that an oversized body is never held whole.
-async fn read_capped(response: &mut reqwest::Response, kind: TimeoutKind) -> Result<bytes::Bytes> {
+///
+/// A read that fails gives [`UNREADABLE_ERROR_BODY`] instead of an error, so
+/// the response keeps its status.
+async fn read_capped(response: &mut reqwest::Response) -> bytes::Bytes {
     let limit = MAX_ERROR_MESSAGE_BYTES + 1;
     let mut body = Vec::new();
     while body.len() < limit {
@@ -143,10 +152,10 @@ async fn read_capped(response: &mut reqwest::Response, kind: TimeoutKind) -> Res
                 body.extend_from_slice(chunk.get(..take).unwrap_or_default());
             }
             Ok(None) => break,
-            Err(source) => return Err(Error::transport(source, kind)),
+            Err(_unreadable) => return bytes::Bytes::from_static(UNREADABLE_ERROR_BODY),
         }
     }
-    Ok(body.into())
+    body.into()
 }
 
 impl Transport for HttpTransport {

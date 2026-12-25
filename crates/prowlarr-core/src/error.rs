@@ -209,6 +209,13 @@ impl Error {
         )
     }
 
+    /// The error for a success answer that lacks what the call needs from it.
+    ///
+    /// `problem` is this crate's own text.
+    pub(crate) fn unusable_answer(problem: &str) -> Self {
+        Self::api(200, problem)
+    }
+
     /// Builds an [`Error::Api`] like [`Self::api`], also masking every exact
     /// representation of `secrets`.
     pub(crate) fn api_with_secrets(status: u16, body: &str, secrets: &PreparedSecrets) -> Self {
@@ -253,7 +260,8 @@ impl Error {
     ///
     /// True when the request may have reached Prowlarr but its answer was
     /// lost or unusable: a request or transfer timeout, a transport failure
-    /// after the connection was made, an undecodable success body, or a
+    /// after the connection was made, a success answer the caller cannot use,
+    /// an HTTP 502 or 504 from a proxy that lost Prowlarr's answer, or a
     /// queued command whose status read failed. Check state before retrying
     /// a non-idempotent call that failed this way.
     ///
@@ -276,8 +284,8 @@ impl Error {
             },
             Self::Deserialization { .. } | Self::CommandQueued { .. } => true,
             Self::Http(error) => !error.is_connect() && !error.is_builder(),
+            Self::Api(api) => matches!(api.status, 200..=299 | 502 | 504),
             Self::InvalidInput { .. }
-            | Self::Api(_)
             | Self::Redirected { .. }
             | Self::Authentication
             | Self::Forbidden
@@ -324,9 +332,16 @@ impl Error {
                 "{}; command {id} is already queued",
                 source.public_message()
             )),
-            Self::Http(error) => {
-                Cow::Owned(format!("cannot reach Prowlarr: {}", transport_cause(error)))
+            Self::Http(error) if error.is_builder() => {
+                Cow::Borrowed("the request could not be built")
             }
+            Self::Http(error) => match transport_cause(error) {
+                TransportCause::Request => Cow::Borrowed("lost the connection to Prowlarr"),
+                cause @ (TransportCause::ConnectionRefused
+                | TransportCause::DnsLookup
+                | TransportCause::TlsHandshake
+                | TransportCause::Connect) => Cow::Owned(format!("cannot reach Prowlarr: {cause}")),
+            },
             Self::Io(source) => Cow::Owned(format!("I/O error: {source}")),
             Self::InvalidInput { .. }
             | Self::Timeout { .. }
@@ -1051,6 +1066,9 @@ mod tests {
                 id: CommandId::new(1).expect("positive id"),
                 source: Box::new(Error::Authentication),
             },
+            Error::api(200, ""),
+            Error::api(502, ""),
+            Error::api(504, ""),
         ];
         for error in &unknown {
             assert!(error.outcome_unknown(), "{error:?}");
@@ -1066,6 +1084,7 @@ mod tests {
                     .expect_err("invalid URL creates a builder error"),
             ),
             Error::api(500, ""),
+            Error::api(503, ""),
             Error::Authentication,
             Error::Forbidden,
             Error::NotFound {
@@ -1353,7 +1372,7 @@ mod tests {
                 "Prowlarr API request failed with status 500; command 42 is already queued"
                     .to_string(),
             ),
-            (http, "cannot reach Prowlarr: request failed".to_string()),
+            (http, "the request could not be built".to_string()),
             (io, "I/O error: missing.key".to_string()),
         ];
         cases.extend(displayed);

@@ -19,7 +19,7 @@ struct EnabledIndexer {
 /// Applies tag eligibility, finds the enabled indexers no application is
 /// eligible for, and joins each application with its test-all result. An
 /// application, or an enabled indexer, without an id is an
-/// [`InvalidInput`](crate::Error::InvalidInput) error.
+/// [`Api`](crate::Error::Api) error with a success status.
 pub(crate) fn build(
     applications: Vec<Application>,
     indexers: Vec<Indexer>,
@@ -40,9 +40,8 @@ pub(crate) fn build(
         .map(|indexer| {
             Ok(EnabledIndexer {
                 summary: IndexerSummary {
-                    id: indexer.id.ok_or_else(|| crate::Error::InvalidInput {
-                        field: "indexer_id",
-                        message: "must be positive for an existing resource".to_string(),
+                    id: indexer.id.ok_or_else(|| {
+                        crate::Error::unusable_answer("Prowlarr listed an indexer without an id")
                     })?,
                     name: indexer.name,
                 },
@@ -54,9 +53,8 @@ pub(crate) fn build(
     let mut received_by_any = vec![false; enabled.len()];
     let mut entries = Vec::with_capacity(applications.len());
     for application in applications {
-        let id = application.id.ok_or_else(|| crate::Error::InvalidInput {
-            field: "application_id",
-            message: "must be positive for an existing resource".to_string(),
+        let id = application.id.ok_or_else(|| {
+            crate::Error::unusable_answer("Prowlarr listed an application without an id")
         })?;
         let application_tags = application.tags.unwrap_or_default();
         let takes_part = matches!(
