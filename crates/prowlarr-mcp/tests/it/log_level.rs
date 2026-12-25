@@ -16,14 +16,13 @@ use crate::common::{command, config_file};
 
 /// Runs the stdio server and returns its stderr. An API key is configured so the server
 /// gets past client construction and logs the startup line before the transport starts;
-/// stdin is empty, so the transport sees end of input at once and the server exits. A
-/// timeout backs this up so a server that kept serving fails the test instead of hanging
-/// it. The exit status is not asserted: only the startup log matters.
+/// stdin is empty, so the transport sees end of input at once and the server exits. That
+/// error is checked, so a test for a missing line cannot pass because the server never
+/// started. A timeout fails a server that kept serving instead of hanging the test.
 fn startup_stderr(configure: impl FnOnce(&mut Command)) -> String {
     let config = config_file("");
     let mut command = command();
     command
-        .env("NO_COLOR", "1")
         .env("PROWLARR_API_KEY", "test-key")
         .arg("--config")
         .arg(config.path())
@@ -31,7 +30,21 @@ fn startup_stderr(configure: impl FnOnce(&mut Command)) -> String {
         .timeout(Duration::from_secs(60));
     configure(&mut command);
     let output = command.output().unwrap();
-    String::from_utf8(output.stderr).unwrap()
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        contains("connection closed: initialize request").eval(&stderr),
+        "the server never read its input: {stderr}"
+    );
+    stderr
+}
+
+#[test]
+fn log_lines_have_no_ansi_colour_when_stderr_is_not_a_terminal() {
+    let stderr = startup_stderr(|_| {});
+    assert!(
+        contains("INFO").and(contains("\x1b[").not()).eval(&stderr),
+        "stderr: {stderr:?}"
+    );
 }
 
 #[test]

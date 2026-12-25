@@ -39,7 +39,6 @@ fn request(method: &str, params: &Value) -> Value {
 fn converse(config: &str, args: &[&str], messages: &[Value]) -> Finished {
     let config = config_file(config);
     let mut child = spawnable()
-        .env("NO_COLOR", "1")
         .arg("--config")
         .arg(config.path())
         .args(args)
@@ -110,6 +109,26 @@ fn the_binary_lists_every_tool_over_stdio_and_exits_when_stdin_closes() {
     assert_eq!(
         finished.reply["result"]["tools"].as_array().map(Vec::len),
         Some(TOOL_COUNT),
+        "{}",
+        finished.reply
+    );
+}
+
+#[test]
+fn the_read_only_flag_reaches_the_tools() {
+    // The base URL is never contacted: the refusal comes first.
+    let finished = converse(
+        "base_url = \"http://127.0.0.1:9\"\napi_key = \"test-key\"\n",
+        &["--read-only"],
+        &[request(
+            "tools/call",
+            &json!({"name": "prowlarr_restart_system", "arguments": {}}),
+        )],
+    );
+
+    let text = &finished.reply["result"]["content"][0]["text"];
+    assert!(
+        text.as_str().unwrap().starts_with("read_only:"),
         "{}",
         finished.reply
     );
