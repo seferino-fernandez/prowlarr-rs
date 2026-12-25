@@ -21,7 +21,7 @@ pub(crate) async fn run() -> anyhow::Result<ExitCode> {
 
     // Static completion scripts need no config, so emit and return early.
     if let Some(Command::Completions { shell }) = &args.command {
-        completions::run(*shell, Args::command());
+        completions::run(*shell, Args::command())?;
         return Ok(ExitCode::SUCCESS);
     }
 
