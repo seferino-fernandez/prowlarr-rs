@@ -4,6 +4,8 @@ use std::io::{self, Write};
 
 use comfy_table::{Attribute, Cell, Color, ContentArrangement, Row, Table};
 
+use super::cell::printable;
+
 /// How wide a table may grow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TableWidth {
@@ -69,13 +71,9 @@ pub(super) fn write_table(
         rows
     };
     for cells in rows {
-        let mut row = Row::from(cells.iter().map(|cell| one_line(cell)));
+        let mut row = Row::from(cells.iter().map(|cell| printable(cell)));
         row.max_height(1);
         table.add_row(row);
     }
     writeln!(out, "{table}")
-}
-
-fn one_line(cell: &str) -> String {
-    cell.replace("\r\n", " ").replace(['\r', '\n'], " ")
 }

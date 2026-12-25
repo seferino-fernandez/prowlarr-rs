@@ -49,6 +49,15 @@ impl Mode {
     }
 }
 
+/// `text` as a terminal can safely show it: each line break and each other
+/// control character becomes a space.
+///
+/// Prowlarr passes on text from indexers and applications, and an escape code
+/// in it could clear the screen or restyle everything after it.
+pub(crate) fn printable(text: &str) -> String {
+    text.replace("\r\n", " ").replace(char::is_control, " ")
+}
+
 pub(super) const fn is_scalar(value: &Value) -> bool {
     !matches!(value, Value::Array(_) | Value::Object(_))
 }
