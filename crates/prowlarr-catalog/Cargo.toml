@@ -16,9 +16,9 @@ all-features = true
 
 [features]
 # The CLI face of every operation: clap arguments, body files and exit outcomes.
-cli = ["dep:clap", "prowlarr-core/clap"]
+cli = ["dep:clap", "dep:serde_path_to_error", "prowlarr-core/clap"]
 # The MCP face of every operation: JSON parameters, result shapes and schemas.
-mcp = ["dep:schemars", "prowlarr-core/schema"]
+mcp = ["dep:schemars", "dep:serde_path_to_error", "prowlarr-core/schema"]
 
 [dependencies]
 clap = { workspace = true, optional = true }
@@ -27,6 +27,7 @@ prowlarr-core.workspace = true
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
+serde_path_to_error = { workspace = true, optional = true }
 thiserror.workspace = true
 
 [dev-dependencies]

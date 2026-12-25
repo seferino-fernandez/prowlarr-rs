@@ -11,6 +11,8 @@
 
 #[cfg(feature = "cli")]
 pub mod cli;
+#[cfg(any(feature = "cli", feature = "mcp"))]
+pub mod decode;
 mod failure;
 mod groups;
 #[cfg(feature = "mcp")]

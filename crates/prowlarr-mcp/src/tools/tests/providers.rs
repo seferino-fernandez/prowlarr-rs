@@ -447,7 +447,10 @@ async fn invalid_bodies<F: Fixture>(tools: &AppTools) {
         let result = call_tool(tools, name, args).await;
         assert_eq!(
             error_text(&result),
-            format!("invalid body: expected {}", F::EXPECTED_MODEL)
+            format!(
+                "invalid body: expected {}: id: invalid type; expected i32",
+                F::EXPECTED_MODEL
+            )
         );
         assert!(
             !serde_json::to_string(&result)
@@ -552,7 +555,10 @@ async fn bulk_tools<F: BulkFixture>() {
         let result = call_tool(&no_io_tools, name, arguments).await;
         assert_eq!(
             error_text(&result),
-            format!("invalid body: expected {}", F::EXPECTED_BULK_MODEL)
+            format!(
+                "invalid body: expected {}: ids[0]: invalid type; expected i32",
+                F::EXPECTED_BULK_MODEL
+            )
         );
         assert!(
             !serde_json::to_string(&result)

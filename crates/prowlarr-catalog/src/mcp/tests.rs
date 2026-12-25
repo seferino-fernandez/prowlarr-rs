@@ -50,7 +50,10 @@ fn malformed_values_name_parameter_and_model_without_echoing_body() {
         panic!("malformed Indexer must fail as input");
     };
 
-    assert_eq!(error, "invalid body: expected Indexer");
+    assert_eq!(
+        error,
+        "invalid body: expected Indexer: id: invalid type; expected i32"
+    );
     assert!(!error.contains(SENTINEL), "submitted body leaked: {error}");
 }
 

@@ -60,7 +60,10 @@ fn malformed_stdin_body_fails_before_the_config_is_loaded() {
 
     assert_eq!(run.code, ExitCode::FAILURE);
     assert_eq!(run.out, "");
-    assert_eq!(run.err, "prowlarr: parsing JSON from stdin\n");
+    assert_eq!(
+        run.err,
+        "prowlarr: parsing JSON from stdin: key must be a string at line 1 column 2\n"
+    );
 }
 
 #[test]

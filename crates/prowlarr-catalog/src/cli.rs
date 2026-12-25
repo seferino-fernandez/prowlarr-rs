@@ -7,6 +7,7 @@ use prowlarr_core::models::{CommandOutcome, CommandStatus, Page, PageSize};
 use prowlarr_core::redact::redact_text;
 use serde_json::Value;
 
+use crate::decode::describe;
 use crate::{Failure, Operation};
 
 /// An operation the `prowlarr` CLI exposes.
@@ -103,8 +104,8 @@ pub struct SourceArgs {
 ///
 /// # Errors
 ///
-/// Returns [`Failure::Input`] naming the source, but never echoing the body,
-/// when it cannot be read or parsed.
+/// Returns [`Failure::Input`] naming the source and what is wrong where, but
+/// never a value from the body, when it cannot be read or parsed.
 pub fn read_json<T: serde::de::DeserializeOwned>(
     source: &str,
     stdin: &mut dyn Read,
@@ -120,8 +121,12 @@ pub fn read_json<T: serde::de::DeserializeOwned>(
             .map_err(|error| Failure::Input(format!("reading JSON file '{source}': {error}")))?;
         (raw, format!("'{source}'"))
     };
-    serde_json::from_str(&raw)
-        .map_err(|_error| Failure::Input(format!("parsing JSON from {named}")))
+    let invalid = |reason: &str| Failure::Input(format!("parsing JSON from {named}: {reason}"));
+    let mut json = serde_json::Deserializer::from_str(&raw);
+    let decoded = serde_path_to_error::deserialize(&mut json)
+        .map_err(|error| invalid(&describe(&error, |_custom| "invalid value".to_string())))?;
+    json.end().map_err(|error| invalid(&error.to_string()))?;
+    Ok(decoded)
 }
 
 /// Classifies a command with [`CommandStatus::outcome`], reading the status
@@ -292,8 +297,29 @@ mod tests {
         let message =
             message(read_json::<Release>("-", &mut stdin).expect_err("malformed JSON must fail"));
 
-        assert_eq!(message, "parsing JSON from stdin");
+        assert_eq!(
+            message,
+            "parsing JSON from stdin: EOF while parsing an object at line 1 column 36"
+        );
         assert!(!message.contains(SENTINEL), "input body leaked: {message}");
+    }
+
+    #[test]
+    fn a_wrong_body_names_the_field_and_position_but_no_value() {
+        for (body, reason) in [
+            (
+                r#"{"fields": [{"order": "SENTINEL"}]}"#,
+                "fields[0].order: invalid type; expected i32 at line 1 column 32",
+            ),
+            (
+                "{\n  \"added\": \"SENTINEL\"\n}",
+                "added: invalid value at line 2 column 21",
+            ),
+            ("{} SENTINEL", "trailing characters at line 1 column 4"),
+        ] {
+            let error = read_json::<Indexer>("-", &mut Cursor::new(body)).expect_err(body);
+            assert_eq!(message(error), format!("parsing JSON from stdin: {reason}"));
+        }
     }
 
     #[test]
