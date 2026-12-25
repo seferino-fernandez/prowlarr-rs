@@ -262,7 +262,7 @@ async fn saves<F: Fixture>() {
     for force in [None, Some(false), Some(true)] {
         for update in [false, true] {
             let server = Upstream::new();
-            let mut body = F::resource(41, "Complete input", "Shared", "Shared Name");
+            let mut body = F::resource(17, "Complete input", "Shared", "Shared Name");
             body["futureProviderSetting"] = json!({"mode": "strict"});
             body["apiKey"] = json!(F::SECRET);
             let mut response = body.clone();

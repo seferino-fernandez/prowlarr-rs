@@ -409,7 +409,7 @@ impl Operation for CreateProvider {
     }
 }
 
-/// Replaces a provider using an independent route id.
+/// Replaces one persisted provider with a complete body.
 pub struct UpdateProvider;
 
 impl Operation for UpdateProvider {
@@ -420,7 +420,7 @@ impl Operation for UpdateProvider {
         title: "Update Prowlarr provider",
         policy: Policy::EXTERNAL_UPDATE,
         name: "prowlarr_update_provider",
-        description: "Replace a provider of one kind using an independent positive route `id` and one complete typed `body`; validation may contact its external service. `force_save` defaults to false.",
+        description: "Replace the provider of one kind that has the positive `id` with one complete typed `body`, which has the same `id` or none; validation may contact its external service. `force_save` defaults to false.",
         kinds: ProviderKind,
         covers: [Update<Indexer>, Update<IndexerProxy>, Update<Application>, Update<DownloadClient>, Update<Notification>],
     );

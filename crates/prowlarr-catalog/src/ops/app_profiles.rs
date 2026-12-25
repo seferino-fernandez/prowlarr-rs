@@ -99,7 +99,7 @@ impl Operation for Create {
     }
 }
 
-/// Replaces an application profile using an independent route id.
+/// Replaces one persisted application profile with a complete document.
 pub struct Update;
 
 impl Operation for Update {
@@ -112,12 +112,12 @@ impl Operation for Update {
         cli(
             GROUP,
             "update",
-            "Replace an application profile using an independent route id and complete JSON document",
+            "Replace an application profile with a complete JSON document",
             DETAIL
         ),
         mcp(
             "prowlarr_update_app_profile",
-            "Replace an application profile using an independent positive route id and complete typed body"
+            "Replace the application profile that has the positive `id` with one complete typed `body`, which has the same `id` or none"
         ),
     );
 
@@ -208,7 +208,7 @@ mod cli_args {
 
     #[derive(Debug, clap::Args)]
     pub struct UpdateArgs {
-        /// Positive persisted application-profile identifier used only in the route.
+        /// Positive persisted application-profile identifier; the document has the same id or none.
         pub id: AppProfileId,
         /// JSON source path, or `-` for stdin.
         pub source: String,

@@ -536,11 +536,11 @@ fn provider_write_rows<K: Wire>() -> Vec<Row> {
             ],
         ));
         rows.push(row::<Update<K>>(
-            move || (id::<K>("17"), body::<K>(Some(41)), force),
+            move || (id::<K>("17"), body::<K>(Some(17)), force),
             vec![
                 call(Method::PUT, routes.item, path::<K>("/17"))
                     .query(&[("forceSave", value)])
-                    .body(wire(&body::<K>(Some(41))))
+                    .body(wire(&body::<K>(Some(17))))
                     .status(202)
                     .respond(&provider(Some(17))),
             ],
@@ -697,11 +697,11 @@ fn kind_keyed_write_rows<K: Wire>() -> Vec<Row> {
         )
         .at("/id", json!(9)),
         row::<UpdateProvider>(
-            || (provider_id(17), any::<K>(Some(41)), ForceSave::Yes),
+            || (provider_id(17), any::<K>(Some(17)), ForceSave::Yes),
             vec![
                 call(Method::PUT, routes.item, path::<K>("/17"))
                     .query(&[("forceSave", "true")])
-                    .body(wire(&body::<K>(Some(41))))
+                    .body(wire(&body::<K>(Some(17))))
                     .status(202)
                     .respond(&provider(Some(17))),
             ],
