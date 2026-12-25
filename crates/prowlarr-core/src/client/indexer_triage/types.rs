@@ -35,6 +35,7 @@ use crate::{Error, Result};
 /// # }
 /// ```
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct IndexerTriageQuery {
     /// Moment the verdicts are evaluated at; backoff counts only when it ends later.
     pub now: Timestamp,

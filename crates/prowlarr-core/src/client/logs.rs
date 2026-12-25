@@ -30,6 +30,7 @@ use crate::models::{LogFile, LogFileName, LogLevel, LogPage, Page, PageSize, Sor
 /// # Ok::<(), prowlarr_core::Error>(())
 /// ```
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct LogQuery {
     /// One-based page number when supplied.
     pub page: Option<Page>,

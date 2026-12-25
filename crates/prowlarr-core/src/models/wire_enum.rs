@@ -1,6 +1,7 @@
 //! Shared wire spelling, parsing, serialization, and optional CLI values.
 //!
-//! `open` enums keep unrecognized values for tolerant response decoding.
+//! `open` enums keep unrecognized values for tolerant response decoding, and
+//! are `#[non_exhaustive]`, because Prowlarr adds values.
 //! `closed` enums reject them. `request` enums are closed and also advertise
 //! their values as a closed JSON-schema `enum` for request parameters.
 //!
@@ -14,7 +15,7 @@ macro_rules! wire_enum {
     (open $(#[$meta:meta])* $vis:vis enum $name:ident {
         $($(#[$variant_meta:meta])* $variant:ident => $wire:literal $(| $alias:literal)*),+ $(,)?
     }) => {
-        $crate::models::wire_enum::wire_enum!(@define [$(#[$meta])*] $vis $name {
+        $crate::models::wire_enum::wire_enum!(@define [$(#[$meta])* #[non_exhaustive]] $vis $name {
             $($(#[$variant_meta])* $variant => $wire $(| $alias)*),+
         } {
             #[serde(untagged)]

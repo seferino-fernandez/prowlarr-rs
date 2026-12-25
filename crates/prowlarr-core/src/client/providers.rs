@@ -83,6 +83,7 @@ pub type Notifications<'a> = Resources<'a, Notification>;
 /// assert_eq!(filter.implementation.as_deref(), Some("Cardigann"));
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SchemaFilter {
     /// Part of the template's `name`, `definitionName` or
     /// `implementationName`, ignoring case.
