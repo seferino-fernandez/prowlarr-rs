@@ -197,8 +197,8 @@ impl Error {
     /// Builds an [`Error::Api`] from an HTTP status and a raw response body.
     ///
     /// The message is taken from the body's `message`, `detail`,
-    /// `error.message`, or validation-error shape when the body is JSON, and
-    /// from the trimmed body otherwise. Bodies pass through credential
+    /// `error.message`, or every validation failure when the body is JSON,
+    /// and from the trimmed body otherwise. Bodies pass through credential
     /// redaction, including structural masking for JSON. The message is then
     /// bounded to 8 KiB.
     pub(crate) fn api(status: u16, body: &str) -> Self {
@@ -214,10 +214,8 @@ impl Error {
     pub(crate) fn api_with_secrets(status: u16, body: &str, secrets: &PreparedSecrets) -> Self {
         let message = if let Ok(mut json) = serde_json::from_str::<serde_json::Value>(body) {
             secrets.redact_json(&mut json);
-            let (message, shape) = extract_api_message(&json);
-            secrets
-                .mask(&message, shape == MessageShape::Assembled)
-                .into_owned()
+            let message = extract_api_message(&json, secrets);
+            secrets.mask(&message, false).into_owned()
         } else {
             let message = body.trim();
             let message = if message.is_empty() {
@@ -686,62 +684,70 @@ fn bound_message(mut message: String) -> String {
     message
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum MessageShape {
-    Single,
-    Assembled,
-    Fallback,
-}
-
-fn extract_api_message(value: &serde_json::Value) -> (String, MessageShape) {
-    if let Some(message) = value
+/// Reads the message of a JSON error body that is already masked.
+fn extract_api_message(value: &serde_json::Value, secrets: &PreparedSecrets) -> String {
+    value
         .get("message")
         .or_else(|| value.get("detail"))
         .and_then(serde_json::Value::as_str)
-    {
-        return (message.to_string(), MessageShape::Single);
-    }
-    if let Some(message) = value
-        .get("error")
-        .and_then(|error| error.get("message"))
-        .and_then(serde_json::Value::as_str)
-    {
-        return (message.to_string(), MessageShape::Single);
-    }
-    if let Some(message) = validation_message(value) {
-        return message;
-    }
-    (value.to_string(), MessageShape::Fallback)
+        .or_else(|| value.get("error")?.get("message")?.as_str())
+        .map(str::to_string)
+        .or_else(|| validation_message(value, secrets))
+        .unwrap_or_else(|| value.to_string())
 }
 
-fn validation_message(value: &serde_json::Value) -> Option<(String, MessageShape)> {
+/// Joins every validation failure in a JSON error body, or returns `None`
+/// when it lists none.
+fn validation_message(value: &serde_json::Value, secrets: &PreparedSecrets) -> Option<String> {
     let errors = value.get("errors").unwrap_or(value);
-    if let Some(array) = errors.as_array() {
-        let entry = array.first()?;
-        let message = entry
-            .get("errorMessage")
-            .or_else(|| entry.get("message"))?
-            .as_str()?;
-        return entry
-            .get("propertyName")
-            .and_then(serde_json::Value::as_str)
-            .map_or_else(
-                || Some((message.to_string(), MessageShape::Single)),
-                |field| Some((format!("{field}: {message}"), MessageShape::Assembled)),
-            );
+    let failures = if let Some(entries) = errors.as_array() {
+        entries
+            .iter()
+            .filter_map(|entry| listed_failure(entry, secrets))
+            .collect::<Vec<_>>()
+    } else {
+        errors
+            .as_object()?
+            .iter()
+            .flat_map(|(field, messages)| {
+                messages
+                    .as_array()
+                    .map_or(std::slice::from_ref(messages), Vec::as_slice)
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(move |message| (field, message))
+            })
+            .map(|(field, message)| {
+                secrets
+                    .mask(&format!("{field}: {message}"), true)
+                    .into_owned()
+            })
+            .collect()
+    };
+    (!failures.is_empty()).then(|| failures.join("; "))
+}
+
+/// Reads one `{"propertyName": ..., "errorMessage": ...}` entry.
+fn listed_failure(entry: &serde_json::Value, secrets: &PreparedSecrets) -> Option<String> {
+    let message = entry
+        .get("errorMessage")
+        .or_else(|| entry.get("message"))?
+        .as_str()?;
+    let Some(field) = entry
+        .get("propertyName")
+        .and_then(serde_json::Value::as_str)
+        .filter(|field| !field.is_empty())
+    else {
+        return Some(message.to_string());
+    };
+    let failure = format!("{field}: {message}");
+    // A lone word after `Password:` may be the value itself. Anything longer
+    // is a sentence, whose first word the free-text rules would mask.
+    if message.trim().contains(char::is_whitespace) {
+        Some(failure)
+    } else {
+        Some(secrets.mask(&failure, true).into_owned())
     }
-    let object = errors.as_object()?;
-    for (field, messages) in object {
-        if let Some(message) = messages.as_str().or_else(|| {
-            messages
-                .as_array()
-                .and_then(|items| items.first())
-                .and_then(serde_json::Value::as_str)
-        }) {
-            return Some((format!("{field}: {message}"), MessageShape::Assembled));
-        }
-    }
-    None
 }
 
 #[cfg(test)]
@@ -1099,6 +1105,38 @@ mod tests {
             r#"[{"propertyName":"Name","errorMessage":"is required"}]"#,
         );
         assert_eq!(err.to_string(), "API error (400): Name: is required");
+    }
+
+    #[test]
+    fn every_validation_failure_is_kept() {
+        for (body, expected) in [
+            (
+                r#"[{"propertyName":"Name","errorMessage":"is required"},
+                    {"propertyName":"","errorMessage":"Unable to connect"},
+                    {"propertyName":"Port","errorMessage":"must be positive"}]"#,
+                "Name: is required; Unable to connect; Port: must be positive",
+            ),
+            (
+                r#"{"errors":{"id":["is not a number","is required"],"name":"is taken"}}"#,
+                "id: is not a number; id: is required; name: is taken",
+            ),
+        ] {
+            assert_eq!(
+                Error::api(400, body).to_string(),
+                format!("API error (400): {expected}")
+            );
+        }
+    }
+
+    #[test]
+    fn a_failure_about_a_password_stays_readable() {
+        let body =
+            r#"[{"propertyName":"Password","errorMessage":"login failed for bob with hunter2"}]"#;
+        let secrets = PreparedSecrets::new(&[SecretString::from("hunter2")]);
+        assert_eq!(
+            Error::api_with_secrets(400, body, &secrets).to_string(),
+            "API error (400): Password: login failed for bob with ********"
+        );
     }
 
     #[test]
