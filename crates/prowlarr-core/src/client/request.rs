@@ -5,8 +5,8 @@
 //! [`RequestBody`] - and prepares it into a [`PreparedRequest`] that the
 //! client's transport sends. It serializes a request body once and collects
 //! the request's secrets from that serialized value. [`Response`] carries
-//! those secrets and maps status codes and response bodies into the crate's
-//! redacted error model and typed success values, which are not masked.
+//! those secrets, for the text an error writes to logs, and maps status codes
+//! and response bodies into the crate's errors and typed success values.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;

@@ -1,9 +1,9 @@
-//! Keeps credentials out of error messages, logs and `Debug` output.
+//! Keeps credentials out of logs.
 //!
-//! The client doesn't mask the data it returns. These rules cover the text
-//! this crate writes itself: upstream messages quoted in an [`Error`],
-//! and the `Debug` output of provider resources, releases, history records
-//! and unknown fields. Provider fields whose `privacy` or name marks a
+//! The client doesn't mask what Prowlarr sends, its error messages included.
+//! These rules cover the text that ends up in logs: the `Display` and `Debug`
+//! output of an [`Error`], and the `Debug` output of provider resources,
+//! releases, history records and unknown fields. Provider fields whose `privacy` or name marks a
 //! credential, values under credential-like keys, the user information of
 //! `http` and `https` URLs, credentials in free text, and the secrets a
 //! request carried all become `********`.

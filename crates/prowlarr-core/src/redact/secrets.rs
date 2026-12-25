@@ -345,7 +345,7 @@ mod tests {
         ) else {
             panic!("expected API error");
         };
-        assert_eq!(api.message(), "x: ********");
+        assert_eq!(api.logged(), "x: ********");
     }
 
     #[test]
@@ -363,7 +363,7 @@ mod tests {
             panic!("expected API error");
         };
         assert_eq!(
-            api.message(),
+            api.logged(),
             r#"{"other":{"nested":"password=********&a********"}}"#
         );
     }
@@ -379,7 +379,7 @@ mod tests {
                 else {
                     panic!("expected API error");
                 };
-                assert_eq!(api.message(), expected, "{body}, {raw_secrets:?}");
+                assert_eq!(api.logged(), expected, "{body}, {raw_secrets:?}");
             }
         }
     }

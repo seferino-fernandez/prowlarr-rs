@@ -70,7 +70,7 @@ fn orders() -> Vec<Vec<SecretString>> {
     result
 }
 
-/// `text` as an error message: from a plain body and from a JSON body.
+/// `text` as a logged error message: from a plain body and from a JSON body.
 fn outputs(text: &str, secrets: &[SecretString]) -> [String; 2] {
     masked(text, &super::PreparedSecrets::new(secrets))
 }
@@ -81,7 +81,7 @@ fn masked(text: &str, secrets: &super::PreparedSecrets) -> [String; 2] {
         let Error::Api(error) = Error::api_with_secrets(500, body, secrets) else {
             panic!("API error")
         };
-        error.message().to_string()
+        error.logged().to_string()
     };
     let json = serde_json::json!({"message": text}).to_string();
     [api(text), api(&json)]

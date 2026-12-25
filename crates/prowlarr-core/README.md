@@ -24,10 +24,11 @@ is parsed or deserialized, before any request, and takes an optional tighter
 - Typed errors for invalid input, transport failures, authentication, rate
   limiting, upstream responses, and decoding.
 - Response values returned unmasked and complete: a property a model does not
-  define is kept in its `extra` field and serializes back with the rest. Errors
-  mask credentials, and so does the `Debug` output of providers, settings,
-  test results, releases and history records; other models, such as `Log`,
-  print their fields as they are.
+  define is kept in its `extra` field and serializes back with the rest, and
+  `ApiError::message` is Prowlarr's own text. Only what ends up in logs masks
+  credentials: the `Display` and `Debug` output of errors, and the `Debug`
+  output of providers, settings, test results, releases and history records;
+  other models, such as `Log`, print their fields as they are.
 
 ## Installation
 
@@ -86,7 +87,7 @@ it to another origin.
 `ProwlarrClient::request` reaches an endpoint the typed handles do not cover.
 It takes the path as segments and goes through the same checks as every typed
 call: segments are percent-encoded, `.` and `..` are refused, and error bodies
-are capped with the API key and the JSON body's secrets masked.
+are capped at 8 KiB.
 
 ```rust,no_run
 use prowlarr_core::models::Tag;
@@ -121,8 +122,8 @@ let options = prowlarr_core::CommandWaitOptions {
 };
 ```
 
-`ApiError` is built only by the client, after it has redacted the upstream
-message:
+`ApiError` is built only by the client, which masks the credentials in its
+`Display` and `Debug` output:
 
 ```rust,compile_fail
 let error = prowlarr_core::error::ApiError {
