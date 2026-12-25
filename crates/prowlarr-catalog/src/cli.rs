@@ -36,30 +36,6 @@ pub trait CliOperation: Operation<Params: 'static> {
     fn outcome(_args: &Self::Args, _output: &Self::Output) -> Outcome {
         Outcome::Success
     }
-
-    /// What the operation acts on, such as `7` or `8, 6`, for the
-    /// confirmation prompt of a destructive operation; `None` when its title
-    /// says it all.
-    fn target(_params: &Self::Params) -> Option<String> {
-        None
-    }
-}
-
-/// Joins ids for [`CliOperation::target`].
-///
-/// # Examples
-///
-/// ```
-/// use prowlarr_catalog::cli::id_list;
-///
-/// assert_eq!(id_list([7, 8, 6]), "7, 8, 6");
-/// ```
-#[must_use]
-pub fn id_list(ids: impl IntoIterator<Item = impl std::fmt::Display>) -> String {
-    ids.into_iter()
-        .map(|id| id.to_string())
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 /// Command status to report after its data has been written.

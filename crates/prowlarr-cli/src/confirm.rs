@@ -20,17 +20,8 @@ pub(crate) struct Confirmation {
 }
 
 impl Confirmation {
-    /// Describes running the operation titled `title` on `target` through
-    /// `group leaf`.
-    pub(crate) fn new((group, leaf): (&str, &str), title: &str, target: Option<String>) -> Self {
-        let mut chars = title.chars();
-        let mut action: String = chars
-            .next()
-            .map_or_default(|first| first.to_lowercase().chain(chars).collect());
-        if let Some(target) = target {
-            action.push(' ');
-            action.push_str(&target);
-        }
+    /// Describes doing `action` through `group leaf`.
+    pub(crate) fn new((group, leaf): (&str, &str), action: String) -> Self {
         Self {
             command: format!("{group} {leaf}"),
             action,

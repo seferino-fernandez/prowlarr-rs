@@ -64,15 +64,19 @@ impl AppTools {
             }
             Gate::AskMrtr => match request.request_state.as_deref() {
                 None => {
-                    return Ok(Admitted::Confirm(
-                        self.confirmations.request(&request, &arguments)?,
-                    ));
+                    return Ok(Admitted::Confirm(self.confirmations.request(
+                        &request,
+                        &arguments,
+                        &call.action,
+                    )?));
                 }
                 Some(sealed) => self.confirmations.verify(sealed, &request, &arguments)?,
             },
-            Gate::AskLegacy => confirm_legacy(request.name.as_ref(), context).await?,
+            Gate::AskLegacy => {
+                confirm_legacy(request.name.as_ref(), &call.action, context).await?;
+            }
         }
-        Ok(Admitted::Run(call))
+        Ok(Admitted::Run(call.run))
     }
 
     fn gate(&self, entry: &ToolEntry, context: &RequestContext<RoleServer>) -> Gate {

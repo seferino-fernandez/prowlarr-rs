@@ -159,6 +159,10 @@ impl Operation for Delete {
             vec![i64::from(id.get())],
         ))
     }
+
+    fn target(id: &AppProfileId) -> Option<String> {
+        Some(id.to_string())
+    }
 }
 
 /// Shows the application-profile schema template.
@@ -242,9 +246,6 @@ mod cli_args {
         type Args = IdArgs;
         fn params(args: &IdArgs, _stdin: &mut dyn std::io::Read) -> Result<AppProfileId, Failure> {
             Ok(args.id)
-        }
-        fn target(id: &AppProfileId) -> Option<String> {
-            Some(id.to_string())
         }
     }
 }

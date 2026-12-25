@@ -63,7 +63,7 @@ impl Confirmations {
     }
 
     /// Asks a modern (`2026-07-28+`) client to confirm running `request`'s tool
-    /// with `arguments`.
+    /// with `arguments`, which does `action`.
     ///
     /// # Errors
     ///
@@ -72,8 +72,9 @@ impl Confirmations {
         &self,
         request: &CallToolRequestParams,
         arguments: &Value,
+        action: &str,
     ) -> Result<InputRequiredResult, String> {
-        let form_params = form_elicitation_params(request.name.as_ref())?;
+        let form_params = form_elicitation_params(request.name.as_ref(), action)?;
         let elicitation = InputRequest::Elicitation(ElicitRequest::new(form_params));
         let state = SealedState {
             id: Uuid::new_v4().into_bytes(),
@@ -127,8 +128,9 @@ impl Confirmations {
     }
 }
 
-/// Builds the form elicitation parameters for confirming `tool_name`.
-fn form_elicitation_params(tool_name: &str) -> Result<ElicitRequestParams, String> {
+/// Builds the form elicitation parameters for confirming that `tool_name` does
+/// `action`.
+fn form_elicitation_params(tool_name: &str, action: &str) -> Result<ElicitRequestParams, String> {
     let requested_schema = ElicitationSchema::builder()
         .required_bool_with(CONFIRM_KEY, |builder| {
             builder
@@ -141,13 +143,13 @@ fn form_elicitation_params(tool_name: &str) -> Result<ElicitRequestParams, Strin
         .map_err(|_error| UNAVAILABLE.to_string())?;
     Ok(ElicitRequestParams::FormElicitationParams {
         meta: None,
-        message: format!("Tool '{tool_name}' is destructive and cannot be undone. Confirm?"),
+        message: format!("Tool '{tool_name}' will {action}. This cannot be undone. Confirm?"),
         requested_schema,
     })
 }
 
-/// Asks a legacy (`2025-06-18` ..< `2026-07-28`) client to confirm running
-/// `tool_name` through server-initiated form elicitation.
+/// Asks a legacy (`2025-06-18` ..< `2026-07-28`) client to confirm that
+/// `tool_name` does `action`, through server-initiated form elicitation.
 ///
 /// # Errors
 ///
@@ -155,9 +157,10 @@ fn form_elicitation_params(tool_name: &str) -> Result<ElicitRequestParams, Strin
 /// declines, cancels, omits `confirm: true`, times out, or returns an error.
 pub(super) async fn confirm_legacy(
     tool_name: &str,
+    action: &str,
     context: &RequestContext<RoleServer>,
 ) -> Result<(), String> {
-    let form_params = form_elicitation_params(tool_name)?;
+    let form_params = form_elicitation_params(tool_name, action)?;
     let result = context
         .peer
         .create_elicitation_with_timeout(form_params, Some(SEAL_TTL))
@@ -289,7 +292,7 @@ mod tests {
         arguments: &Value,
     ) -> String {
         confirmations
-            .request(request, arguments)
+            .request(request, arguments, "delete Prowlarr indexer 7")
             .expect("confirmation request builds")
             .request_state
             .expect("confirmation state is present")

@@ -82,7 +82,7 @@ mod tests {
     use prowlarr_core::Method;
     use prowlarr_core::testing::InMemory;
     use rmcp::ServerHandler;
-    use rmcp::model::{CallToolRequestParams, CallToolResult, Tool};
+    use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, Tool};
     use serde_json::{Value, json};
     use std::sync::Arc;
 
@@ -647,7 +647,7 @@ mod tests {
             assert_eq!(conn.elicitation_requests().len(), 1, "{protocol}");
             assert_eq!(
                 conn.elicitation_requests()[0]["message"],
-                "Tool 'prowlarr_delete_provider' is destructive and cannot be undone. Confirm?",
+                "Tool 'prowlarr_delete_provider' will delete Prowlarr indexer 7. This cannot be undone. Confirm?",
                 "{protocol}"
             );
             assert_sent(&server, &[("DELETE", "/api/v1/indexer/7")]);
@@ -757,6 +757,49 @@ mod tests {
         assert_ne!(result.is_error, Some(true), "{result:?}");
         assert_eq!(conn.elicitation_requests().len(), 0);
         assert_sent(&server, &[("DELETE", "/api/v1/indexer/7")]);
+    }
+
+    #[tokio::test]
+    async fn a_confirmation_names_the_action_and_its_targets() {
+        let server = InMemory::new();
+        let tools = tools_for(&server);
+        for (name, arguments, action) in [
+            (
+                "prowlarr_delete_provider",
+                json!({"kind": "download_client", "id": 7}),
+                "delete Prowlarr download client 7",
+            ),
+            (
+                "prowlarr_bulk_delete_providers",
+                json!({"kind": "indexer", "body": {"ids": [8, 6]}}),
+                "bulk delete Prowlarr indexers 8, 6",
+            ),
+            (
+                "prowlarr_delete_app_profile",
+                json!({"id": 3}),
+                "delete Prowlarr app profile 3",
+            ),
+            (
+                "prowlarr_shutdown_system",
+                json!({}),
+                "shut down Prowlarr system",
+            ),
+        ] {
+            let CallToolResponse::InputRequired(asked) =
+                call_as(&tools, Client::Eliciting, request(name, arguments))
+                    .await
+                    .expect("the call is answered")
+            else {
+                panic!("{name} runs without a confirmation");
+            };
+            let asked = serde_json::to_value(asked).expect("the request serializes");
+            assert_eq!(
+                asked["inputRequests"]["confirm"]["params"]["message"],
+                format!("Tool '{name}' will {action}. This cannot be undone. Confirm?"),
+                "{asked}"
+            );
+        }
+        assert_sent(&server, &[]);
     }
 
     #[tokio::test]

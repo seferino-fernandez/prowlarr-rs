@@ -74,6 +74,10 @@ impl Operation for Run {
             Some(wait) => commands.run_and_wait(run.command, wait).await,
         }
     }
+
+    fn target(run: &RunCommand) -> Option<String> {
+        Some(run.command.name().to_owned())
+    }
 }
 
 /// Describes `prowlarr_run_command`. The status guidance is built from
@@ -197,10 +201,6 @@ mod cli_args {
 
         fn outcome(args: &RunArgs, output: &Command) -> Outcome {
             command_outcome(output, args.wait.then_some(args.timeout))
-        }
-
-        fn target(run: &RunCommand) -> Option<String> {
-            Some(run.command.name().to_owned())
         }
     }
 
