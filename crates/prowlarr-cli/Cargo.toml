@@ -43,7 +43,7 @@ prowlarr-core = { workspace = true, features = ["clap"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "time"] }
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
