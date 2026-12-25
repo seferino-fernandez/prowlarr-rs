@@ -13,6 +13,7 @@
 //! a typed [`ConfigError::InvalidEnv`](crate::error::ConfigError::InvalidEnv).
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 
 use crate::error::ConfigError;
 
@@ -23,10 +24,14 @@ use crate::error::ConfigError;
 pub trait Env {
     /// Returns the raw value for `key`, or `None` if unset.
     ///
-    /// Mirrors `std::env::var(key).ok()`: empty strings round-trip as
-    /// `Some("")`. Call sites that want to treat empty as missing should
-    /// layer [`env_non_empty`] on top.
-    fn get(&self, key: &str) -> Option<String>;
+    /// Empty strings round-trip as `Some("")`. Call sites that want to treat
+    /// empty as missing should layer [`env_non_empty`] on top.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::InvalidEnv`] when the value is set but is not
+    /// valid UTF-8, so that it is never mistaken for an unset one.
+    fn get(&self, key: &str) -> Result<Option<String>, ConfigError>;
 }
 
 /// Reads [`Env`] values from the current process environment.
@@ -34,9 +39,20 @@ pub trait Env {
 pub struct SystemEnv;
 
 impl Env for SystemEnv {
-    fn get(&self, key: &str) -> Option<String> {
-        std::env::var(key).ok()
+    fn get(&self, key: &str) -> Result<Option<String>, ConfigError> {
+        text(key, std::env::var_os(key))
     }
+}
+
+/// Reads `value`, the value of `key`, as UTF-8 text.
+fn text(key: &str, value: Option<OsString>) -> Result<Option<String>, ConfigError> {
+    value
+        .map(|value| {
+            value
+                .into_string()
+                .map_err(|_unreadable| invalid(key, EXPECTED_TEXT))
+        })
+        .transpose()
 }
 
 /// Stores deterministic [`Env`] values without modifying the process environment.
@@ -57,7 +73,8 @@ impl MapEnv {
     /// use prowlarr_core::env::{Env, MapEnv};
     ///
     /// let env = MapEnv::new();
-    /// assert_eq!(env.get("PROWLARR_API_KEY"), None);
+    /// assert_eq!(env.get("PROWLARR_API_KEY")?, None);
+    /// # Ok::<(), prowlarr_core::error::ConfigError>(())
     /// ```
     pub fn new() -> Self {
         Self::default()
@@ -72,9 +89,10 @@ impl MapEnv {
     ///
     /// let env = MapEnv::new().with("PROWLARR_BASE_URL", "https://example.test");
     /// assert_eq!(
-    ///     env.get("PROWLARR_BASE_URL").as_deref(),
+    ///     env.get("PROWLARR_BASE_URL")?.as_deref(),
     ///     Some("https://example.test")
     /// );
+    /// # Ok::<(), prowlarr_core::error::ConfigError>(())
     /// ```
     #[must_use]
     pub fn with<K, V>(mut self, key: K, value: V) -> Self
@@ -88,8 +106,8 @@ impl MapEnv {
 }
 
 impl Env for MapEnv {
-    fn get(&self, key: &str) -> Option<String> {
-        self.vars.get(key).cloned()
+    fn get(&self, key: &str) -> Result<Option<String>, ConfigError> {
+        Ok(self.vars.get(key).cloned())
     }
 }
 
@@ -105,12 +123,20 @@ impl Env for MapEnv {
 /// use prowlarr_core::env::{MapEnv, env_non_empty};
 ///
 /// let env = MapEnv::new().with("SET", "value").with("EMPTY", "");
-/// assert_eq!(env_non_empty(&env, "SET").as_deref(), Some("value"));
-/// assert_eq!(env_non_empty(&env, "EMPTY"), None);
+/// assert_eq!(env_non_empty(&env, "SET")?.as_deref(), Some("value"));
+/// assert_eq!(env_non_empty(&env, "EMPTY")?, None);
+/// # Ok::<(), prowlarr_core::error::ConfigError>(())
 /// ```
-pub fn env_non_empty(env: &impl Env, key: &str) -> Option<String> {
-    env.get(key).filter(|value| !value.is_empty())
+///
+/// # Errors
+///
+/// Returns the error of [`Env::get`].
+pub fn env_non_empty(env: &impl Env, key: &str) -> Result<Option<String>, ConfigError> {
+    Ok(env.get(key)?.filter(|value| !value.is_empty()))
 }
+
+/// Describes the values [`Env::get`] can read.
+const EXPECTED_TEXT: &str = "UTF-8 text";
 
 /// Describes the values [`env_non_empty_u64`] accepts.
 pub const EXPECTED_U64: &str = "a non-negative whole number";
@@ -145,7 +171,7 @@ pub const EXPECTED_BOOL: &str = "1/true/yes/on or 0/false/no/off (case-insensiti
 /// Returns [`ConfigError::InvalidEnv`] naming `key` when the value is set,
 /// non-empty and not a valid `u64`.
 pub fn env_non_empty_u64(env: &impl Env, key: &str) -> Result<Option<u64>, ConfigError> {
-    env_non_empty(env, key)
+    env_non_empty(env, key)?
         .map(|value| {
             value
                 .parse()
@@ -178,7 +204,7 @@ pub fn env_non_empty_u64(env: &impl Env, key: &str) -> Result<Option<u64>, Confi
 /// Returns [`ConfigError::InvalidEnv`] naming `key` when the value is set,
 /// non-empty and not one of the accepted spellings.
 pub fn env_non_empty_bool(env: &impl Env, key: &str) -> Result<Option<bool>, ConfigError> {
-    let Some(value) = env_non_empty(env, key) else {
+    let Some(value) = env_non_empty(env, key)? else {
         return Ok(None);
     };
     match value.trim().to_ascii_lowercase().as_str() {
@@ -199,6 +225,16 @@ pub(crate) fn invalid(key: &str, expected: &'static str) -> ConfigError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_value_that_is_not_text_is_an_error_not_unset() {
+        use std::os::unix::ffi::OsStringExt as _;
+
+        let error = text("KEY", Some(OsString::from_vec(b"sentinel-\xff".to_vec()))).unwrap_err();
+        assert_eq!(error.to_string(), "invalid KEY: expected UTF-8 text");
+        assert_eq!(text("KEY", None).unwrap(), None);
+    }
 
     #[test]
     fn bool_recognizes_false_spellings() {

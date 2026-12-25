@@ -50,14 +50,19 @@ impl Stream for io::StderrLock<'static> {
 /// `NO_COLOR` wins, then `CLICOLOR_FORCE`, then `CLICOLOR=0`; otherwise a
 /// terminal with a capable `TERM` gets colour.
 pub(crate) fn color_choice(env: &impl Env, is_terminal: bool) -> ColorChoice {
-    let set = |key: &str| env.get(key).is_some_and(|value| !value.is_empty());
+    // A value that is not text is set, and is none of the words below.
+    let value = |key: &str| {
+        env.get(key)
+            .unwrap_or_else(|_unreadable| Some("?".to_owned()))
+    };
+    let set = |key: &str| value(key).is_some_and(|value| !value.is_empty());
     if set("NO_COLOR") {
         ColorChoice::Never
-    } else if set("CLICOLOR_FORCE") && env.get("CLICOLOR_FORCE").as_deref() != Some("0") {
+    } else if set("CLICOLOR_FORCE") && value("CLICOLOR_FORCE").as_deref() != Some("0") {
         ColorChoice::Always
-    } else if env.get("CLICOLOR").as_deref() == Some("0") {
+    } else if value("CLICOLOR").as_deref() == Some("0") {
         ColorChoice::Never
-    } else if is_terminal && env.get("TERM").is_some_and(|term| term != "dumb") {
+    } else if is_terminal && value("TERM").is_some_and(|term| term != "dumb") {
         ColorChoice::Always
     } else {
         ColorChoice::Never

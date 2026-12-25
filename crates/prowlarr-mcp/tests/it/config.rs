@@ -64,7 +64,7 @@ fn malformed_timeout_env_fails_with_the_cli_message() {
     assert_eq!(
         stderr,
         "prowlarr-mcp: configuration error: invalid PROWLARR_HTTP_TIMEOUT_SECS: \
-         expected a non-negative whole number\n"
+         expected a whole number of seconds, 1 or more\n"
     );
 }
 
