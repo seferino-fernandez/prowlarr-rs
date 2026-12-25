@@ -64,26 +64,22 @@ impl RequestBody {
     fn prepare(
         self,
         api_key: &SecretString,
-    ) -> Result<(PreparedBody, Option<reqwest::Body>, PreparedSecrets)> {
+    ) -> Result<(PreparedBody, Option<reqwest::Body>, Vec<SecretString>)> {
         match self {
-            Self::None => Ok((PreparedBody::None, None, PreparedSecrets::new(&[api_key]))),
+            Self::None => Ok((PreparedBody::None, None, vec![api_key.clone()])),
             Self::BackupUpload(upload) => Ok((
                 PreparedBody::Multipart {
                     filename: upload.filename,
                 },
                 Some(upload.body),
-                PreparedSecrets::new(&[api_key]),
+                vec![api_key.clone()],
             )),
             Self::Json(JsonBody(value)) => {
                 let value = value.map_err(unserializable_body)?;
                 let bytes = serde_json::to_vec(&value).map_err(unserializable_body)?;
                 let mut secrets = source_secrets(&value);
                 secrets.push(api_key.clone());
-                Ok((
-                    PreparedBody::Json(bytes.into()),
-                    None,
-                    PreparedSecrets::new(&secrets),
-                ))
+                Ok((PreparedBody::Json(bytes.into()), None, secrets))
             }
         }
     }
@@ -109,7 +105,8 @@ const MAX_ERROR_BODY_BYTES: usize = MAX_ERROR_MESSAGE_BYTES;
 pub(super) struct Response {
     raw: RawResponse,
     route: &'static str,
-    secrets: PreparedSecrets,
+    /// Searched for only in the text of an error.
+    secrets: Vec<SecretString>,
     target: Option<Target>,
 }
 
@@ -271,7 +268,8 @@ impl Response {
             .unwrap_or_default();
         Error::Deserialization {
             endpoint: self.route,
-            source: DeserializationError::from_serde(source, &self.secrets).after(before),
+            source: DeserializationError::from_serde(source, &PreparedSecrets::new(&self.secrets))
+                .after(before),
         }
     }
 
@@ -316,7 +314,7 @@ impl Response {
         Error::api_with_secrets(
             status,
             &String::from_utf8_lossy(&self.raw.body),
-            &self.secrets,
+            &PreparedSecrets::new(&self.secrets),
         )
     }
 }
@@ -424,7 +422,7 @@ impl super::ProwlarrClient {
         route: &Route<'_>,
         query: &[(K, V)],
         body: RequestBody,
-    ) -> Result<(PreparedRequest, Option<reqwest::Body>, PreparedSecrets)>
+    ) -> Result<(PreparedRequest, Option<reqwest::Body>, Vec<SecretString>)>
     where
         K: AsRef<str>,
         V: AsRef<str>,
