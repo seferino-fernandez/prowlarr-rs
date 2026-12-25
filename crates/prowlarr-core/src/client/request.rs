@@ -247,10 +247,10 @@ impl Response {
     }
 
     /// Whether this is an HTTP 400 that carries test results, which are a
-    /// list. Prowlarr also answers 400 to a request it cannot use, with an
-    /// error object.
+    /// list. Prowlarr, or a proxy in front of it, also answers 400 to a
+    /// request it cannot use.
     fn is_test_failure(&self) -> bool {
-        self.raw.status == BAD_REQUEST && !self.raw.body.trim_ascii_start().starts_with(b"{")
+        self.raw.status == BAD_REQUEST && self.raw.body.trim_ascii_start().starts_with(b"[")
     }
 
     fn json_body<T: DeserializeOwned>(self) -> Result<T> {
