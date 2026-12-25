@@ -27,8 +27,8 @@ use super::types::ToolError;
 /// A tool call whose arguments are decoded, ready to run.
 pub(super) type ToolFuture<'a> = Pin<Box<dyn Future<Output = CallToolResult> + Send + 'a>>;
 
-/// Decodes a tool's arguments into the call that runs it, or the
-/// `invalid_arguments` message of arguments that do not decode.
+/// Decodes a tool's arguments into the call that runs it, or says what is wrong
+/// with them.
 pub(super) type Prepare = for<'a> fn(&'a AppTools, &Value) -> Result<ToolFuture<'a>, String>;
 
 /// One tool: its advertised definition and the facts every call checks.
@@ -82,14 +82,17 @@ fn entry<O: McpOperation>(mut tool: Tool) -> ToolEntry {
     }
 }
 
-/// Decodes the arguments of operation `O` and builds the call that runs it.
+/// Decodes the arguments of operation `O`, with any body in them, and builds
+/// the call that runs it.
 fn prepare<'a, O: McpOperation>(
     tools: &'a AppTools,
     arguments: &Value,
 ) -> Result<ToolFuture<'a>, String> {
     let args = decode::<O::Args>(arguments)?;
+    let (params, shape) =
+        O::params(args).map_err(|failure| ToolError::from(failure).to_string())?;
     Ok(Box::pin(async move {
-        match O::handle_tool(&tools.client, args).await {
+        match O::handle_tool(&tools.client, params, shape).await {
             Ok(result) => tool_result(result),
             Err(failure) => ToolError::from(failure).into_result(),
         }
