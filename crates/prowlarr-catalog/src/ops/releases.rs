@@ -1,7 +1,8 @@
 //! Release search and complete single or bulk grabs.
 
-use prowlarr_core::models::Release;
+use prowlarr_core::models::{IndexerId, Reference, Release};
 use prowlarr_core::{ProwlarrClient, SearchQuery};
+use serde::Serialize;
 
 #[cfg(feature = "mcp")]
 use super::mcp;
@@ -78,12 +79,51 @@ impl Operation for Grab {
     }
 }
 
+/// The result of a bulk grab.
+///
+/// It serializes as the grabbed releases alone, which is Prowlarr's answer.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct BulkGrab {
+    /// The releases that Prowlarr grabbed.
+    pub grabbed: Vec<Release>,
+    /// The requested releases that Prowlarr left out of its answer, because it
+    /// could not grab them.
+    #[serde(skip)]
+    pub failed: Vec<Release>,
+}
+
+impl BulkGrab {
+    /// Compares Prowlarr's answer with the request.
+    ///
+    /// Prowlarr identifies a release by its indexer and guid. It answers with
+    /// one release for each one it grabbed, also when the request repeats one.
+    fn new(requested: Vec<Release>, grabbed: Vec<Release>) -> Self {
+        let mut answered = grabbed.iter().map(identity).collect::<Vec<_>>();
+        let failed = requested
+            .into_iter()
+            .filter(|release| {
+                let found = answered.iter().position(|id| *id == identity(release));
+                if let Some(index) = found {
+                    answered.swap_remove(index);
+                }
+                found.is_none()
+            })
+            .collect();
+        Self { grabbed, failed }
+    }
+}
+
+const fn identity(release: &Release) -> (&Option<Reference<IndexerId>>, &Option<String>) {
+    (&release.indexer_id, &release.guid)
+}
+
 /// Grabs an ordered array of complete releases.
 pub struct GrabBulk;
 
 impl Operation for GrabBulk {
     type Params = Vec<Release>;
-    type Output = Vec<Release>;
+    type Output = BulkGrab;
     const SPEC: Spec = spec!(
         "releases_bulk_grab",
         "Grab Prowlarr releases",
@@ -91,20 +131,21 @@ impl Operation for GrabBulk {
         cli(
             GROUP,
             "bulk-grab",
-            "Grab an ordered array of complete releases from a file or `-` for stdin",
+            "Grab an ordered array of complete releases from a file or `-` for stdin; exits 3 when Prowlarr grabs only some of them",
             views::RELEASES
         ),
         mcp(
             "prowlarr_grab_releases",
-            "Grab an ordered array of complete `Release` bodies through configured download clients; not idempotent"
+            "Grab an ordered array of complete `Release` bodies through configured download clients; not idempotent. `items` are the grabbed releases and `failed` lists the requested ones that Prowlarr could not grab"
         ),
     );
 
     async fn call(
         client: &ProwlarrClient,
         releases: Vec<Release>,
-    ) -> prowlarr_core::Result<Vec<Release>> {
-        client.search().grab_bulk(&releases).await
+    ) -> prowlarr_core::Result<BulkGrab> {
+        let grabbed = client.search().grab_bulk(&releases).await?;
+        Ok(BulkGrab::new(releases, grabbed))
     }
 }
 
@@ -114,8 +155,9 @@ pub mod cli_args {
     use prowlarr_core::SearchQuery;
     use prowlarr_core::models::{CategoryId, IndexerId, Offset, Release, SearchLimit, SearchType};
 
+    use super::BulkGrab;
     use crate::Failure;
-    use crate::cli::{CliOperation, SourceArgs, read_json};
+    use crate::cli::{CliOperation, Outcome, SourceArgs, read_json};
 
     /// Largest `--limit` that `releases search` accepts.
     const MAX_SEARCH_LIMIT: i32 = 1000;
@@ -183,6 +225,30 @@ pub mod cli_args {
         ) -> Result<Vec<Release>, Failure> {
             read_json(&args.source, stdin)
         }
+
+        fn outcome(_args: &SourceArgs, output: &BulkGrab) -> Outcome {
+            let failed = output.failed.len();
+            if failed == 0 {
+                return Outcome::Success;
+            }
+            // A guid can be a download link with a key in it, so only titles
+            // are named.
+            let titles = output
+                .failed
+                .iter()
+                .map(|release| {
+                    release
+                        .title
+                        .as_deref()
+                        .unwrap_or("a release without a title")
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            let requested = output.grabbed.len().saturating_add(failed);
+            Outcome::Failed(format!(
+                "{failed} of {requested} releases not grabbed: {titles}"
+            ))
+        }
     }
 }
 
@@ -190,10 +256,13 @@ pub mod cli_args {
 #[cfg(feature = "mcp")]
 pub mod mcp_args {
     use prowlarr_core::SearchQuery;
-    use prowlarr_core::models::{CategoryId, IndexerId, Offset, Release, SearchLimit, SearchType};
+    use prowlarr_core::models::{
+        CategoryId, IndexerId, Offset, Reference, Release, SearchLimit, SearchType,
+    };
     use schemars::JsonSchema;
-    use serde::Deserialize;
+    use serde::{Deserialize, Serialize};
 
+    use super::BulkGrab;
     use crate::Failure;
     use crate::mcp::{BodyParams, Items, McpOperation, decode_body};
 
@@ -275,15 +344,52 @@ pub mod mcp_args {
         }
     }
 
+    /// `prowlarr_grab_releases` result.
+    #[derive(Debug, Serialize, JsonSchema)]
+    pub struct GrabbedReleases {
+        /// Releases that Prowlarr grabbed.
+        items: Vec<Release>,
+        /// Number of grabbed releases.
+        count: usize,
+        /// Requested releases that Prowlarr could not grab.
+        failed: Vec<FailedGrab>,
+    }
+
+    /// One release that Prowlarr could not grab.
+    #[derive(Debug, Serialize, JsonSchema)]
+    #[serde(rename_all = "camelCase")]
+    pub struct FailedGrab {
+        /// The release's indexer.
+        indexer_id: Option<Reference<IndexerId>>,
+        /// The release's identifier on that indexer.
+        guid: Option<String>,
+        /// The release's title.
+        title: Option<String>,
+    }
+
+    impl From<Release> for FailedGrab {
+        fn from(release: Release) -> Self {
+            Self {
+                indexer_id: release.indexer_id,
+                guid: release.guid,
+                title: release.title,
+            }
+        }
+    }
+
     impl McpOperation for super::GrabBulk {
         type Args = BodyParams;
         type Shape = ();
-        type Result = Items<Release>;
+        type Result = GrabbedReleases;
         fn params(params: BodyParams) -> Result<(Vec<Release>, ()), Failure> {
             Ok((decode_body(params.body, "body", "array of Release")?, ()))
         }
-        fn result(output: Vec<Release>, (): ()) -> Items<Release> {
-            output.into()
+        fn result(output: BulkGrab, (): ()) -> GrabbedReleases {
+            GrabbedReleases {
+                count: output.grabbed.len(),
+                items: output.grabbed,
+                failed: output.failed.into_iter().map(FailedGrab::from).collect(),
+            }
         }
     }
 }

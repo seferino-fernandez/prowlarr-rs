@@ -3,7 +3,7 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: sections.concat()
 ---
 === empty table: exit 0
-<125932 bytes, sha256 10db1a4bd46697728c3645226cdf8a0aa58ee661c705feb50811a4fb4c51ce70>
+<126073 bytes, sha256 8a233e651967ccd9adb34835f44a84cd5e2bfd0b5aea5613fb86aa9318c37378>
 ---END---
 === empty csv: same as empty table
 === empty json: same as empty table

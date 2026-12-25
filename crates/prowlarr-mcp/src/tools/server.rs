@@ -350,6 +350,7 @@ mod tests {
             [
                 "ApplicationSyncEntry",
                 "BackupSummary",
+                "FailedGrab",
                 "HealthSummary",
                 "HistorySummary",
                 "IndexerStatusSummary",
