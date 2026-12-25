@@ -36,11 +36,9 @@ impl From<Error> for ToolError {
     /// request, and a hint at the agent's next step.
     fn from(error: Error) -> Self {
         let mut message = error.public_message().into_owned();
-        if let Error::Api(api) = &error
-            && matches!(api.status(), 400 | 409 | 422)
-        {
+        if let Some(reason) = error.rejection_reason() {
             message.push_str(": ");
-            message.push_str(truncate(api.message(), UPSTREAM_MESSAGE_LIMIT));
+            message.push_str(truncate(reason, UPSTREAM_MESSAGE_LIMIT));
         }
         if let Some(hint) = hint(&error) {
             message.push_str("; ");
