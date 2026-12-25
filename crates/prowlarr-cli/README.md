@@ -137,11 +137,12 @@ piped.
 | 0 | Success, or a broken pipe |
 | 1 | Runtime error, including a failed stdout write and input errors found after parsing |
 | 2 | Usage error, including non-interactive destructive refusal without `--yes` |
-| 3 | The check ran and reported failure |
+| 3 | The check or command ran and reported failure |
 | 4 | A command is only queued, or a queued command's outcome is unknown |
 
-Code 3 covers invalid provider tests, failed application sync checks, and waited-for
-commands that finish without `completed`. Code 4 covers `commands run` without
+Code 3 covers invalid provider tests, failed application sync checks, a
+`releases bulk-grab` that Prowlarr could only partly do, and waited-for commands
+that finish without `completed`. Code 4 covers `commands run` without
 `--wait` when the command has not finished, timeouts, missing command status, and status-read errors after queuing. Check the queued command's status
 before retrying. Malformed JSON bodies and core input validation errors use code 1.
 

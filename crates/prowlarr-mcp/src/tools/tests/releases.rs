@@ -67,6 +67,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_bulk_grab_lists_the_releases_prowlarr_left_out() {
+        let server = Upstream::new();
+        Mock::given(Method::POST, "/api/v1/search/bulk")
+            .respond_with(Reply::new(200).json([release("grabbed")]))
+            .expect(1)
+            .mount(&server);
+        let left_out = release("left-out");
+
+        let result = structured(
+            call_tool(
+                &tools_for(&server),
+                "prowlarr_grab_releases",
+                json!({ "body": [left_out, release("grabbed")] }),
+            )
+            .await,
+        );
+
+        assert_eq!(result["count"], 1);
+        assert_eq!(result["items"], json!([release("grabbed")]));
+        assert_eq!(
+            result["failed"],
+            json!([{
+                "indexerId": left_out["indexerId"],
+                "guid": "left-out",
+                "title": left_out["title"],
+            }])
+        );
+    }
+
+    #[tokio::test]
     pub(super) async fn release_tools_route_and_return_working_download_links() {
         let server = Upstream::new();
         Mock::given(Method::GET, "/api/v1/search")

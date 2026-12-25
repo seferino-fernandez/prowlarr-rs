@@ -2,7 +2,7 @@
 
 use crate::common::Prowlarr;
 use predicates::prelude::PredicateBooleanExt as _;
-use predicates::str::contains;
+use predicates::str::{contains, diff};
 use prowlarr_core::Method;
 use serde_json::{Value, json};
 
@@ -100,4 +100,48 @@ fn release_bulk_grab_from_a_file_renders_every_result() {
         .success()
         .stdout(contains("bulk-first").and(contains("bulk-second")))
         .stderr(contains(SENTINEL_KEY).not());
+}
+
+#[test]
+fn a_bulk_grab_that_left_out_a_release_names_it_and_exits_3() {
+    let titled = |guid: &str, title: &str| {
+        let mut release = release(guid);
+        release["title"] = json!(title);
+        release
+    };
+    let mut untitled = release("https://indexer.invalid/?passkey=sentinel-release-api-key");
+    untitled.as_object_mut().expect("an object").remove("title");
+    let server = Prowlarr::new();
+    server
+        .on(Method::POST, "/api/v1/search/bulk")
+        .json(
+            200,
+            &json!([titled("same", "Alpha"), titled("one", "Beta")]),
+        )
+        .expect(1);
+
+    let assertion = server
+        .command()
+        .args(["--output", "json", "releases", "bulk-grab", "-"])
+        .write_stdin(
+            json!([
+                titled("one", "Beta"),
+                titled("two", "Gamma"),
+                titled("same", "Alpha"),
+                titled("same", "Alpha"),
+                untitled,
+            ])
+            .to_string(),
+        )
+        .assert()
+        .code(3)
+        .stderr(diff(
+            "prowlarr: 3 of 5 releases not grabbed: Gamma; Alpha; a release without a title\n",
+        ));
+    let output: Value =
+        serde_json::from_slice(&assertion.get_output().stdout).expect("the grabbed releases");
+    assert_eq!(
+        output,
+        json!([titled("same", "Alpha"), titled("one", "Beta")])
+    );
 }

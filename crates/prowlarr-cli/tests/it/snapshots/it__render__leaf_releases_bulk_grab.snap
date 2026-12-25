@@ -2,19 +2,22 @@
 source: crates/prowlarr-cli/tests/it/render.rs
 expression: sections.concat()
 ---
-=== empty table: exit 0
+=== empty table: exit 3
 +--------+------------+----------+------+---------+---------+------+
 | Title  | Indexer ID | Protocol | Size | Age (h) | Seeders | GUID |
 +==================================================================+
 | (none) |            |          |      |         |         |      |
 +--------+------------+----------+------+---------+---------+------+
 ---END---
-=== empty csv: exit 0
+prowlarr: 2 of 2 releases not grabbed: Ubuntu 26.04 amd64; Ubuntu 26.04 amd64
+=== empty csv: exit 3
 title,indexer_id,protocol,size,age_hours,seeders,guid
 ---END---
-=== empty json: exit 0
+prowlarr: 2 of 2 releases not grabbed: Ubuntu 26.04 amd64; Ubuntu 26.04 amd64
+=== empty json: exit 3
 []
 ---END---
+prowlarr: 2 of 2 releases not grabbed: Ubuntu 26.04 amd64; Ubuntu 26.04 amd64
 === populated table: exit 0
 +--------------------+------------+----------+------------+---------+---------+------+
 | Title              | Indexer ID | Protocol | Size       | Age (h) | Seeders | GUID |

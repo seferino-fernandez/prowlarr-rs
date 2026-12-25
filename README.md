@@ -154,7 +154,7 @@ destroys anything it did not opt into.
 | 0    | Success, or stdout closed early (broken pipe)                  |
 | 1    | Runtime error, including input errors found after parsing      |
 | 2    | Usage error, or non-interactive destructive refusal without `--yes` |
-| 3    | The check ran and reported failure                             |
+| 3    | The check or command ran and reported failure                  |
 | 4    | A queued command is still pending, or its outcome is unknown   |
 
 ### Shell completions
