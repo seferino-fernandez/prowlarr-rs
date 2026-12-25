@@ -805,6 +805,11 @@ mod tests {
                 "bulk delete Prowlarr indexers 8, 6",
             ),
             (
+                "prowlarr_bulk_delete_providers",
+                json!({"kind": "indexer", "body": {"ids": []}}),
+                "bulk delete Prowlarr indexers (no ids given)",
+            ),
+            (
                 "prowlarr_delete_app_profile",
                 json!({"id": 3}),
                 "delete Prowlarr app profile 3",
