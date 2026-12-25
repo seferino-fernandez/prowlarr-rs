@@ -3,44 +3,32 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: sections.concat()
 ---
 === empty table: exit 0
-+-------+-------+
-| Field | Value |
++--------+------+
+| ID     | Test |
 +===============+
-| value |       |
-+-------+-------+
+| (none) |      |
++--------+------+
 ---END---
 === empty csv: exit 0
-value
-
+id,test
 ---END---
 === empty json: exit 0
 []
 ---END---
 === populated table: exit 3
-+-------------------------------------+-------------------+
-| Field                               | Value             |
-+=========================================================+
-| 0.id                                | 4                 |
-|-------------------------------------+-------------------|
-| 0.isValid                           | Yes               |
-|-------------------------------------+-------------------|
-| 0.validationFailures                |                   |
-|-------------------------------------+-------------------|
-| 1.id                                | 99                |
-|-------------------------------------+-------------------|
-| 1.isValid                           | No                |
-|-------------------------------------+-------------------|
-| 1.validationFailures.0.errorMessage | Unable to connect |
-|-------------------------------------+-------------------|
-| 1.validationFailures.0.propertyName | BaseUrl           |
-|-------------------------------------+-------------------|
-| 1.validationFailures.0.severity     | error             |
-+-------------------------------------+-------------------+
++----+-------------------------------------+
+| ID | Test                                |
++==========================================+
+| 4  | valid                               |
+|----+-------------------------------------|
+| 99 | invalid: BaseUrl: Unable to connect |
++----+-------------------------------------+
 ---END---
 prowlarr: indexer validation failed
 === populated csv: exit 3
-0.id,0.is_valid,0.validation_failures,1.id,1.is_valid,1.validation_failures.0.error_message,1.validation_failures.0.property_name,1.validation_failures.0.severity
-4,true,,99,false,Unable to connect,BaseUrl,error
+id,test
+4,valid
+99,invalid: BaseUrl: Unable to connect
 ---END---
 prowlarr: indexer validation failed
 === populated json: exit 3

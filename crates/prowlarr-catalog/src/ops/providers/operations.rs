@@ -165,7 +165,13 @@ impl<K: Family> Operation for TestAll<K> {
     const SPEC: Spec = family_spec!(
         K::OPERATION_TEXT.test_all,
         Policy::EXTERNAL_ACTION,
-        face(K::GROUP, "test-all", test_all_about::<K>, 11, View::Detail,),
+        face(
+            K::GROUP,
+            "test-all",
+            test_all_about::<K>,
+            11,
+            views::PROVIDERS_TEST_ALL,
+        ),
     );
 
     async fn call(client: &ProwlarrClient, (): ()) -> prowlarr_core::Result<Self::Output> {

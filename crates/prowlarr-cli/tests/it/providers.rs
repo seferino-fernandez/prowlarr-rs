@@ -367,7 +367,7 @@ fn providers_successful_tests_and_details_render_one_csv_card() {
         for (verb, header) in [
             ("get", "config_contract,"),
             ("test", "is_valid,validation_failures\n"),
-            ("test-all", "0.id,0.is_valid,0.validation_failures\n"),
+            ("test-all", "id,test\n"),
         ] {
             let mut command = server.command();
             command.args(["--output", "csv", kind.command, verb]);

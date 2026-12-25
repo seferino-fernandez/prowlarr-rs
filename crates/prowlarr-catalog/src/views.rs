@@ -127,6 +127,21 @@ fn applications_sync_check(value: &Value) -> Vec<Vec<String>> {
         .collect::<Vec<_>>()
 }
 
+/// One row per saved provider of a test-all.
+pub const PROVIDERS_TEST_ALL: View = View::Rows {
+    headers: &["ID", "Test"],
+    rows: providers_test_all,
+};
+
+fn providers_test_all(value: &Value) -> Vec<Vec<String>> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|result| vec![value_cell(result.get("id")), test_cell(Some(result))])
+        .collect()
+}
+
 /// Shows `valid`, `not tested`, or `invalid` with each property and message.
 fn test_cell(test: Option<&Value>) -> String {
     let Some(test) = test.filter(|test| !test.is_null()) else {
