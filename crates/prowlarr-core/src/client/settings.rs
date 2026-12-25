@@ -152,11 +152,13 @@ impl<C: ConfigSingleton> ConfigHandle<'_, C> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Http`] for transport failures,
-    /// [`Error::Authentication`] for HTTP 401, [`Error::RateLimited`] for
-    /// HTTP 429, [`Error::Api`] for other non-success statuses, and
-    /// [`Error::Deserialization`] when a successful response does not match
-    /// its documented JSON shape.
+    /// Returns [`Error::Http`] for transport failures, [`Error::Timeout`] when
+    /// Prowlarr does not answer within the connect or request limit,
+    /// [`Error::Redirected`] for HTTP 3xx, [`Error::Authentication`] for HTTP
+    /// 401, [`Error::Forbidden`] for HTTP 403, [`Error::RateLimited`] for HTTP
+    /// 429, [`Error::Api`] for other non-success statuses, and
+    /// [`Error::Deserialization`] when a successful response does not match its
+    /// documented JSON shape.
     ///
     /// # Cancel safety
     ///
@@ -176,12 +178,14 @@ impl<C: ConfigSingleton> ConfigHandle<'_, C> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidInput`] before sending a request when the
-    /// body has no ID. Returns [`Error::Http`] for transport failures,
-    /// [`Error::Authentication`] for HTTP 401, [`Error::RateLimited`] for
-    /// HTTP 429, [`Error::Api`] for other non-success statuses, and
-    /// [`Error::Deserialization`] when a successful response does not match
-    /// its documented JSON shape.
+    /// Returns [`Error::InvalidInput`] before sending a request when the body
+    /// has no ID. Returns [`Error::Http`] for transport failures,
+    /// [`Error::Timeout`] when Prowlarr does not answer within the connect or
+    /// request limit, [`Error::Redirected`] for HTTP 3xx,
+    /// [`Error::Authentication`] for HTTP 401, [`Error::Forbidden`] for HTTP
+    /// 403, [`Error::RateLimited`] for HTTP 429, [`Error::Api`] for other
+    /// non-success statuses, and [`Error::Deserialization`] when a successful
+    /// response does not match its documented JSON shape.
     ///
     /// # Cancel safety
     ///

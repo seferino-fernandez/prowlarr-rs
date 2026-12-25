@@ -59,10 +59,9 @@ pub(crate) struct Cli {
     pub(crate) yes: bool,
 
     /// Logging verbosity. `-v` warn, `-vv` info, `-vvv` debug, `-vvvv` trace;
-    /// `-q` silences output. Place before the subcommand: `prowlarr -v status`.
-    /// Without these flags, `PROWLARR_LOG_LEVEL` or `[log] level` applies;
-    /// with none of them set, only errors are reported. `RUST_LOG` overrides
-    /// all of them.
+    /// `-q` silences output. Without these flags, `PROWLARR_LOG_LEVEL` or
+    /// `[log] level` applies; with none of them set, only errors are reported.
+    /// `RUST_LOG` overrides all of them.
     #[command(flatten, next_help_heading = GLOBAL)]
     pub(crate) verbosity: Verbosity,
 }

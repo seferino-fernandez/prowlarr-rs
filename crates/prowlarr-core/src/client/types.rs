@@ -1,6 +1,12 @@
 //! Defines validation controls shared by provider workflows.
 
-/// Whether a provider save may bypass failed validation or connection tests.
+/// Whether a provider save ignores validation warnings.
+///
+/// Prowlarr checks the settings of an enabled provider and tests its
+/// connection before it saves. A forced save skips the warnings of both, and a
+/// forced update also skips the connection test. An error still refuses the
+/// save: a setting that is not valid, or, for a new enabled provider, a
+/// service that cannot be reached.
 ///
 /// # Examples
 ///
@@ -12,9 +18,9 @@
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ForceSave {
-    /// Reject invalid or unreachable provider configuration.
+    /// Refuse the save on a warning or an error.
     No,
-    /// Ask Prowlarr to persist despite failed validation or connection tests.
+    /// Refuse the save only on an error.
     Yes,
 }
 
@@ -24,7 +30,8 @@ impl From<ForceSave> for bool {
     }
 }
 
-/// Whether a provider test may bypass failed built-in validation.
+/// Whether a provider test ignores the warnings of the settings check that
+/// runs before it. An invalid setting still stops the test.
 ///
 /// # Examples
 ///
@@ -36,9 +43,9 @@ impl From<ForceSave> for bool {
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ForceTest {
-    /// Stop when built-in validation fails.
+    /// Stop on a warning or an error in the settings.
     No,
-    /// Ask Prowlarr to run the external test despite built-in validation failure.
+    /// Stop only on an error in the settings.
     Yes,
 }
 

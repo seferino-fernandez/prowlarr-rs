@@ -182,7 +182,8 @@ pub struct CreateParams {
     pub kind: ProviderKind,
     /// Complete provider request body.
     pub body: serde_json::Value,
-    /// Ask Prowlarr to save a provider that does not pass validation.
+    /// Save despite validation warnings; an invalid setting or, when enabled,
+    /// a failed connection test still refuses the save.
     #[serde(default)]
     pub force_save: bool,
 }
@@ -197,7 +198,8 @@ pub struct UpdateParams {
     pub id: ProviderId,
     /// Complete provider request body.
     pub body: serde_json::Value,
-    /// Ask Prowlarr to save a provider that does not pass validation.
+    /// Save despite validation warnings and without a connection test; an
+    /// invalid setting still refuses the save.
     #[serde(default)]
     pub force_save: bool,
 }

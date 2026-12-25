@@ -212,10 +212,13 @@ impl<R: Resource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
     /// [`crate::Error::Authentication`] for HTTP 401,
-    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::Api`] for
-    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
-    /// successful response does not match its documented JSON shape.
+    /// [`crate::Error::Forbidden`] for HTTP 403, [`crate::Error::RateLimited`]
+    /// for HTTP 429, [`crate::Error::Api`] for other non-success statuses, and
+    /// [`crate::Error::Deserialization`] when a successful response does not
+    /// match its documented JSON shape.
     ///
     /// # Cancel safety
     ///
@@ -239,11 +242,14 @@ impl<R: Resource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
     /// [`crate::Error::Authentication`] for HTTP 401,
-    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
-    /// HTTP 404, [`crate::Error::Api`] for
-    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
-    /// successful response does not match its documented JSON shape.
+    /// [`crate::Error::Forbidden`] for HTTP 403, [`crate::Error::RateLimited`]
+    /// for HTTP 429, [`crate::Error::NotFound`] for HTTP 404,
+    /// [`crate::Error::Api`] for other non-success statuses, and
+    /// [`crate::Error::Deserialization`] when a successful response does not
+    /// match its documented JSON shape.
     ///
     /// # Cancel safety
     ///
@@ -274,13 +280,16 @@ impl<R: Resource> Resources<'_, R> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::Error::InvalidInput`] for locally invalid endpoint data,
-    /// [`crate::Error::Http`] for transport failures,
+    /// Returns [`crate::Error::InvalidInput`] for locally invalid endpoint
+    /// data, [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
     /// [`crate::Error::Authentication`] for HTTP 401,
-    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
-    /// HTTP 404, [`crate::Error::Api`] for
-    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
-    /// successful response does not match its documented JSON shape.
+    /// [`crate::Error::Forbidden`] for HTTP 403, [`crate::Error::RateLimited`]
+    /// for HTTP 429, [`crate::Error::NotFound`] for HTTP 404,
+    /// [`crate::Error::Api`] for other non-success statuses, and
+    /// [`crate::Error::Deserialization`] when a successful response does not
+    /// match its documented JSON shape.
     ///
     /// # Cancel safety
     ///
@@ -316,13 +325,15 @@ impl<R: Resource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`crate::Error::InvalidInput`] before sending a request when the
-    /// body has another ID than `id`.
-    /// Returns [`crate::Error::Http`] for transport failures,
-    /// [`crate::Error::Authentication`] for HTTP 401,
-    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
-    /// HTTP 404, [`crate::Error::Api`] for
-    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
-    /// successful response does not match its documented JSON shape.
+    /// body has another ID than `id`. Returns [`crate::Error::Http`] for
+    /// transport failures, [`crate::Error::Timeout`] when Prowlarr does not
+    /// answer within the connect or request limit, [`crate::Error::Redirected`]
+    /// for HTTP 3xx, [`crate::Error::Authentication`] for HTTP 401,
+    /// [`crate::Error::Forbidden`] for HTTP 403, [`crate::Error::RateLimited`]
+    /// for HTTP 429, [`crate::Error::NotFound`] for HTTP 404,
+    /// [`crate::Error::Api`] for other non-success statuses, and
+    /// [`crate::Error::Deserialization`] when a successful response does not
+    /// match its documented JSON shape.
     ///
     /// # Cancel safety
     ///
@@ -359,10 +370,12 @@ impl<R: Resource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
     /// [`crate::Error::Authentication`] for HTTP 401,
-    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
-    /// HTTP 404, or [`crate::Error::Api`] for
-    /// other non-success statuses.
+    /// [`crate::Error::Forbidden`] for HTTP 403, [`crate::Error::RateLimited`]
+    /// for HTTP 429, [`crate::Error::NotFound`] for HTTP 404, or
+    /// [`crate::Error::Api`] for other non-success statuses.
     ///
     /// # Cancel safety
     ///

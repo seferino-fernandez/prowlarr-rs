@@ -23,7 +23,8 @@ pub struct IdArgs<K: Family> {
 pub struct CreateArgs {
     /// JSON source path, or `-` for stdin.
     pub source: String,
-    /// Save even when Prowlarr validation fails.
+    /// Save despite validation warnings; an invalid setting or, when enabled, a
+    /// failed connection test still refuses the save.
     #[arg(long)]
     pub force_save: bool,
 }
@@ -36,7 +37,8 @@ pub struct UpdateArgs<K: Family> {
     pub id: K::Id,
     /// JSON source path, or `-` for stdin.
     pub source: String,
-    /// Save even when Prowlarr validation fails.
+    /// Save despite validation warnings and without a connection test; an
+    /// invalid setting still refuses the save.
     #[arg(long)]
     pub force_save: bool,
 }

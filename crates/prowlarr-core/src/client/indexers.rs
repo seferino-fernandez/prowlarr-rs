@@ -107,17 +107,21 @@ impl<'a> Indexers<'a> {
         IndexerProxies::new(self.client)
     }
 
-    /// Reads runtime status for every configured indexer.
+    /// Reads the status of the indexers that Prowlarr is backing off from
+    /// after failures. An indexer that works has no record.
     ///
     /// `GET /api/v1/indexerstatus`
     ///
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
     /// [`crate::Error::Authentication`] for HTTP 401,
-    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::Api`] for
-    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
-    /// successful response does not match its documented JSON shape.
+    /// [`crate::Error::Forbidden`] for HTTP 403, [`crate::Error::RateLimited`]
+    /// for HTTP 429, [`crate::Error::Api`] for other non-success statuses, and
+    /// [`crate::Error::Deserialization`] when a successful response does not
+    /// match its documented JSON shape.
     ///
     /// # Cancel safety
     ///
@@ -141,8 +145,10 @@ impl<'a> Indexers<'a> {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] when `start_date` is later than
-    /// `end_date`, [`Error::Http`] for transport failures,
-    /// [`Error::Authentication`] for HTTP 401, [`Error::RateLimited`] for HTTP
+    /// `end_date`, [`Error::Http`] for transport failures, [`Error::Timeout`]
+    /// when Prowlarr does not answer within the connect or request limit,
+    /// [`Error::Redirected`] for HTTP 3xx, [`Error::Authentication`] for HTTP
+    /// 401, [`Error::Forbidden`] for HTTP 403, [`Error::RateLimited`] for HTTP
     /// 429, [`Error::Api`] for other non-success statuses, and
     /// [`Error::Deserialization`] when a successful response does not match its
     /// documented JSON shape.
@@ -226,14 +232,16 @@ impl<'a> Indexers<'a> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidInput`] when the window start is later than
-    /// its end, or when the window end is
-    /// too early to start a 24-hour window before it; no request is sent in
-    /// any of these cases. Returns [`Error::Http`] for transport failures,
-    /// [`Error::Authentication`] for HTTP 401, [`Error::RateLimited`] for HTTP
+    /// Returns [`Error::InvalidInput`] when the window start is later than its
+    /// end, or when the window end is too early to start a 24-hour window
+    /// before it; no request is sent in any of these cases. Returns
+    /// [`Error::Http`] for transport failures, [`Error::Timeout`] when Prowlarr
+    /// does not answer within the connect or request limit,
+    /// [`Error::Redirected`] for HTTP 3xx, [`Error::Authentication`] for HTTP
+    /// 401, [`Error::Forbidden`] for HTTP 403, [`Error::RateLimited`] for HTTP
     /// 429, [`Error::Api`] for other non-success statuses, and
-    /// [`Error::Deserialization`] when a successful response does not match
-    /// its documented JSON shape.
+    /// [`Error::Deserialization`] when a successful response does not match its
+    /// documented JSON shape.
     ///
     /// When several requests fail, the first failure is returned.
     ///
@@ -257,10 +265,13 @@ impl<'a> Indexers<'a> {
     /// # Errors
     ///
     /// Returns [`crate::Error::Http`] for transport failures,
+    /// [`crate::Error::Timeout`] when Prowlarr does not answer within the
+    /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
     /// [`crate::Error::Authentication`] for HTTP 401,
-    /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::Api`] for
-    /// other non-success statuses, and [`crate::Error::Deserialization`] when a
-    /// successful response does not match its documented JSON shape.
+    /// [`crate::Error::Forbidden`] for HTTP 403, [`crate::Error::RateLimited`]
+    /// for HTTP 429, [`crate::Error::Api`] for other non-success statuses, and
+    /// [`crate::Error::Deserialization`] when a successful response does not
+    /// match its documented JSON shape.
     ///
     /// # Cancel safety
     ///
