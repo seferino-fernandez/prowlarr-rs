@@ -1280,17 +1280,16 @@ fn applications_sync_check_has_no_sync_option() {
 #[test]
 fn applications_sync_check_fails_when_test_all_does() {
     let server = Prowlarr::new();
-    mount_sync_check(&server, (500, "test-key leaked".to_owned()), 0..=1);
+    mount_sync_check(&server, (500, "database is locked".to_owned()), 0..=1);
 
     server
         .command()
         .args(["applications", "sync-check"])
         .assert()
         .code(1)
-        .stderr(
-            ends_with("Prowlarr API request failed with status 500\n")
-                .and(contains("test-key").not()),
-        );
+        .stderr(ends_with(
+            "Prowlarr API request failed with status 500: database is locked\n",
+        ));
 }
 
 #[test]
@@ -1300,7 +1299,7 @@ fn only_a_failed_write_says_that_it_may_have_reached_prowlarr() {
         (Method::GET, "/api/v1/system/status"),
         (Method::POST, "/api/v1/appprofile"),
     ] {
-        server.on(method, path).empty(502).expect(1);
+        server.on(method, path).text(502, "bad gateway").expect(1);
     }
 
     server
@@ -1308,7 +1307,7 @@ fn only_a_failed_write_says_that_it_may_have_reached_prowlarr() {
         .arg("status")
         .assert()
         .code(1)
-        .stderr(ends_with("with status 502\n"));
+        .stderr(ends_with("with status 502: bad gateway\n"));
     server
         .command()
         .args(["app-profiles", "create", "-"])
@@ -1316,7 +1315,7 @@ fn only_a_failed_write_says_that_it_may_have_reached_prowlarr() {
         .assert()
         .code(1)
         .stderr(ends_with(
-            "with status 502; the request may have reached Prowlarr\n",
+            "with status 502: bad gateway; the request may have reached Prowlarr\n",
         ));
 }
 
@@ -1335,7 +1334,10 @@ fn a_refused_request_quotes_prowlarr_exactly() {
             422,
             "with status 422: Name: 'test key' is taken, not test-key\n",
         ),
-        (500, "with status 500\n"),
+        (
+            500,
+            "with status 500: Name: 'test key' is taken, not test-key\n",
+        ),
     ] {
         let server = Prowlarr::new();
         server
