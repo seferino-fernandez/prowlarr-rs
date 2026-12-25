@@ -382,6 +382,7 @@ pub const BACKUP_COLUMNS: [Column; 5] = [
 /// Current health checks.
 pub const HEALTH: View = View::Columns {
     columns: &[
+        col("type", "Severity"),
         col("source", "Source"),
         col("message", "Message"),
         col("wikiUrl", "Wiki"),

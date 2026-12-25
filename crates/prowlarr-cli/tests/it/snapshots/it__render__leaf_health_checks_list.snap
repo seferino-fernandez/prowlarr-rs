@@ -3,31 +3,31 @@ source: crates/prowlarr-cli/tests/it/render.rs
 expression: sections.concat()
 ---
 === empty table: exit 0
-+--------+---------+------+
-| Source | Message | Wiki |
-+=========================+
-| (none) |         |      |
-+--------+---------+------+
++----------+--------+---------+------+
+| Severity | Source | Message | Wiki |
++====================================+
+| (none)   |        |         |      |
++----------+--------+---------+------+
 ---END---
 === empty csv: exit 0
-source,message,wiki_url
+type,source,message,wiki_url
 ---END---
 === empty json: exit 0
 []
 ---END---
 === populated table: exit 0
-+--------------------+-------------------------------+-----------------------------------------------------------------------------------+
-| Source             | Message                       | Wiki                                                                              |
-+========================================================================================================================================+
-| IndexerStatusCheck | Indexers unavailable: Example | https://wiki.servarr.com/prowlarr/system#indexers-are-unavailable-due-to-failures |
-|--------------------+-------------------------------+-----------------------------------------------------------------------------------|
-| UpdateCheck        | New update is available       |                                                                                   |
-+--------------------+-------------------------------+-----------------------------------------------------------------------------------+
++----------+--------------------+-------------------------------+-----------------------------------------------------------------------------------+
+| Severity | Source             | Message                       | Wiki                                                                              |
++===================================================================================================================================================+
+| warning  | IndexerStatusCheck | Indexers unavailable: Example | https://wiki.servarr.com/prowlarr/system#indexers-are-unavailable-due-to-failures |
+|----------+--------------------+-------------------------------+-----------------------------------------------------------------------------------|
+| notice   | UpdateCheck        | New update is available       |                                                                                   |
++----------+--------------------+-------------------------------+-----------------------------------------------------------------------------------+
 ---END---
 === populated csv: exit 0
-source,message,wiki_url
-IndexerStatusCheck,Indexers unavailable: Example,https://wiki.servarr.com/prowlarr/system#indexers-are-unavailable-due-to-failures
-UpdateCheck,New update is available,
+type,source,message,wiki_url
+warning,IndexerStatusCheck,Indexers unavailable: Example,https://wiki.servarr.com/prowlarr/system#indexers-are-unavailable-due-to-failures
+notice,UpdateCheck,New update is available,
 ---END---
 === populated json: exit 0
 [

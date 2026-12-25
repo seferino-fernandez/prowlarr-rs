@@ -826,10 +826,10 @@ fn release_health_command_and_log_file_column_views_render_one_row_per_item() {
             "HEALTH",
             rows::HEALTH,
             json!([health_check()]),
-            "source,message,wiki_url\n\
-             IndexerStatusCheck,One indexer is unavailable,https://wiki.servarr.com/prowlarr/system\n",
+            "type,source,message,wiki_url\n\
+             warning,IndexerStatusCheck,One indexer is unavailable,https://wiki.servarr.com/prowlarr/system\n",
         )
-        .table(&["IndexerStatusCheck"]),
+        .table(&["warning", "IndexerStatusCheck"]),
         Case::new(
             "COMMAND",
             rows::COMMAND,
