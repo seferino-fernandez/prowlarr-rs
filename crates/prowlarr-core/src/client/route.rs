@@ -16,6 +16,7 @@ pub(super) struct Route<'a> {
     values: Vec<Cow<'a, str>>,
     raw: bool,
     pub(super) transfer: bool,
+    pub(super) result_on_400: bool,
 }
 
 impl<'a> Route<'a> {
@@ -26,6 +27,7 @@ impl<'a> Route<'a> {
             values: Vec::new(),
             raw: false,
             transfer: false,
+            result_on_400: false,
         }
     }
 
@@ -39,6 +41,7 @@ impl<'a> Route<'a> {
             values: values.into_iter().map(Into::into).collect(),
             raw: false,
             transfer: false,
+            result_on_400: false,
         }
     }
 
@@ -49,6 +52,7 @@ impl<'a> Route<'a> {
             values: segments,
             raw: true,
             transfer: false,
+            result_on_400: false,
         }
     }
 
@@ -56,6 +60,13 @@ impl<'a> Route<'a> {
     /// timeout, for routes that move a whole backup or log file.
     pub(super) const fn transfer(mut self) -> Self {
         self.transfer = true;
+        self
+    }
+
+    /// Reads an HTTP 400 body whole, for provider tests, which answer failed
+    /// tests that way. The body of any other failure is cut at the error cap.
+    pub(super) const fn result_on_400(mut self) -> Self {
+        self.result_on_400 = true;
         self
     }
 

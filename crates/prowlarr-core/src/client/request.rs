@@ -225,25 +225,35 @@ impl Response {
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    pub(crate) fn provider_test(self) -> Result<ProviderTestResult> {
+    /// Decodes a provider test: an HTTP 400 lists what failed.
+    pub(super) fn provider_test(self) -> Result<ProviderTestResult> {
         if self.is_success() {
             return Ok(ProviderTestResult::valid());
         }
-        if self.raw.status == BAD_REQUEST {
+        if self.is_test_failure() {
             let failures: Vec<ProviderValidationFailure> = self.json_body()?;
             return Ok(ProviderTestResult::invalid(failures));
         }
         Err(self.into_error())
     }
 
-    pub(crate) fn provider_test_all<Id>(self) -> Result<Vec<ProviderTestAllResult<Id>>>
+    /// Decodes a test of every provider: an HTTP 400 carries the same list as
+    /// a success, with at least one failed test in it.
+    pub(super) fn provider_test_all<Id>(self) -> Result<Vec<ProviderTestAllResult<Id>>>
     where
         Id: DeserializeOwned,
     {
-        if self.is_success() || self.raw.status == BAD_REQUEST {
+        if self.is_success() || self.is_test_failure() {
             return self.json_body();
         }
         Err(self.into_error())
+    }
+
+    /// Whether this is an HTTP 400 that carries test results, which are a
+    /// list. Prowlarr also answers 400 to a request it cannot use, with an
+    /// error object.
+    fn is_test_failure(&self) -> bool {
+        self.raw.status == BAD_REQUEST && !self.raw.body.trim_ascii_start().starts_with(b"{")
     }
 
     fn json_body<T: DeserializeOwned>(self) -> Result<T> {
@@ -440,6 +450,7 @@ impl super::ProwlarrClient {
             } else {
                 TimeoutKind::Request
             },
+            result_on_400: route.result_on_400,
         };
         Ok((request, upload, secrets))
     }

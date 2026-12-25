@@ -36,6 +36,8 @@ pub struct PreparedRequest {
     pub body: PreparedBody,
     /// The time limit the request runs under.
     pub timeout: TimeoutKind,
+    /// Whether an HTTP 400 carries a result, so its body is read whole.
+    pub(crate) result_on_400: bool,
 }
 
 /// The body of a [`PreparedRequest`].
@@ -64,7 +66,8 @@ pub enum PreparedBody {
 /// A response with its whole body read.
 ///
 /// An HTTP transport stops reading a failed response's body one byte past
-/// the error-body cap, so the client can tell that it was cut short.
+/// the error-body cap, so the client can tell that it was cut short. It reads
+/// an HTTP 400 whole when [`PreparedRequest::result_on_400`] says so.
 pub(crate) struct RawResponse {
     pub(crate) status: u16,
     pub(crate) headers: Vec<(String, String)>,
