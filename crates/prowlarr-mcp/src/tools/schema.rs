@@ -12,6 +12,8 @@ pub(crate) use output::output_schema;
 #[cfg(test)]
 mod budget_tests;
 #[cfg(test)]
+pub(crate) mod conformance;
+#[cfg(test)]
 mod inventory_tests;
 #[cfg(test)]
 mod router_tests;
