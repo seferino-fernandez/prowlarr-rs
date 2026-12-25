@@ -234,7 +234,7 @@ mod tests {
             ),
             (
                 "prowlarr_list_history",
-                json!({ "sort_direction": "newest" }),
+                json!({ "sort_direction": "SENTINEL" }),
             ),
             (
                 "prowlarr_list_history_since",
@@ -264,6 +264,7 @@ mod tests {
         ] {
             let result = call_tool(&tools, name, arguments.clone()).await;
             assert_eq!(result.is_error, Some(true), "{name} {arguments}");
+            assert!(!format!("{result:?}").contains("SENTINEL"), "{result:?}");
         }
         assert_sent(&server, &[]);
     }
