@@ -39,7 +39,8 @@ pub struct ProviderSummary {
 }
 
 // The full resource is advertised as an open object: its shape depends on
-// the kind.
+// the kind. It says so with `additionalProperties`, because the MCP server
+// closes every object that does not, which would allow only `{}`.
 impl JsonSchema for AnyProvider {
     fn inline_schema() -> bool {
         true
@@ -50,7 +51,7 @@ impl JsonSchema for AnyProvider {
     }
 
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({ "type": "object" })
+        schemars::json_schema!({ "type": "object", "additionalProperties": true })
     }
 }
 

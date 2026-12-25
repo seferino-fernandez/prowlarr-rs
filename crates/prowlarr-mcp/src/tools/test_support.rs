@@ -18,6 +18,7 @@ use tokio::io::{
 };
 
 use super::handler::AppTools;
+use super::schema::conformance::violation;
 use crate::config::McpConfig;
 
 /// The API key every test client sends, and so the one errors mask.
@@ -125,6 +126,7 @@ pub(crate) enum ElicitationResponder {
 /// The client end of one MCP connection, served over an in-memory pipe the
 /// way stdio serves standard input and output.
 pub(crate) struct McpConnection {
+    tools: AppTools,
     client: Client,
     writer: WriteHalf<DuplexStream>,
     lines: Lines<BufReader<ReadHalf<DuplexStream>>>,
@@ -143,6 +145,7 @@ impl McpConnection {
             Client::Eliciting => {
                 let (reader, writer) = Self::spawn_server(tools);
                 Self {
+                    tools: tools.clone(),
                     client,
                     writer,
                     lines: BufReader::new(reader).lines(),
@@ -164,6 +167,7 @@ impl McpConnection {
     ) -> Self {
         let (reader, writer) = Self::spawn_server(tools);
         let mut connection = Self {
+            tools: tools.clone(),
             client: Client::Legacy,
             writer,
             lines: BufReader::new(reader).lines(),
@@ -283,6 +287,23 @@ impl McpConnection {
         }
     }
 
+    /// Asserts a successful `result` of tool `name` matches its output schema.
+    fn assert_conforms(&self, name: &str, result: &CallToolResult) {
+        if result.is_error == Some(true) {
+            return;
+        }
+        let Some(schema) = tool(&self.tools, name).and_then(|tool| tool.output_schema.as_ref())
+        else {
+            return;
+        };
+        let content = result
+            .structured_content
+            .as_ref()
+            .unwrap_or_else(|| panic!("{name} advertises an output schema but returned none"));
+        let found = violation(&Value::Object((**schema).clone()), content);
+        assert_eq!(found, None, "{name} breaks its output schema: {content}");
+    }
+
     /// The tools `tools/list` advertises.
     pub(crate) async fn list_tools(&mut self) -> Vec<Tool> {
         let response = self.send("tools/list", json!({})).await;
@@ -294,11 +315,14 @@ impl McpConnection {
         serde_json::from_value(tools).expect("tools decode")
     }
 
-    /// Sends `request` as `tools/call` and decodes the answer.
+    /// Sends `request` as `tools/call` and decodes the answer. A successful
+    /// result must match the tool's output schema: clients refuse one that
+    /// does not.
     pub(crate) async fn call(
         &mut self,
         request: CallToolRequestParams,
     ) -> Result<CallToolResponse, McpError> {
+        let name = request.name.clone();
         let params = serde_json::to_value(request).expect("request serializes");
         let response = self.send("tools/call", params).await;
         if let Some(error) = response.get("error") {
@@ -314,9 +338,10 @@ impl McpConnection {
                     .expect("input-required result decodes"),
             )
         } else {
-            CallToolResponse::Complete(
-                serde_json::from_value::<CallToolResult>(result).expect("tool result decodes"),
-            )
+            let result =
+                serde_json::from_value::<CallToolResult>(result).expect("tool result decodes");
+            self.assert_conforms(&name, &result);
+            CallToolResponse::Complete(result)
         })
     }
 }

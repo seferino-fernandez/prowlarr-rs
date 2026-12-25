@@ -71,8 +71,9 @@ const TOLERANT_OBJECT_SCHEMAS: &[(&str, SchemaFn)] = schemas![
     UserAgentStatistics,
 ];
 
-/// Asserts that every object schema is closed, except tolerant models,
-/// which must advertise `additionalProperties: true`.
+/// Asserts that every object schema is closed, except tolerant models and
+/// output objects that name no property, which must advertise
+/// `additionalProperties: true`: closed, the latter would allow only `{}`.
 pub(crate) fn assert_every_object_is_closed(schema: &Value, tool_name: &str, location: &str) {
     assert_object_schema(schema, tolerant_root(schema), tool_name, location);
 }
@@ -93,11 +94,15 @@ fn assert_object_schema(schema: &Value, definition: Option<&str>, tool_name: &st
             let is_object = map.get("type").and_then(Value::as_str) == Some("object")
                 || map.contains_key("properties");
             if is_object {
-                let tolerant = definition.is_some_and(|definition| {
-                    TOLERANT_OBJECT_SCHEMAS
-                        .iter()
-                        .any(|(name, _schema)| *name == definition)
-                });
+                let shapeless = location == "output"
+                    && !map.contains_key("properties")
+                    && !map.contains_key("patternProperties");
+                let tolerant = shapeless
+                    || definition.is_some_and(|definition| {
+                        TOLERANT_OBJECT_SCHEMAS
+                            .iter()
+                            .any(|(name, _schema)| *name == definition)
+                    });
                 assert_eq!(
                     map.get("additionalProperties"),
                     Some(&Value::Bool(tolerant)),
