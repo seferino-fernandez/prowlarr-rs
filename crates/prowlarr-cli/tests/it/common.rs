@@ -20,12 +20,15 @@ use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
 use prowlarr_core::{Method, ProwlarrClient, SecretString};
 
 /// The `prowlarr` binary with no inherited environment except the coverage
-/// profile path, so a coverage run still collects the child's data.
+/// profile path, so a coverage run still collects the child's data, and
+/// `SystemRoot`, without which Windows opens no socket.
 pub(crate) fn spawn_std() -> std::process::Command {
     let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("prowlarr"));
     command.env_clear();
-    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
-        command.env("LLVM_PROFILE_FILE", profile);
+    for name in ["LLVM_PROFILE_FILE", "SystemRoot"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
     }
     command
 }

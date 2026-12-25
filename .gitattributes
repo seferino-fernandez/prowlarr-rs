@@ -1,2 +1,3 @@
 Cargo.lock -diff
-*.snap text eol=lf
+# Tests compare files byte for byte, so Windows must not check them out with CRLF.
+* text=auto eol=lf
