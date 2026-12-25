@@ -271,7 +271,7 @@ fn host_and_system_wire_enums_round_trip_as_str_display_serde_and_from_str() {
 
 #[test]
 fn command_and_history_wire_enums_round_trip_as_str_display_serde_and_from_str() {
-    check!(CommandPriority, &["normal", "high", "low"]);
+    check!(CommandPriority, &["low", "normal", "high"]);
     check!(
         CommandStatus,
         &[
@@ -419,6 +419,13 @@ fn upstream_unknown_values_stay_distinct_from_unrecognized_values() {
         new_event,
         HistoryEventType::Other("indexerPurge".to_string())
     );
+}
+
+#[test]
+fn command_priorities_order_from_low_to_high() {
+    assert!(CommandPriority::Low < CommandPriority::Normal);
+    assert!(CommandPriority::Normal < CommandPriority::High);
+    assert_eq!(CommandPriority::default(), CommandPriority::Normal);
 }
 
 #[test]
