@@ -154,18 +154,25 @@ fn form_elicitation_params(tool_name: &str, action: &str) -> Result<ElicitReques
 /// # Errors
 ///
 /// Returns a `confirmation_declined:` tool-error message when the client
-/// declines, cancels, omits `confirm: true`, times out, or returns an error.
+/// declines, cancels, omits `confirm: true`, times out, or returns an error, and
+/// when it cancels the tool call itself.
 pub(super) async fn confirm_legacy(
     tool_name: &str,
     action: &str,
     context: &RequestContext<RoleServer>,
 ) -> Result<(), String> {
     let form_params = form_elicitation_params(tool_name, action)?;
-    let result = context
+    let answer = context
         .peer
-        .create_elicitation_with_timeout(form_params, Some(SEAL_TTL))
-        .await
-        .map_err(|error| format!("confirmation_declined: {error}"))?;
+        .create_elicitation_with_timeout(form_params, Some(SEAL_TTL));
+    let result = tokio::select! {
+        // First, so an answer that arrives with the cancellation does not count.
+        biased;
+        () = context.ct.cancelled() => {
+            return Err("confirmation_declined: the client cancelled the call".to_string());
+        }
+        result = answer => result.map_err(|error| format!("confirmation_declined: {error}"))?,
+    };
     check_elicit_result(&result).map_err(|reason| format!("confirmation_declined: {reason}"))
 }
 

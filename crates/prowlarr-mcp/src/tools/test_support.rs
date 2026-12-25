@@ -227,7 +227,44 @@ impl McpConnection {
     /// its id, answering any server-initiated `elicitation/create` requests
     /// along the way. An eliciting client carries its lifecycle metadata in
     /// `_meta` on every request.
-    pub(crate) async fn send(&mut self, method: &str, mut params: Value) -> Value {
+    pub(crate) async fn send(&mut self, method: &str, params: Value) -> Value {
+        let id = self.write_request(method, params).await;
+        loop {
+            let message = self.read().await;
+            if message.get("method").and_then(Value::as_str) == Some("elicitation/create") {
+                self.handle_elicitation_request(&message).await;
+                continue;
+            }
+            if message["id"] == id {
+                return message;
+            }
+        }
+    }
+
+    /// Sends `request` as `tools/call`, cancels it once the server asks to
+    /// confirm it, and only then answers `answer`. The server never answers a
+    /// cancelled call.
+    pub(crate) async fn cancel_then_answer(
+        &mut self,
+        request: CallToolRequestParams,
+        answer: Value,
+    ) {
+        let params = serde_json::to_value(request).expect("request serializes");
+        let id = self.write_request("tools/call", params).await;
+        let asked = self.read().await;
+        assert_eq!(asked["method"], "elicitation/create", "{asked}");
+        self.write(&json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/cancelled",
+            "params": { "requestId": id }
+        }))
+        .await;
+        self.write(&json!({ "jsonrpc": "2.0", "id": asked["id"], "result": answer }))
+            .await;
+    }
+
+    /// Writes request `method` with `params` and returns its id.
+    async fn write_request(&mut self, method: &str, mut params: Value) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
         if self.client == Client::Eliciting {
@@ -239,22 +276,18 @@ impl McpConnection {
         }
         self.write(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))
             .await;
-        loop {
-            let line = self
-                .lines
-                .next_line()
-                .await
-                .expect("pipe reads")
-                .unwrap_or_else(|| panic!("server closed the connection before answering {id}"));
-            let message: Value = serde_json::from_str(&line).expect("server writes JSON");
-            if message.get("method").and_then(Value::as_str) == Some("elicitation/create") {
-                self.handle_elicitation_request(&message).await;
-                continue;
-            }
-            if message["id"] == id {
-                return message;
-            }
-        }
+        id
+    }
+
+    /// The next message the server writes.
+    async fn read(&mut self) -> Value {
+        let line = self
+            .lines
+            .next_line()
+            .await
+            .expect("pipe reads")
+            .expect("the server keeps the connection open");
+        serde_json::from_str(&line).expect("server writes JSON")
     }
 
     async fn handle_elicitation_request(&mut self, message: &Value) {
