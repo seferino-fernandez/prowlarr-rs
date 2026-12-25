@@ -112,6 +112,38 @@ type Save<R> = (
     &'static [(&'static str, &'static str)],
 );
 
+/// Asserts that an update of `R` refuses a body whose ID key is in another case.
+async fn refuse_id_in_another_case<R: Resource + Debug>(options: R::SaveOptions) {
+    let server = InMemory::new();
+    for key in ["Id", "ID", "iD"] {
+        let body = Value::Object([(key.to_string(), json!(70))].into_iter().collect());
+        let body: R = serde_json::from_value(body).unwrap();
+        let refused = client_for(&server)
+            .resources::<R>()
+            .update(typed_id::<R>(7), &body, options)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            format!(
+                "invalid input for id: the body has `{key}`, which Prowlarr reads as `id`; use `id`"
+            )
+        );
+    }
+    assert_eq!(server.requests(), [] as [PreparedRequest; 0]);
+}
+
+#[tokio::test]
+async fn an_update_refuses_an_id_key_in_another_case() {
+    refuse_id_in_another_case::<Indexer>(ForceSave::No).await;
+    refuse_id_in_another_case::<IndexerProxy>(ForceSave::No).await;
+    refuse_id_in_another_case::<Application>(ForceSave::No).await;
+    refuse_id_in_another_case::<DownloadClient>(ForceSave::No).await;
+    refuse_id_in_another_case::<Notification>(ForceSave::No).await;
+    refuse_id_in_another_case::<AppProfile>(()).await;
+    refuse_id_in_another_case::<Tag>(()).await;
+}
+
 /// Runs list, get, create, update, and delete for `R` against
 /// `/api/v1/{path}` through the generic resource handle.
 ///
