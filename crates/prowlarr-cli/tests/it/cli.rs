@@ -1320,6 +1320,26 @@ fn only_a_failed_write_says_that_it_may_have_reached_prowlarr() {
 }
 
 #[test]
+fn a_refused_request_cannot_send_escape_codes_to_the_terminal() {
+    let server = Prowlarr::new();
+    server
+        .on(Method::POST, "/api/v1/appprofile")
+        .json(
+            400,
+            &serde_json::json!({"message": "\u{1b}[2Jname\nis taken"}),
+        )
+        .expect(1);
+
+    server
+        .command()
+        .args(["app-profiles", "create", "-"])
+        .write_stdin(r#"{"name": "new"}"#)
+        .assert()
+        .code(1)
+        .stderr(ends_with("with status 400:  [2Jname is taken\n"));
+}
+
+#[test]
 fn a_refused_request_quotes_prowlarr_exactly() {
     for (status, expected) in [
         (
