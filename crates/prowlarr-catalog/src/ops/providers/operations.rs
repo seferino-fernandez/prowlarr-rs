@@ -42,9 +42,6 @@ operation_types! {
     BulkDelete: BulkFamily;
 }
 
-/// Bulk update policy: replaces resources without contacting external services.
-const CLOSED_BULK_UPDATE: Policy = Policy::CLOSED_UPDATE;
-
 impl<K: Family> Operation for List<K> {
     type Params = ();
     type Output = Vec<K>;
@@ -115,7 +112,7 @@ impl<K: Family> Operation for Delete<K> {
     type Output = Receipt;
     const SPEC: Spec = family_spec!(
         K::OPERATION_TEXT.delete,
-        Policy::DELETE,
+        Policy::EXTERNAL_DELETE,
         face(K::GROUP, "delete", delete_about::<K>, 4, views::RECEIPT),
     );
 
@@ -210,7 +207,7 @@ impl<K: BulkFamily> Operation for BulkUpdate<K> {
     type Output = Vec<K>;
     const SPEC: Spec = family_spec!(
         K::BULK_UPDATE,
-        CLOSED_BULK_UPDATE,
+        Policy::EXTERNAL_UPDATE,
         face(
             K::GROUP,
             "bulk-edit",
@@ -230,7 +227,7 @@ impl<K: BulkFamily> Operation for BulkDelete<K> {
     type Output = Receipt;
     const SPEC: Spec = family_spec!(
         K::BULK_DELETE,
-        Policy::DELETE,
+        Policy::EXTERNAL_DELETE,
         face(
             K::GROUP,
             "bulk-delete",

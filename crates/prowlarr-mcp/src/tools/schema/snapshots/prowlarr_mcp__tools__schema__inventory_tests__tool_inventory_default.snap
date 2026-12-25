@@ -8,7 +8,7 @@ title: Bulk delete Prowlarr providers
 read_only: false
 destructive: true
 idempotent: true
-open_world: false
+open_world: true
 properties: [body, kind]
 required: [body, kind]
 
@@ -18,7 +18,7 @@ title: Bulk update Prowlarr providers
 read_only: false
 destructive: false
 idempotent: true
-open_world: false
+open_world: true
 properties: [body, kind, verbose]
 required: [body, kind]
 
@@ -68,7 +68,7 @@ title: Delete Prowlarr provider
 read_only: false
 destructive: true
 idempotent: true
-open_world: false
+open_world: true
 properties: [id, kind]
 required: [id, kind]
 
