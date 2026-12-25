@@ -1,7 +1,6 @@
 //! The CLI face of provider operations: complete bodies from a file or stdin.
 
-use prowlarr_core::{ForceSave, ForceTest};
-use serde_json::Value;
+use prowlarr_core::{ForceSave, ForceTest, ProviderTestResult};
 
 use super::{
     Action, BulkDelete, BulkFamily, BulkUpdate, Create, Delete, Family, Get, List, Schema, Test,
@@ -70,10 +69,6 @@ const fn force_test(force: bool) -> ForceTest {
     if force { ForceTest::Yes } else { ForceTest::No }
 }
 
-fn is_valid(result: &Value) -> bool {
-    result.get("isValid").and_then(Value::as_bool) == Some(true)
-}
-
 fn validation_outcome<K: Family>(valid: bool) -> Outcome {
     if valid {
         Outcome::Success
@@ -139,8 +134,8 @@ impl<K: Family> CliOperation for Test<K> {
     fn params(args: &TestArgs, stdin: &mut dyn std::io::Read) -> Result<(K, ForceTest), Failure> {
         Ok((read_json(&args.source, stdin)?, force_test(args.force_test)))
     }
-    fn outcome(_args: &TestArgs, output: &Value) -> Outcome {
-        validation_outcome::<K>(is_valid(output))
+    fn outcome(_args: &TestArgs, output: &ProviderTestResult) -> Outcome {
+        validation_outcome::<K>(output.is_valid)
     }
 }
 
@@ -149,11 +144,8 @@ impl<K: Family> CliOperation for TestAll<K> {
     fn params(_args: &NoArgs, _stdin: &mut dyn std::io::Read) -> Result<(), Failure> {
         Ok(())
     }
-    fn outcome(_args: &NoArgs, output: &Value) -> Outcome {
-        let all_valid = output
-            .as_array()
-            .is_none_or(|results| results.iter().all(is_valid));
-        validation_outcome::<K>(all_valid)
+    fn outcome(_args: &NoArgs, output: &Self::Output) -> Outcome {
+        validation_outcome::<K>(output.iter().all(|result| result.is_valid))
     }
 }
 

@@ -90,7 +90,7 @@ pub(crate) fn row<O: Operation>(
         id: O::SPEC.id,
         run: Box::new(move |client| {
             let params = params();
-            Box::pin(async move { O::handle(&client, params).await })
+            Box::pin(async move { Ok(serde_json::to_value(O::call(&client, params).await?)?) })
         }),
         calls,
         checks: Vec::new(),

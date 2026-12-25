@@ -3,9 +3,8 @@
 
 use std::io::Read;
 
-use prowlarr_core::models::{CommandOutcome, CommandStatus, Page, PageSize};
+use prowlarr_core::models::{Command, CommandOutcome, Page, PageSize};
 use prowlarr_core::redact::redact_text;
-use serde_json::Value;
 
 use crate::decode::describe;
 use crate::{Failure, Operation};
@@ -34,7 +33,7 @@ pub trait CliOperation: Operation<Params: 'static> {
     fn params(args: &Self::Args, stdin: &mut dyn Read) -> Result<Self::Params, Failure>;
 
     /// Classifies the output for the exit status.
-    fn outcome(_args: &Self::Args, _output: &Value) -> Outcome {
+    fn outcome(_args: &Self::Args, _output: &Self::Output) -> Outcome {
         Outcome::Success
     }
 
@@ -129,48 +128,32 @@ pub fn read_json<T: serde::de::DeserializeOwned>(
     Ok(decoded)
 }
 
-/// Classifies a command with [`CommandStatus::outcome`], reading the status
-/// from its JSON output.
+/// Classifies a command by its status.
 ///
-/// `label` names the work in the message; `timeout` is the wait in seconds, or
-/// `None` when nothing waited for the command. A failed command's own message
-/// is a diagnostic, so credentials in it are masked; the command's output keeps
-/// it as sent.
+/// `timeout` is the wait in seconds, or `None` when nothing waited for the
+/// command. A failed command's own message is a diagnostic, so credentials in
+/// it are masked; the command's output keeps it as sent.
 #[must_use]
-pub fn command_outcome(command: &Value, label: &str, timeout: Option<u64>) -> Outcome {
-    let follow_up = command
-        .get("id")
-        .and_then(Value::as_i64)
-        .map_or_else(String::new, |id| {
-            format!("; check with prowlarr commands get {id}")
-        });
-    let timeout_label = if label == "command" {
-        String::new()
-    } else {
-        format!("{label} ")
-    };
-    if let Some(status) = command.get("status").and_then(Value::as_str) {
-        let Ok(parsed) = status.parse::<CommandStatus>();
-        match parsed.outcome() {
-            CommandOutcome::Succeeded => Outcome::Success,
-            CommandOutcome::Failed => {
-                let message = match command.get("message").and_then(Value::as_str) {
-                    Some(message) if !message.is_empty() => {
-                        format!("{label} {status}: {}", redact_text(message))
-                    }
-                    _ => format!("{label} {status}"),
-                };
-                Outcome::Failed(message)
-            }
-            CommandOutcome::Pending => Outcome::Pending(timeout.map_or_else(
-                || format!("{timeout_label}{status}{follow_up}"),
-                |timeout| format!("{timeout_label}still {status} after {timeout}s{follow_up}"),
-            )),
-        }
-    } else {
-        let has = if label == "command" { "" } else { "has " };
+pub fn command_outcome(command: &Command, timeout: Option<u64>) -> Outcome {
+    let follow_up = command.id.map_or_else(String::new, |id| {
+        format!("; check with prowlarr commands get {id}")
+    });
+    let Some(status) = &command.status else {
         let waited = timeout.map_or_else(String::new, |timeout| format!(" after {timeout}s"));
-        Outcome::Pending(format!("{timeout_label}{has}no status{waited}{follow_up}"))
+        return Outcome::Pending(format!("no status{waited}{follow_up}"));
+    };
+    match status.outcome() {
+        CommandOutcome::Succeeded => Outcome::Success,
+        CommandOutcome::Failed => Outcome::Failed(match command.message.as_deref() {
+            Some(message) if !message.is_empty() => {
+                format!("command {status}: {}", redact_text(message))
+            }
+            _ => format!("command {status}"),
+        }),
+        CommandOutcome::Pending => Outcome::Pending(timeout.map_or_else(
+            || format!("{status}{follow_up}"),
+            |timeout| format!("still {status} after {timeout}s{follow_up}"),
+        )),
     }
 }
 
@@ -204,7 +187,8 @@ mod tests {
             ),
             (serde_json::json!({"status": "failed"}), "command failed"),
         ] {
-            match command_outcome(&command, "command", Some(30)) {
+            let command = serde_json::from_value(command).expect("a command");
+            match command_outcome(&command, Some(30)) {
                 Outcome::Failed(message) => assert_eq!(message, expected),
                 other @ (Outcome::Success | Outcome::Pending(_)) => {
                     panic!("expected a failure, got {other:?}")
@@ -217,16 +201,15 @@ mod tests {
     fn a_pending_command_says_what_to_check() {
         let queued = serde_json::json!({"id": 42, "status": "queued"});
         let no_status = serde_json::json!({"id": 42});
-        for (command, label, timeout, expected) in [
-            (&queued, "command", None, "queued"),
-            (&queued, "command", Some(30), "still queued after 30s"),
-            (&queued, "sync", Some(30), "sync still queued after 30s"),
-            (&no_status, "command", None, "no status"),
-            (&no_status, "command", Some(30), "no status after 30s"),
-            (&no_status, "sync", Some(30), "sync has no status after 30s"),
+        for (command, timeout, expected) in [
+            (&queued, None, "queued"),
+            (&queued, Some(30), "still queued after 30s"),
+            (&no_status, None, "no status"),
+            (&no_status, Some(30), "no status after 30s"),
         ] {
+            let command = serde_json::from_value(command.clone()).expect("a command");
             assert_eq!(
-                command_outcome(command, label, timeout),
+                command_outcome(&command, timeout),
                 Outcome::Pending(format!("{expected}; check with prowlarr commands get 42")),
             );
         }
