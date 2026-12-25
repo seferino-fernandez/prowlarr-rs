@@ -312,6 +312,7 @@ impl<'a> Commands<'a> {
     /// connect or request limit, [`crate::Error::Redirected`] for HTTP 3xx,
     /// [`crate::Error::Authentication`] for HTTP 401,
     /// [`crate::Error::Forbidden`] for HTTP 403,
+    /// [`crate::Error::NotFound`] for HTTP 404,
     /// [`crate::Error::RateLimited`] for HTTP 429, and [`crate::Error::Api`]
     /// for other non-success statuses.
     ///
@@ -328,6 +329,7 @@ impl<'a> Commands<'a> {
                 RequestBody::None,
             )
             .await?
+            .targeting("command", &id)
             .empty()
     }
 }
