@@ -38,8 +38,8 @@ impl ToolError {
         }
     }
 
-    /// The public message, the upstream validation message of a rejected
-    /// request, and a hint at the agent's next step.
+    /// The public message, what Prowlarr said about the failure, and a hint at
+    /// the agent's next step.
     fn upstream(error: &Error, read_only: bool) -> Self {
         let mut message = error.public_message().into_owned();
         if let Some(reason) = error.rejection_reason() {
@@ -57,7 +57,7 @@ impl ToolError {
 /// What the agent should do next after `error`, when there is a clear answer.
 /// A read changed nothing, so repeating it needs no care.
 fn hint(error: &Error, read_only: bool) -> Option<&'static str> {
-    if error.is_not_found() {
+    if matches!(error, Error::NotFound { .. }) {
         Some("use the matching list tool to find valid ids")
     } else if matches!(error, Error::CommandQueued { .. }) {
         Some("check with prowlarr_get_command")
@@ -210,8 +210,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_server_failure_keeps_its_upstream_message_out() {
-        let text = upstream_error(500, json!({"message": "stack trace SENTINEL"})).await;
-        assert_eq!(text, "Prowlarr API request failed with status 500");
+    async fn a_server_failure_carries_the_upstream_message() {
+        let text = upstream_error(500, json!({"message": "database is locked"})).await;
+        assert_eq!(
+            text,
+            "Prowlarr API request failed with status 500: database is locked"
+        );
     }
 }

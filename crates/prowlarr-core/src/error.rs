@@ -300,15 +300,12 @@ impl Error {
         }
     }
 
-    /// Returns Prowlarr's reason for refusing the request as it was sent: the
-    /// message of an HTTP 400, 409 or 422.
+    /// Returns what Prowlarr, or a proxy in front of it, said about the failed
+    /// request: the [`ApiError::message`] of an [`Error::Api`] whose status is
+    /// not a success.
     ///
-    /// It is [`ApiError::message`], which can quote a credential from the
-    /// request: show it to whoever made the request, but don't log it. Any
-    /// other status is `None`: its message describes a fault in Prowlarr or a
-    /// proxy, which can hold a stack trace or a web page.
-    ///
-    /// [`Error::public_message`] leaves this reason out.
+    /// It can quote a credential from the request: show it to whoever made the
+    /// request, but don't log it. [`Error::public_message`] leaves it out.
     ///
     /// # Examples
     ///
@@ -320,7 +317,7 @@ impl Error {
     #[must_use]
     pub fn rejection_reason(&self) -> Option<&str> {
         match self {
-            Self::Api(api) if matches!(api.status, 400 | 409 | 422) => Some(api.message()),
+            Self::Api(api) if !(200..300).contains(&api.status) => Some(api.message()),
             Self::Api(_)
             | Self::InvalidInput { .. }
             | Self::CommandQueued { .. }
