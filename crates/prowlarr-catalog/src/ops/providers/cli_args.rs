@@ -7,7 +7,7 @@ use super::{
     TestAll, Update,
 };
 use crate::Failure;
-use crate::cli::{CliOperation, NoArgs, Outcome, SourceArgs, id_list, read_json};
+use crate::cli::{CliOperation, NoArgs, Outcome, SourceArgs, read_json};
 
 /// Arguments naming one persisted resource.
 #[derive(Debug, clap::Args)]
@@ -117,9 +117,6 @@ impl<K: Family> CliOperation for Delete<K> {
     fn params(args: &IdArgs<K>, _stdin: &mut dyn std::io::Read) -> Result<K::Id, Failure> {
         Ok(args.id)
     }
-    fn target(id: &K::Id) -> Option<String> {
-        Some(id.to_string())
-    }
 }
 
 impl<K: Family> CliOperation for Schema<K> {
@@ -167,8 +164,5 @@ impl<K: BulkFamily> CliOperation for BulkDelete<K> {
     type Args = SourceArgs;
     fn params(args: &SourceArgs, stdin: &mut dyn std::io::Read) -> Result<K::Bulk, Failure> {
         read_json(&args.source, stdin)
-    }
-    fn target(bulk: &K::Bulk) -> Option<String> {
-        Some(id_list(K::bulk_ids(bulk)))
     }
 }

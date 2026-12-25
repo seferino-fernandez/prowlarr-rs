@@ -25,4 +25,38 @@ pub trait Operation: Sized + 'static {
         client: &ProwlarrClient,
         params: Self::Params,
     ) -> impl Future<Output = Result<Self::Output, prowlarr_core::Error>> + Send;
+
+    /// What the operation acts on, such as `7` or `8, 6`, for the
+    /// confirmation of a destructive operation; `None` when its title says it
+    /// all.
+    fn target(_params: &Self::Params) -> Option<String> {
+        None
+    }
+
+    /// What running the operation with `params` does, such as
+    /// `delete Prowlarr indexer 7`, for a confirmation prompt.
+    fn action(params: &Self::Params) -> String {
+        describe_action(Self::SPEC.title, Self::target(params).as_deref())
+    }
+}
+
+/// Joins an operation's title and target into [`Operation::action`].
+pub(crate) fn describe_action(title: &str, target: Option<&str>) -> String {
+    let mut chars = title.chars();
+    let mut action: String = chars
+        .next()
+        .map_or_default(|first| first.to_lowercase().chain(chars).collect());
+    if let Some(target) = target {
+        action.push(' ');
+        action.push_str(target);
+    }
+    action
+}
+
+/// Joins ids for [`Operation::target`].
+pub(crate) fn id_list(ids: impl IntoIterator<Item = impl std::fmt::Display>) -> String {
+    ids.into_iter()
+        .map(|id| id.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }

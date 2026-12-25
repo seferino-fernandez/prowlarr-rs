@@ -85,13 +85,10 @@ impl<O: CliOperation> Invocation for Parsed<O> {
 
 impl<O: CliOperation> Prepared for Ready<O> {
     fn confirmation(&self) -> Option<Confirmation> {
-        O::SPEC.policy.needs_confirmation().then(|| {
-            Confirmation::new(
-                (self.face.group, self.face.name),
-                O::SPEC.title,
-                O::target(&self.params),
-            )
-        })
+        O::SPEC
+            .policy
+            .needs_confirmation()
+            .then(|| Confirmation::new((self.face.group, self.face.name), O::action(&self.params)))
     }
 
     fn run<'a>(

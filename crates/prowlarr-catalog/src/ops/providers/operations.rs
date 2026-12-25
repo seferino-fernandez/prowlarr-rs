@@ -12,6 +12,7 @@ use super::family::{
     get_about, list_about, list_examples, schema_about, test_about, test_all_about, update_about,
 };
 use super::macros::{family_spec, operation_types};
+use crate::operation::id_list;
 #[cfg(feature = "cli")]
 use crate::{CliFace, Text, View, views};
 use crate::{Operation, Policy, Receipt, Spec};
@@ -125,6 +126,10 @@ impl<K: Family> Operation for Delete<K> {
             K::RECEIPT_NOUN,
             vec![i64::from(K::id_value(id))],
         ))
+    }
+
+    fn target(id: &K::Id) -> Option<String> {
+        Some(id.to_string())
     }
 }
 
@@ -242,5 +247,9 @@ impl<K: BulkFamily> Operation for BulkDelete<K> {
             K::RECEIPT_NOUN,
             K::bulk_ids(&body),
         ))
+    }
+
+    fn target(bulk: &K::Bulk) -> Option<String> {
+        Some(id_list(K::bulk_ids(bulk)))
     }
 }

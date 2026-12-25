@@ -14,6 +14,7 @@ use super::Schema;
 use super::family::Family;
 use super::macros::kind_spec;
 use super::{Action, BulkDelete, BulkUpdate, Create, Delete, Get, List, Test, TestAll, Update};
+use crate::operation::describe_action;
 use crate::{Operation, Policy, Receipt, Spec};
 
 /// Declares a closed set of provider kinds from one list of wire names: the
@@ -455,6 +456,12 @@ impl Operation for DeleteProvider {
     ) -> prowlarr_core::Result<Receipt> {
         by_kind!(kind, K => Delete::<K>::call(client, id.of::<K>()?).await)
     }
+
+    /// The action of the deleted kind, such as `delete Prowlarr indexer 7`.
+    fn action((kind, id): &(ProviderKind, ProviderId)) -> String {
+        let title = by_kind!(*kind, K => Delete::<K>::SPEC.title);
+        describe_action(title, Some(&id.get().to_string()))
+    }
 }
 
 /// Tests a candidate provider without saving it.
@@ -568,5 +575,11 @@ impl Operation for BulkDeleteProviders {
 
     async fn call(client: &ProwlarrClient, body: AnyBulk) -> prowlarr_core::Result<Receipt> {
         by_bulk!(body, K, body => BulkDelete::<K>::call(client, body).await)
+    }
+
+    /// The action of the deleted kind, such as
+    /// `bulk delete Prowlarr indexers 7, 8`.
+    fn action(body: &AnyBulk) -> String {
+        by_bulk!(body, K, body => BulkDelete::<K>::action(body))
     }
 }
