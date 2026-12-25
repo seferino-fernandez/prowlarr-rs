@@ -75,8 +75,9 @@ impl<'a> Route<'a> {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] for the field `path` when a segment is
-    /// empty, `.` or `..`, which would otherwise address another route, or
-    /// when the values do not match the template's placeholders.
+    /// empty, `.` or `..`, or holds a tab or line break, which would otherwise
+    /// address another route, or when the values do not match the template's
+    /// placeholders.
     pub(super) fn segments(&self) -> Result<Vec<&str>> {
         if self.raw {
             return self.values.iter().map(|value| checked(value)).collect();
@@ -108,13 +109,16 @@ impl<'a> Route<'a> {
     }
 }
 
-/// Rejects a segment that is empty, `.` or `..`, which would otherwise
-/// address another route.
+/// Rejects a segment that is empty, `.` or `..`, or that holds a tab or line
+/// break, which would otherwise address another route.
+///
+/// The URL parser drops tabs and line breaks, so `"..\n"` would become `..`.
 fn checked(segment: &str) -> Result<&str> {
-    if matches!(segment, "" | "." | "..") {
+    if matches!(segment, "" | "." | "..") || segment.contains(['\t', '\n', '\r']) {
         return Err(Error::InvalidInput {
             field: "path",
-            message: "a path segment must not be empty, `.` or `..`".to_string(),
+            message: "a path segment must not be empty, `.` or `..`, or hold a tab or line break"
+                .to_string(),
         });
     }
     Ok(segment)
@@ -137,7 +141,7 @@ mod tests {
 
     #[test]
     fn empty_and_dot_values_are_rejected() {
-        for value in ["", ".", ".."] {
+        for value in ["", ".", "..", "..\n", "\t..", ".\r.", "\n", "a\nb"] {
             let route = Route::new("/api/v1/indexer/{id}", [value]);
             let error = route.segments();
 
