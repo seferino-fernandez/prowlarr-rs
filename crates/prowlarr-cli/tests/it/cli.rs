@@ -251,7 +251,7 @@ fn missing_config_flag_path_errors_with_the_path() {
 }
 
 #[test]
-fn system_status_shortcut_and_canonical_command_use_the_same_route_and_render_all_formats() {
+fn system_status_shortcut_and_canonical_command_use_the_same_route() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/system/status")
@@ -278,7 +278,7 @@ fn system_status_shortcut_and_canonical_command_use_the_same_route_and_render_al
 }
 
 #[test]
-fn system_health_uses_health_route_and_renders_table_csv_and_json() {
+fn system_health_uses_health_route_and_prints_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/health")
@@ -394,7 +394,7 @@ fn system_task_response() -> serde_json::Value {
 }
 
 #[test]
-fn system_tasks_and_task_use_task_routes_and_render_table_csv_and_json() {
+fn system_tasks_and_task_use_task_routes_and_print_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/system/task")
@@ -434,7 +434,7 @@ fn system_task_rejects_non_positive_ids_before_any_request() {
 }
 
 #[test]
-fn system_updates_uses_update_route_and_renders_table_csv_and_json() {
+fn system_updates_uses_update_route_and_prints_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/update")
@@ -469,7 +469,7 @@ fn system_updates_uses_update_route_and_renders_table_csv_and_json() {
 }
 
 #[test]
-fn system_ping_uses_ping_route_and_renders_table_csv_and_json() {
+fn system_ping_uses_ping_route_and_prints_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/ping")
@@ -501,7 +501,7 @@ fn system_ping_exits_non_zero_when_prowlarr_reports_an_unhealthy_database() {
 }
 
 #[test]
-fn system_backups_uses_backup_route_and_renders_table_csv_and_json() {
+fn system_backups_uses_backup_route_and_prints_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/system/backup")
@@ -531,7 +531,7 @@ fn system_backups_uses_backup_route_and_renders_table_csv_and_json() {
 }
 
 #[test]
-fn tags_list_and_get_use_tag_routes_and_render_table_csv_and_json() {
+fn tags_list_and_get_use_tag_routes_and_print_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/tag")
@@ -564,7 +564,7 @@ fn tags_list_and_get_use_tag_routes_and_render_table_csv_and_json() {
 }
 
 #[test]
-fn tag_details_use_detail_routes_and_render_id_lists_in_table_csv_and_json() {
+fn tag_details_use_detail_routes_and_print_id_lists_as_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/tag/detail")
@@ -696,7 +696,7 @@ fn logs_list_treats_an_empty_page_as_success() {
 }
 
 #[test]
-fn logs_files_render_filename_and_last_write_time_in_table_csv_and_json() {
+fn logs_files_print_filename_and_last_write_time_as_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/log/file")
@@ -1347,7 +1347,7 @@ fn history_record(id: i32, event_type: &str, successful: bool) -> serde_json::Va
 }
 
 #[test]
-fn history_list_sends_every_filter_and_renders_page_records_in_table_csv_and_json() {
+fn history_list_sends_every_filter_and_prints_page_records_as_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/history")
@@ -1411,7 +1411,7 @@ fn history_list_sends_every_filter_and_renders_page_records_in_table_csv_and_jso
 }
 
 #[test]
-fn history_since_sends_the_date_and_event_type_name_and_renders_table_csv_and_json() {
+fn history_since_sends_the_date_and_event_type_name_and_prints_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/history/since")
@@ -1443,7 +1443,7 @@ fn history_since_sends_the_date_and_event_type_name_and_renders_table_csv_and_js
 }
 
 #[test]
-fn history_indexer_sends_limit_50_by_default_and_renders_table_csv_and_json() {
+fn history_indexer_sends_limit_50_by_default_and_prints_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/history/indexer")

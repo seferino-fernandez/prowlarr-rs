@@ -744,15 +744,14 @@ async fn request_timeout_is_a_timeout_with_an_unknown_outcome() {
     );
 }
 
+/// A local address that refuses connections. Port 1 is privileged, so no
+/// concurrent mock server can take it. A port that is bound but not listening
+/// would not do: macOS lets such a connection time out instead.
+const REFUSING_ADDRESS: &str = "127.0.0.1:1";
+
 #[tokio::test]
 async fn refused_connection_names_the_cause() {
-    // Bound but never listening: the port stays reserved for the whole test,
-    // so no concurrent mock server can take it, and connecting is refused.
-    let socket = tokio::net::TcpSocket::new_v4().unwrap();
-    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let address = socket.local_addr().unwrap();
-
-    let error = client_for_server(&format!("http://{address}"))
+    let error = client_for_server(&format!("http://{REFUSING_ADDRESS}"))
         .unwrap()
         .system()
         .status()
@@ -764,7 +763,6 @@ async fn refused_connection_names_the_cause() {
         error.public_message(),
         "cannot reach Prowlarr: connection refused"
     );
-    drop(socket);
 }
 
 #[tokio::test]
@@ -1422,10 +1420,7 @@ fn assert_absent(output: &str, needle: &str) {
 
 #[tokio::test]
 async fn transport_failure_emits_event_without_url_or_api_key() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap().to_string();
-    drop(listener);
-    let client = client_for_key(&format!("http://{address}"), TRACE_API_KEY);
+    let client = client_for_key(&format!("http://{REFUSING_ADDRESS}"), TRACE_API_KEY);
     let (captured, _guard) = capture();
 
     let error = client.system().status().await.unwrap_err();
@@ -1444,7 +1439,7 @@ async fn transport_failure_emits_event_without_url_or_api_key() {
         "{output}"
     );
     assert_absent(&output, "status=");
-    assert_absent(&output, &address);
+    assert_absent(&output, REFUSING_ADDRESS);
     assert_absent(&output, TRACE_API_KEY);
 }
 
