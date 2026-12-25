@@ -48,6 +48,9 @@ mod sealed {
 
         /// Returns the raw ID the body carries, if it has one.
         fn wire_id(&self) -> Option<i32>;
+        /// Returns the first unmodelled key that Prowlarr, which ignores the
+        /// case of keys, reads as the ID too.
+        fn other_id_key(&self) -> Option<&str>;
     }
 
     /// Seals [`super::SaveOptions`] and turns the options into the query
@@ -118,6 +121,13 @@ macro_rules! resource {
 
             fn wire_id(&self) -> Option<i32> {
                 self.id.map(|id| id.get())
+            }
+
+            fn other_id_key(&self) -> Option<&str> {
+                self.extra
+                    .iter()
+                    .map(|(key, _)| key.as_str())
+                    .find(|key| key.eq_ignore_ascii_case("id"))
             }
         }
 
@@ -325,7 +335,8 @@ impl<R: Resource> Resources<'_, R> {
     /// # Errors
     ///
     /// Returns [`crate::Error::InvalidInput`] before sending a request when the
-    /// body has another ID than `id`. Returns [`crate::Error::Http`] for
+    /// body has another ID than `id`, or spells that key in another case.
+    /// Returns [`crate::Error::Http`] for
     /// transport failures, [`crate::Error::Timeout`] when Prowlarr does not
     /// answer within the connect or request limit, [`crate::Error::Redirected`]
     /// for HTTP 3xx, [`crate::Error::Authentication`] for HTTP 401,
@@ -341,6 +352,12 @@ impl<R: Resource> Resources<'_, R> {
     /// the request is sent even if the future is dropped.
     pub async fn update(&self, id: R::Id, body: &R, options: R::SaveOptions) -> Result<R> {
         let id_text = id.to_string();
+        if let Some(key) = body.other_id_key() {
+            return Err(Error::InvalidInput {
+                field: "id",
+                message: format!("the body has `{key}`, which Prowlarr reads as `id`; use `id`"),
+            });
+        }
         if let Some(body_id) = body.wire_id().map(|body_id| body_id.to_string())
             && body_id != id_text
         {
