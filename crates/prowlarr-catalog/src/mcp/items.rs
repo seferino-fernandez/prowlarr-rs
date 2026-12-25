@@ -1,6 +1,6 @@
 //! Result envelopes: a collection with its paging, and an opaque body.
 
-use prowlarr_core::models::RecordPage;
+use prowlarr_core::models::{RecordPage, SortDirection};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -22,6 +22,12 @@ pub struct Items<T> {
     /// Records matching a paged read across every page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_records: Option<u64>,
+    /// Field Prowlarr sorted a paged read by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
+    /// Direction Prowlarr sorted a paged read in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort_direction: Option<SortDirection>,
 }
 
 impl<T> From<Vec<T>> for Items<T> {
@@ -32,6 +38,8 @@ impl<T> From<Vec<T>> for Items<T> {
             page: None,
             page_size: None,
             total_records: None,
+            sort_key: None,
+            sort_direction: None,
         }
     }
 }
@@ -50,6 +58,16 @@ impl<T> Items<T> {
             page: page.and_then(|value| u32::try_from(value).ok()),
             page_size: page_size.and_then(|value| u32::try_from(value).ok()),
             total_records: total_records.and_then(|value| u64::try_from(value).ok()),
+            ..self
+        }
+    }
+
+    /// These items with the order Prowlarr sorted them in.
+    #[must_use]
+    pub fn sorted(self, sort_key: Option<String>, sort_direction: Option<SortDirection>) -> Self {
+        Self {
+            sort_key,
+            sort_direction,
             ..self
         }
     }

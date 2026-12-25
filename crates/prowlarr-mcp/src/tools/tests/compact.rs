@@ -131,7 +131,9 @@ mod tests {
                 "count": 1,
                 "page": 2,
                 "page_size": 10,
-                "total_records": 31
+                "total_records": 31,
+                "sort_key": "date",
+                "sort_direction": "descending"
             })
         );
     }

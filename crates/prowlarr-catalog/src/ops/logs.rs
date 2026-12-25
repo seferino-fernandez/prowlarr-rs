@@ -30,7 +30,7 @@ impl Operation for List {
         cli(GROUP, "list", "List one page of log entries", views::LOGS),
         mcp(
             "prowlarr_list_logs",
-            "List one page of Prowlarr log entries as compact summaries (`time`, `level`, `logger`, `message`) with `page`, `page_size` and `total_records`; set `verbose` for exceptions. `level` includes that severity and every more severe one. An empty page is normal when Prowlarr's log database is disabled"
+            "List one page of Prowlarr log entries as compact summaries (`time`, `level`, `logger`, `message`) with `page`, `page_size`, `total_records`, `sort_key` and `sort_direction`; set `verbose` for exceptions. `level` includes that severity and every more severe one. An empty page is normal when Prowlarr's log database is disabled"
         ),
     );
 
@@ -286,11 +286,9 @@ mod mcp_args {
             Ok((query, params.verbose))
         }
         fn result(output: LogPage, verbose: bool) -> Self::Result {
-            Items::project(output.records.unwrap_or_default(), verbose).paged(
-                output.page,
-                output.page_size,
-                output.total_records,
-            )
+            Items::project(output.records.unwrap_or_default(), verbose)
+                .paged(output.page, output.page_size, output.total_records)
+                .sorted(output.sort_key, output.sort_direction)
         }
     }
 
