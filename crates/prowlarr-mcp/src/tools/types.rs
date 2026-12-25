@@ -1,10 +1,11 @@
-//! The body-safe error of an MCP tool.
+//! The error of an MCP tool.
 
 use prowlarr_catalog::Failure;
 use prowlarr_core::Error;
 use rmcp::model::{CallToolResult, ContentBlock};
 
-/// A public, body-safe failure returned as one MCP tool-error text block.
+/// A failure returned as one MCP tool-error text block. It quotes what
+/// Prowlarr said about a failed request, but no arguments of the call.
 #[derive(Debug)]
 pub(crate) struct ToolError(String);
 

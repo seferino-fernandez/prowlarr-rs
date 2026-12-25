@@ -13,8 +13,9 @@ implementing [`Operation`]:
   command (group, name, help, table [`View`]) with the `cli` feature and the MCP
   tool (name, description) with the `mcp` feature;
 - its typed parameters, built from `prowlarr-core`'s bounded types;
-- `call`, which runs the parameters against a `ProwlarrClient`, and `handle`,
-  which serializes the result to JSON without masking it.
+- `call`, which runs the parameters against a `ProwlarrClient`;
+- `target`, the ids it acts on, which `action` puts into the text of a
+  confirmation.
 
 Operations return what Prowlarr answered. Deletes, which it answers without a
 resource, return a [`Receipt`], such as

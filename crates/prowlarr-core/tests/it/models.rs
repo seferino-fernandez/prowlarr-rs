@@ -52,7 +52,7 @@ where
 }
 
 #[test]
-fn all_70_owned_schema_names_are_public() {
+fn owned_schema_names_are_public() {
     assert_model_contract::<ApiInfo>();
     assert_model_contract::<AppProfile>();
     assert_model_contract::<ApplicationBulk>();

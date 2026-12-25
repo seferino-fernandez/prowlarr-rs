@@ -105,17 +105,20 @@ prowlarr -o csv status
 
 - **table**: one line per row. On a terminal the table fits its width and
   cuts long cells with a Unicode ellipsis (U+2026); piped, it is never cut. Booleans read `Yes`/`No`,
-  release ages are rounded to one decimal (CSV and JSON keep the exact value),
+  release ages are rounded to one decimal and control characters are spaces, so
+  that text cannot restyle the terminal (CSV and JSON keep the exact value),
   and an empty list shows its header and a `(none)` row. A single resource
   is a `Field | Value` card with nested keys as dotted paths.
-- **csv**: a header row of the `snake_case` JSON keys, then one row per item.
-  A field holding `,`, `"`, a newline or a carriage return is quoted.
+- **csv**: a header row, then one row per item. The headers are the `snake_case`
+  JSON keys, except in `test-all` and `applications sync-check`, which
+  summarize each test in one column. A field holding `,`, `"`, a newline or a carriage return is quoted.
 - **json**: Prowlarr's response under Prowlarr's names, including fields this
   version doesn't know. Keys are sorted. Prowlarr leaves out a field without a
   value; one sent as `null` may be left out too.
 
 Nothing is masked: API keys, passwords and download links are printed as Prowlarr
-returned them, and so are its error messages on stderr. Only logs mask them.
+returned them, and so are its error messages on stderr, where only control
+characters become spaces. Logs do mask credentials.
 
 A write prints what Prowlarr answered. A delete, which Prowlarr answers without a
 resource, prints a receipt: `Operation`,

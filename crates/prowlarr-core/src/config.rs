@@ -3,8 +3,9 @@
 //! [`Config::load`] resolves each key in this precedence order, from highest
 //! to lowest: [`ConfigOverrides`] (the command-line layer), `PROWLARR_*`,
 //! `PROWLARR_*_FILE`, `config.toml`, then defaults. For the API key only the
-//! winning layer is read, so a lower layer's secret file is never opened and
-//! a lower layer's malformed value never fails the load. Secret files are read
+//! winning layer is read, so a lower layer's secret file is never opened. The
+//! config file itself is always checked, so a value of the wrong type in it
+//! fails the load even when a higher layer overrides it. Secret files are read
 //! during loading and surrounding whitespace is removed.
 //!
 //! Every value is validated while the [`Config`] is built: the base URL is a
