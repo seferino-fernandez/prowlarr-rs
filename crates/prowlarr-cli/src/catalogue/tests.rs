@@ -610,18 +610,24 @@ fn app_profiles_command_tree_parses_all_six_operations_and_validates_ids() {
 #[test]
 fn sync_check_fails_when_an_application_test_does() {
     let parsed = args::<applications::SyncCheck>(&["prowlarr", "applications", "sync-check"]);
-    let invalid = json!({"applications": [{"test": {"isValid": false}}]});
-    assert_eq!(
-        applications::SyncCheck::outcome(&parsed, &invalid),
-        Outcome::Failed("application validation failed".to_string())
-    );
-    for passing in [
-        json!({"applications": [{"test": null}]}),
-        json!({"applications": [{"test": {"isValid": true}}]}),
+    let failed = Outcome::Failed("application validation failed".to_string());
+    for (test, expected) in [
+        (json!({"isValid": false, "validationFailures": []}), failed),
+        (json!(null), Outcome::Success),
+        (
+            json!({"isValid": true, "validationFailures": []}),
+            Outcome::Success,
+        ),
     ] {
+        let report = serde_json::from_value(json!({
+            "applications": [{"id": 1, "tags": [], "test": test, "eligibleIndexers": []}],
+            "unsyncedIndexers": []
+        }))
+        .expect("a sync check decodes");
         assert_eq!(
-            applications::SyncCheck::outcome(&parsed, &passing),
-            Outcome::Success
+            applications::SyncCheck::outcome(&parsed, &report),
+            expected,
+            "{test}"
         );
     }
 }
@@ -647,8 +653,9 @@ fn command_run_waits_only_when_asked_and_rejects_misplaced_force_sync() {
             Outcome::Failed("command failed".to_string()),
         ),
     ] {
+        let record = serde_json::from_value(command.clone()).expect("a command decodes");
         assert_eq!(
-            commands::Run::outcome(&queued, &command),
+            commands::Run::outcome(&queued, &record),
             expected,
             "{command}"
         );
@@ -674,11 +681,10 @@ fn command_run_waits_only_when_asked_and_rejects_misplaced_force_sync() {
         run.wait.map(prowlarr_core::CommandWaitOptions::timeout),
         Some(std::time::Duration::from_secs(30))
     );
+    let boom = serde_json::from_value(json!({"id": 3, "status": "failed", "message": "boom"}))
+        .expect("a command decodes");
     assert_eq!(
-        commands::Run::outcome(
-            &waited,
-            &json!({"id": 3, "status": "failed", "message": "boom"})
-        ),
+        commands::Run::outcome(&waited, &boom),
         Outcome::Failed("command failed: boom".to_string())
     );
 

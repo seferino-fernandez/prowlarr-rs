@@ -100,10 +100,10 @@ impl<O: CliOperation> Prepared for Ready<O> {
     ) -> Pin<Box<dyn Future<Output = Result<Output, CliError>> + 'a>> {
         Box::pin(async move {
             let Self { args, params, face } = *self;
-            let data = O::handle(client, params).await?;
-            let outcome = O::outcome(&args, &data);
+            let output = O::call(client, params).await?;
+            let outcome = O::outcome(&args, &output);
             Ok(Output {
-                data,
+                data: serde_json::to_value(output)?,
                 view: face.view,
                 outcome,
             })

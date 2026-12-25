@@ -128,8 +128,7 @@ mod cli_args {
 
     use clap::ValueEnum;
     use prowlarr_core::client::AllowedCommand;
-    use prowlarr_core::models::CommandId;
-    use serde_json::Value;
+    use prowlarr_core::models::{Command, CommandId};
 
     use super::RunCommand;
     use crate::Failure;
@@ -196,8 +195,8 @@ mod cli_args {
             })
         }
 
-        fn outcome(args: &RunArgs, output: &Value) -> Outcome {
-            command_outcome(output, "command", args.wait.then_some(args.timeout))
+        fn outcome(args: &RunArgs, output: &Command) -> Outcome {
+            command_outcome(output, args.wait.then_some(args.timeout))
         }
 
         fn target(run: &RunCommand) -> Option<String> {

@@ -48,7 +48,7 @@ impl Operation for SyncCheck {
 
 #[cfg(feature = "cli")]
 mod cli_args {
-    use serde_json::Value;
+    use prowlarr_core::client::ApplicationSyncCheck;
 
     use crate::Failure;
     use crate::cli::{CliOperation, NoArgs, Outcome};
@@ -61,15 +61,12 @@ mod cli_args {
         }
 
         /// Any invalid application test fails the check.
-        fn outcome(_args: &NoArgs, output: &Value) -> Outcome {
+        fn outcome(_args: &NoArgs, output: &ApplicationSyncCheck) -> Outcome {
             let all_valid = output
-                .get("applications")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|application| application.get("test"))
-                .filter(|test| !test.is_null())
-                .all(|test| test.get("isValid").and_then(Value::as_bool) == Some(true));
+                .applications
+                .iter()
+                .filter_map(|application| application.test.as_ref())
+                .all(|test| test.is_valid);
             if all_valid {
                 Outcome::Success
             } else {
