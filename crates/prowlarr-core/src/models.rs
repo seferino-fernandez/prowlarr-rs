@@ -182,8 +182,6 @@ pub mod indexer_stats;
 pub use self::indexer_stats::IndexerStats;
 pub mod indexer_status;
 pub use self::indexer_status::IndexerStatus;
-pub mod action_result;
-pub use self::action_result::ActionResult;
 pub mod localization_option;
 pub use self::localization_option::LocalizationOption;
 pub mod localization;
