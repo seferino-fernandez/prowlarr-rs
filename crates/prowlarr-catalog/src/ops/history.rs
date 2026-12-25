@@ -377,10 +377,11 @@ mod mcp_args {
                 query = query.page(value);
             }
             if let Some(value) = params.sort_direction {
-                if let SortDirection::Other(value) = value {
-                    return Err(Failure::Input(format!(
-                        "invalid sort_direction `{value}`: expected default, ascending, or descending"
-                    )));
+                if matches!(value, SortDirection::Other(_)) {
+                    return Err(Failure::Input(
+                        "invalid sort_direction: expected default, ascending, or descending"
+                            .to_string(),
+                    ));
                 }
                 query = query.sort_direction(value);
             }
