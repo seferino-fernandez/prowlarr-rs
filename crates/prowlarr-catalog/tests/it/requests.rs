@@ -596,11 +596,10 @@ fn updates_keep_unknown_fields<K: Wire>() -> Row {
 }
 
 fn bulk_rows<K: Wire + BulkFamily>() -> Vec<Row> {
-    let update = json!({"ids": [7, 9], "enable": true});
+    let update = json!({"ids": [7, 9], "tags": [3], "applyTags": "add"});
     let delete = json!({"ids": [7, 9]});
     let decode =
         |value: &Value| -> K::Bulk { serde_json::from_value(value.clone()).expect("bulk decodes") };
-    let sent = |value: &Value| serde_json::to_value(decode(value)).expect("bulk serializes");
     let update_params = decode(&update);
     let delete_params = decode(&delete);
     vec![
@@ -608,7 +607,7 @@ fn bulk_rows<K: Wire + BulkFamily>() -> Vec<Row> {
             move || update_params,
             vec![
                 call(Method::PUT, K::ROUTES.bulk, path::<K>("/bulk"))
-                    .body(sent(&update))
+                    .body(update)
                     .status(202)
                     .respond(&json!([provider(Some(7)), provider(Some(9))])),
             ],
@@ -616,7 +615,7 @@ fn bulk_rows<K: Wire + BulkFamily>() -> Vec<Row> {
         .output(json!([provider(Some(7)), provider(Some(9))])),
         row::<BulkDelete<K>>(
             move || delete_params,
-            vec![call(Method::DELETE, K::ROUTES.bulk, path::<K>("/bulk")).body(sent(&delete))],
+            vec![call(Method::DELETE, K::ROUTES.bulk, path::<K>("/bulk")).body(delete)],
         )
         .output(receipt::<K>("bulk_delete", &[7, 9])),
     ]
@@ -744,11 +743,10 @@ fn kind_keyed_write_rows<K: Wire>() -> Vec<Row> {
 /// The kind-keyed bulk operations for family `K` send exactly the family's
 /// bulk requests.
 fn kind_keyed_bulk_rows<K: BulkWire>() -> Vec<Row> {
-    let update = json!({"ids": [7, 9], "enable": true});
+    let update = json!({"ids": [7, 9], "tags": [3], "applyTags": "add"});
     let delete = json!({"ids": [7, 9]});
     let decode =
         |value: &Value| -> K::Bulk { serde_json::from_value(value.clone()).expect("bulk decodes") };
-    let sent = |value: &Value| serde_json::to_value(decode(value)).expect("bulk serializes");
     let update_params = K::any_bulk(decode(&update));
     let delete_params = K::any_bulk(decode(&delete));
     vec![
@@ -756,7 +754,7 @@ fn kind_keyed_bulk_rows<K: BulkWire>() -> Vec<Row> {
             move || update_params,
             vec![
                 call(Method::PUT, K::ROUTES.bulk, path::<K>("/bulk"))
-                    .body(sent(&update))
+                    .body(update)
                     .status(202)
                     .respond(&json!([provider(Some(7)), provider(Some(9))])),
             ],
@@ -764,7 +762,7 @@ fn kind_keyed_bulk_rows<K: BulkWire>() -> Vec<Row> {
         .output(json!([provider(Some(7)), provider(Some(9))])),
         row::<BulkDeleteProviders>(
             move || delete_params,
-            vec![call(Method::DELETE, K::ROUTES.bulk, path::<K>("/bulk")).body(sent(&delete))],
+            vec![call(Method::DELETE, K::ROUTES.bulk, path::<K>("/bulk")).body(delete)],
         )
         .output(receipt::<K>("bulk_delete", &[7, 9])),
     ]

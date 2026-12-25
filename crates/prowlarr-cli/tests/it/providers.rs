@@ -507,6 +507,17 @@ fn bulk_providers_use_exact_routes_and_print_the_answer() {
         let body = json!({"ids": [7, 8], "tags": [3], "applyTags": "add"});
         let file = json_file(&body);
         for (verb, http_method) in [("bulk-edit", Method::PUT), ("bulk-delete", Method::DELETE)] {
+            let sent = server.sent().len();
+            server
+                .command()
+                .args([kind.command, verb, "-"])
+                .write_stdin(r#"{"ids": [7], "enabled": false}"#)
+                .assert()
+                .code(1)
+                .stderr(contains(
+                    "parsing JSON from stdin: unknown field `enabled`; expected one of `ids`",
+                ));
+            assert_eq!(server.sent().len(), sent, "{verb} sent a refused body");
             let mock = server.on(http_method, &route(kind, "/bulk"));
             let expected = if verb == "bulk-edit" {
                 let updated = json!([(kind.body)(7), (kind.body)(8)]);

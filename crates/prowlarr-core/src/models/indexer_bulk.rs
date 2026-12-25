@@ -8,8 +8,11 @@ use serde::{Deserialize, Serialize};
 #[serde_with::skip_serializing_none]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 /// Applies operational and seeding settings to multiple indexers.
+///
+/// A key that is none of these fields is an error, because Prowlarr ignores it
+/// and answers as if the change was made.
 pub struct IndexerBulk {
     /// Required positive resource IDs; always serialized, including an empty list.
     pub ids: Vec<models::IndexerId>,
@@ -20,7 +23,6 @@ pub struct IndexerBulk {
     /// Upstream `enable` property; missing and null both mean absent.
     pub enable: Option<bool>,
     /// Upstream `appProfileId` property; missing and null both mean absent.
-    #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
     pub app_profile_id: Option<models::AppProfileId>,
     /// Upstream `priority` property; missing and null both mean absent.
     pub priority: Option<i32>,

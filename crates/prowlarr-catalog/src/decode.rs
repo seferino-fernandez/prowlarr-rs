@@ -37,7 +37,13 @@ pub fn describe(
         Category::Data => reason(message).unwrap_or_else(|| other(message)),
     };
     let path = error.path().to_string();
-    if path == "." {
+    // The path of an unknown field ends in the name the reason already gives.
+    let path = if reason.starts_with("unknown field ") {
+        path.rsplit_once('.').map_or("", |(parent, _name)| parent)
+    } else {
+        path.as_str()
+    };
+    if matches!(path, "" | ".") {
         format!("{reason}{position}")
     } else {
         format!("{path}: {reason}{position}")
