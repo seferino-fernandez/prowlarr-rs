@@ -34,7 +34,7 @@ impl Operation for List {
         ),
         mcp(
             "prowlarr_list_history",
-            "List one page of Prowlarr history as compact summaries (`id`, `date`, `eventType`, `indexerId`, `successful`) with `page`, `page_size` and `total_records`; set `verbose` for full records. Filter by optional `page`, `page_size` (default 25, at most 100), `sort_direction` by date, ordered `event_types` and `indexer_ids`, `successful` and `download_id`"
+            "List one page of Prowlarr history as compact summaries (`id`, `date`, `eventType`, `indexerId`, `successful`) with `page`, `page_size`, `total_records`, `sort_key` and `sort_direction`; set `verbose` for full records. Filter by optional `page`, `page_size` (default 25, at most 100), `sort_direction` by date, ordered `event_types` and `indexer_ids`, `successful` and `download_id`"
         ),
     );
 
@@ -399,11 +399,9 @@ mod mcp_args {
             Ok((query, params.verbose))
         }
         fn result(output: HistoryPage, verbose: bool) -> HistoryItems {
-            Items::project(output.records.unwrap_or_default(), verbose).paged(
-                output.page,
-                output.page_size,
-                output.total_records,
-            )
+            Items::project(output.records.unwrap_or_default(), verbose)
+                .paged(output.page, output.page_size, output.total_records)
+                .sorted(output.sort_key, output.sort_direction)
         }
     }
 

@@ -88,6 +88,8 @@ mod tests {
                 "page": 3,
                 "pageSize": 25,
                 "sortDirection": "descending",
+                "sortKey": "time",
+                "sortDirection": "descending",
                 "totalRecords": 51,
                 "records": [{
                     "id": 1,
@@ -119,6 +121,8 @@ mod tests {
             .await,
         );
         assert_eq!(page["total_records"], 51);
+        assert_eq!(page["sort_key"], "time");
+        assert_eq!(page["sort_direction"], "descending");
         assert_eq!(page["items"][0]["logger"], "HttpClient");
         assert_eq!(
             page["items"][0]["message"],
