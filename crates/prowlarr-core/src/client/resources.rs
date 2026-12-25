@@ -23,7 +23,7 @@ use crate::models::{
     AppProfile, AppProfileId, Application, ApplicationId, DownloadClient, DownloadClientId,
     Indexer, IndexerId, IndexerProxy, IndexerProxyId, Notification, NotificationId, Tag, TagId,
 };
-use crate::{ForceSave, Result};
+use crate::{Error, ForceSave, Result};
 
 mod sealed {
     /// Seals [`super::Resource`].
@@ -45,6 +45,9 @@ mod sealed {
         const ACTION_ROUTE: &'static str;
         /// `/api/v1/{PATH}/bulk`
         const BULK_ROUTE: &'static str;
+
+        /// Returns the raw ID the body carries, if it has one.
+        fn wire_id(&self) -> Option<i32>;
     }
 
     /// Seals [`super::SaveOptions`] and turns the options into the query
@@ -112,6 +115,10 @@ macro_rules! resource {
             const TEST_ALL_ROUTE: &'static str = concat!("/api/v1/", $path, "/testall");
             const ACTION_ROUTE: &'static str = concat!("/api/v1/", $path, "/action/{name}");
             const BULK_ROUTE: &'static str = concat!("/api/v1/", $path, "/bulk");
+
+            fn wire_id(&self) -> Option<i32> {
+                self.id.map(|id| id.get())
+            }
         }
 
         impl Resource for $resource {
@@ -298,14 +305,19 @@ impl<R: Resource> Resources<'_, R> {
     /// `?forceSave={force}` for providers, none for application profiles and
     /// tags.
     ///
+    /// Prowlarr replaces the resource the body names, whatever the route says,
+    /// so a body with another ID than `id` is refused. A body without one is
+    /// sent, and Prowlarr takes the ID from the route.
+    ///
     /// The SDK does not confirm or retry this persistence operation.
     ///
     /// Request secrets are masked in error bodies, not in the returned resource.
     ///
     /// # Errors
     ///
-    /// Returns [`crate::Error::InvalidInput`] for locally invalid endpoint data,
-    /// [`crate::Error::Http`] for transport failures,
+    /// Returns [`crate::Error::InvalidInput`] before sending a request when the
+    /// body has another ID than `id`.
+    /// Returns [`crate::Error::Http`] for transport failures,
     /// [`crate::Error::Authentication`] for HTTP 401,
     /// [`crate::Error::RateLimited`] for HTTP 429, [`crate::Error::NotFound`] for
     /// HTTP 404, [`crate::Error::Api`] for
@@ -317,10 +329,19 @@ impl<R: Resource> Resources<'_, R> {
     /// This method is not cancel safe. Prowlarr may replace the resource after
     /// the request is sent even if the future is dropped.
     pub async fn update(&self, id: R::Id, body: &R, options: R::SaveOptions) -> Result<R> {
+        let id_text = id.to_string();
+        if let Some(body_id) = body.wire_id().map(|body_id| body_id.to_string())
+            && body_id != id_text
+        {
+            return Err(Error::InvalidInput {
+                field: "id",
+                message: format!("the body has id {body_id}, but the update is for {id_text}"),
+            });
+        }
         self.client
             .call(
                 Method::PUT,
-                Route::new(R::ITEM_ROUTE, [id.to_string()]),
+                Route::new(R::ITEM_ROUTE, [id_text]),
                 &sealed::SealedSaveOptions::query_pairs(options),
                 RequestBody::json(body),
             )

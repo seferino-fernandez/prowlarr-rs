@@ -80,7 +80,7 @@ fn app_profiles_list_get_and_schema_use_exact_routes_and_all_output_formats() {
 fn app_profiles_create_and_update_render_the_saved_profile() {
     let server = Prowlarr::new();
     let create_body = profile(41, "Create input");
-    let update_body = profile(41, "Update input");
+    let update_body = profile(17, "Update input");
     server
         .on(Method::POST, "/api/v1/appprofile")
         .json(201, &profile(7, "Created"))

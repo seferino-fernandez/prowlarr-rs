@@ -31,8 +31,8 @@ pub struct CreateArgs {
 /// `update` arguments.
 #[derive(Debug, clap::Args)]
 pub struct UpdateArgs<K: Family> {
-    /// Persisted resource ID used in the route.
-    #[arg(help = format!("Positive persisted {} identifier used only in the route", K::ADJECTIVE))]
+    /// Persisted resource ID. The document has the same ID or none.
+    #[arg(help = format!("Positive persisted {} identifier; the document has the same id or none", K::ADJECTIVE))]
     pub id: K::Id,
     /// JSON source path, or `-` for stdin.
     pub source: String,

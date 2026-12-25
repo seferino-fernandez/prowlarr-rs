@@ -23,7 +23,7 @@ operation_types! {
     Get: Family;
     /// Creates a resource from a complete document.
     Create: Family;
-    /// Replaces a resource using an independent route id.
+    /// Replaces one persisted resource with a complete document.
     Update: Family;
     /// Permanently deletes one resource.
     Delete: Family;

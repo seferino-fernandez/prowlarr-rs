@@ -992,12 +992,12 @@ fn provider_body_files_and_force_flags_become_params() {
 }
 
 #[test]
-fn app_profile_body_files_become_params_with_independent_ids() {
+fn app_profile_body_files_become_params() {
     use prowlarr_catalog::ops::app_profiles::{Create, Update};
 
     let profile = |name: &str| {
         json!({
-            "id": 41,
+            "id": 17,
             "name": name,
             "enableRss": true,
             "enableAutomaticSearch": false,
@@ -1028,11 +1028,7 @@ fn app_profile_body_files_become_params_with_independent_ids() {
     ];
     let (id, updated) = Update::params(&args::<Update>(&update_argv), &mut std::io::empty())
         .expect("update params");
-    assert_eq!(
-        id.get(),
-        17,
-        "the route id is the argument, not the body's 41"
-    );
+    assert_eq!(id.get(), 17);
     assert_eq!(sent(&updated), update);
 }
 

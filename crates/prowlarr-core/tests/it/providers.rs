@@ -116,9 +116,9 @@ type Save<R> = (
 /// `/api/v1/{path}` through the generic resource handle.
 ///
 /// `typed` builds the decoded resource and `wire` its JSON, so each check
-/// covers the route, the query, the sent body, and the decoded type. The
-/// update sends body ID 70 to path ID 7, so the path ID is independent of the
-/// body, which is sent unchanged.
+/// covers the route, the query, the sent body, and the decoded type. An
+/// update sends the body unchanged, with or without its ID, and refuses a body
+/// with another resource's ID.
 async fn exercise_crud<R: Resource + PartialEq + Debug>(
     routes: Routes,
     typed: fn(Option<i32>) -> R,
@@ -132,7 +132,8 @@ async fn exercise_crud<R: Resource + PartialEq + Debug>(
     server.respond_json(Method::GET, routes.collection, 200, &json!([wire(Some(7))]));
     server.respond_json(Method::GET, routes.item, 200, &wire(Some(7)));
     server.respond_json(Method::POST, routes.collection, 201, &wire(Some(7)));
-    server.respond_json(Method::PUT, routes.item, 202, &wire(Some(70)));
+    server.respond_json(Method::PUT, routes.item, 202, &wire(Some(7)));
+    server.respond_json(Method::PUT, routes.item, 202, &wire(Some(7)));
     server.respond(Method::DELETE, routes.item, 204, "");
     let client = client_for(&server);
     let resources = client.resources::<R>();
@@ -143,17 +144,24 @@ async fn exercise_crud<R: Resource + PartialEq + Debug>(
         resources.create(&typed(None), create.0).await.unwrap(),
         typed(Some(7))
     );
+    for body in [typed(Some(7)), typed(None)] {
+        assert_eq!(
+            resources.update(id, &body, update.0).await.unwrap(),
+            typed(Some(7))
+        );
+    }
+    let refused = resources
+        .update(id, &typed(Some(70)), update.0)
+        .await
+        .unwrap_err();
     assert_eq!(
-        resources
-            .update(id, &typed(Some(70)), update.0)
-            .await
-            .unwrap(),
-        typed(Some(70))
+        refused.to_string(),
+        "invalid input for id: the body has id 70, but the update is for 7"
     );
     resources.delete(id).await.unwrap();
 
     let item = format!("{}/7", routes.collection);
-    let requests: [PreparedRequest; 5] = server.requests().try_into().unwrap();
+    let requests: [PreparedRequest; 6] = server.requests().try_into().unwrap();
     assert_request(&requests[0], &Method::GET, routes.collection, &[], None);
     assert_request(&requests[1], &Method::GET, &item, &[], None);
     assert_request(
@@ -163,14 +171,10 @@ async fn exercise_crud<R: Resource + PartialEq + Debug>(
         create.1,
         Some(&wire(None)),
     );
-    assert_request(
-        &requests[3],
-        &Method::PUT,
-        &item,
-        update.1,
-        Some(&wire(Some(70))),
-    );
-    assert_request(&requests[4], &Method::DELETE, &item, &[], None);
+    for (request, body_id) in [(&requests[3], Some(7)), (&requests[4], None)] {
+        assert_request(request, &Method::PUT, &item, update.1, Some(&wire(body_id)));
+    }
+    assert_request(&requests[5], &Method::DELETE, &item, &[], None);
 }
 
 /// Runs the provider-only schema, test, and action operations for `R`

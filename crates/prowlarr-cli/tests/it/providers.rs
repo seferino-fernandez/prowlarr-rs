@@ -260,7 +260,7 @@ fn an_indexer_read_and_saved_back_sends_every_value_unchanged() {
 #[test]
 fn providers_create_and_update_read_body_files_in_both_force_save_modes() {
     for kind in KINDS {
-        let body = (kind.body)(41);
+        let body = (kind.body)(17);
         let file = json_file(&body);
         for (verb, http_method, suffix, force) in [
             ("create", Method::POST, "", false),

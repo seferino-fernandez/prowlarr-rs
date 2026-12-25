@@ -63,10 +63,10 @@ mod profile_tests {
     }
 
     /// Create and update bodies become their params unchanged, and the update
-    /// id is the argument's, independent of the body's; the request those
-    /// params send is the catalogue's contract.
+    /// id is the argument's; the request those params send is the catalogue's
+    /// contract.
     #[test]
-    fn create_and_update_arguments_become_complete_bodies_and_independent_ids() {
+    fn create_and_update_arguments_become_complete_bodies() {
         let create_body = profile(41, "Create input");
         let (created, ()) = app_profiles::Create::params(
             serde_json::from_value(json!({"body": create_body})).expect("arguments decode"),
@@ -77,7 +77,7 @@ mod profile_tests {
             create_body
         );
 
-        let update_body = profile(41, "Update input");
+        let update_body = profile(17, "Update input");
         let ((id, updated), ()) = app_profiles::Update::params(
             serde_json::from_value(json!({"id": 17, "body": update_body}))
                 .expect("arguments decode"),
@@ -94,7 +94,7 @@ mod profile_tests {
     pub(super) async fn create_and_update_route_and_return_the_saved_profiles() {
         let server = Upstream::new();
         let create_body = profile(41, "Create input");
-        let update_body = profile(41, "Update input");
+        let update_body = profile(17, "Update input");
         Mock::given(Method::POST, "/api/v1/appprofile")
             .respond_with(Reply::new(201).json(profile(7, "Created")))
             .expect(1)

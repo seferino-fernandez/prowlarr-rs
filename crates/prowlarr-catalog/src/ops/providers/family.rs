@@ -148,7 +148,7 @@ pub(super) fn create_about<K: Family>() -> String {
 #[cfg(feature = "cli")]
 pub(super) fn update_about<K: Family>() -> String {
     format!(
-        "Replace {} {} using an independent route id and complete JSON document",
+        "Replace {} {} with a complete JSON document",
         K::ARTICLE,
         K::SINGULAR
     )
