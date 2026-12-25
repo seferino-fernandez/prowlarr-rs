@@ -2,11 +2,11 @@
 //!
 //! The client doesn't mask the data it returns. These rules cover the text
 //! this crate writes itself: upstream messages quoted in an [`Error`],
-//! and the `Debug` output of provider resources and unknown fields.
-//! Provider-field objects whose `privacy` marks a password, API key, or an
-//! unrecognized level, values under credential-like keys, the user
-//! information of `http` and `https` URLs, credentials in free text, and the
-//! secrets a request carried all become `********`.
+//! and the `Debug` output of provider resources, releases, history records
+//! and unknown fields. Provider fields whose `privacy` or name marks a
+//! credential, values under credential-like keys, the user information of
+//! `http` and `https` URLs, credentials in free text, and the secrets a
+//! request carried all become `********`.
 //!
 //! [`redact_text`] applies the free-text rules to one string, for a caller
 //! that writes Prowlarr's text to a log or a diagnostic.
@@ -21,7 +21,7 @@ mod secrets;
 mod url;
 
 pub use self::free_text::redact_text;
-pub(crate) use self::json::fmt_redacted_provider;
+pub(crate) use self::json::fmt_redacted;
 use self::keys::{is_sensitive_key, starts_with_ignore_ascii_case};
 pub(crate) use self::secrets::{PreparedSecrets, source_secrets};
 

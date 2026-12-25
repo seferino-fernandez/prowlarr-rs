@@ -9,7 +9,8 @@ use super::free_text::mask_free_text;
 use super::json::redact_json;
 use super::{MASKED_VALUE, PreparedSecrets, redact_text, source_secrets};
 use crate::models::{
-    Application, DownloadClient, Indexer, IndexerProxy, Notification, PrivacyLevel, ProviderField,
+    Application, DownloadClient, History, Indexer, IndexerProxy, Notification, PrivacyLevel,
+    ProviderField, Release,
 };
 
 const SENTINEL: &str = "sentinel-provider-secret";
@@ -311,6 +312,36 @@ fn provider_debug_hides_every_field_value() {
     for kept in ["Movies", "comment", MASKED_VALUE] {
         assert!(debug.contains(kept), "{debug}");
     }
+}
+
+#[test]
+fn release_and_history_debug_mask_the_credentials_in_their_links() {
+    let link = format!("https://u:{SENTINEL}@host/1/download?apikey={SENTINEL}&file=Movie");
+    let release: Release = serde_json::from_value(serde_json::json!({
+        "id": 1,
+        "title": "Movie",
+        "guid": link,
+        "downloadUrl": link,
+        "magnetUrl": format!("magnet:?xt=urn&tr=http%3A%2F%2Ft%3Fpasskey%3D{SENTINEL}"),
+        "newer": SENTINEL
+    }))
+    .unwrap();
+    let history: History = serde_json::from_value(serde_json::json!({
+        "id": 1,
+        "data": {"title": "Movie", "url": link, "apiKey": SENTINEL}
+    }))
+    .unwrap();
+
+    for debug in [format!("{release:?}"), format!("{history:?}")] {
+        assert!(!debug.contains(SENTINEL), "{debug}");
+        for kept in [
+            "Movie",
+            "https://u:********@host/1/download?apikey=********",
+        ] {
+            assert!(debug.contains(kept), "{debug}");
+        }
+    }
+    assert_eq!(release.download_url.as_deref(), Some(link.as_str()));
 }
 
 #[test]

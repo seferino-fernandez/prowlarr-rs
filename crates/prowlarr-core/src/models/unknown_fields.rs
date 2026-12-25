@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Application, DownloadClient, DownloadClientCategory, Indexer, IndexerCapability,
+    Application, DownloadClient, DownloadClientCategory, History, Indexer, IndexerCapability,
     IndexerCategory, IndexerProxy, IndexerStatus, Notification, ProviderField, ProviderMessage,
-    SelectOption,
+    Release, SelectOption,
 };
 use crate::redact::MASKED_VALUE;
 
@@ -161,10 +161,12 @@ mask_for_debug! {
     IndexerProxy { fields, message, presets }
     Notification { fields, message, presets }
     DownloadClientCategory {}
+    History {}
     IndexerCapability { categories }
     IndexerCategory { sub_categories }
     IndexerStatus {}
     ProviderMessage {}
+    Release { categories }
     SelectOption {}
 }
 

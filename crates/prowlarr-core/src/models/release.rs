@@ -7,11 +7,12 @@ use serde::{Deserialize, Serialize, Serializer};
 
 #[serde_with::skip_serializing_none]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// Describes a release returned by an indexer search.
 ///
 /// Missing fields and JSON `null` both become `None`, which is omitted on write.
+/// `Debug` output masks the credentials in its links.
 pub struct Release {
     /// Prowlarr's identifier for this search result.
     #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
@@ -85,6 +86,12 @@ pub struct Release {
     /// API.
     #[serde(flatten)]
     pub extra: models::UnknownFields,
+}
+
+impl std::fmt::Debug for Release {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::redact::fmt_redacted("Release", self, formatter)
+    }
 }
 
 /// Writes a decimal as Prowlarr does: a whole number has no `.0`.
