@@ -129,7 +129,10 @@ pub enum Error {
     #[error("configuration error: {0}")]
     Config(ConfigError),
 
-    /// A local file operation failed, such as reading a `*_FILE` secret.
+    /// A local file operation failed.
+    ///
+    /// The client reports its own unreadable files as [`ConfigError`]; this is
+    /// for a caller that returns this error type from its own file operations.
     #[error("I/O error")]
     Io(#[from] std::io::Error),
 
@@ -468,7 +471,8 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    /// Returns the HTTP status code.
+    /// Returns the HTTP status code: 200 for a success answer that lacks what
+    /// the call needs from it.
     #[must_use]
     pub const fn status(&self) -> u16 {
         self.status

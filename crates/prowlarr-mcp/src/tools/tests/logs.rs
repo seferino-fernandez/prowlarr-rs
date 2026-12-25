@@ -87,7 +87,6 @@ mod tests {
             .respond_with(Reply::new(200).json(json!({
                 "page": 3,
                 "pageSize": 25,
-                "sortDirection": "descending",
                 "sortKey": "time",
                 "sortDirection": "descending",
                 "totalRecords": 51,
