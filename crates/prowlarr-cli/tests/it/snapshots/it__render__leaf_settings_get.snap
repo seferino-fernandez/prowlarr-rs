@@ -1,0 +1,226 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++------------------------------+-------+
+| Field                        | Value |
++======================================+
+| ID                           |       |
+|------------------------------+-------|
+| Bind Address                 |       |
+|------------------------------+-------|
+| Port                         |       |
+|------------------------------+-------|
+| SSL Port                     |       |
+|------------------------------+-------|
+| Enable SSL                   |       |
+|------------------------------+-------|
+| Launch Browser               |       |
+|------------------------------+-------|
+| Authentication Method        |       |
+|------------------------------+-------|
+| Authentication Required      |       |
+|------------------------------+-------|
+| Analytics Enabled            |       |
+|------------------------------+-------|
+| Username                     |       |
+|------------------------------+-------|
+| Password                     |       |
+|------------------------------+-------|
+| Password Confirmation        |       |
+|------------------------------+-------|
+| Log Level                    |       |
+|------------------------------+-------|
+| Log Size Limit               |       |
+|------------------------------+-------|
+| Console Log Level            |       |
+|------------------------------+-------|
+| Branch                       |       |
+|------------------------------+-------|
+| API Key                      |       |
+|------------------------------+-------|
+| SSL Cert Path                |       |
+|------------------------------+-------|
+| SSL Cert Password            |       |
+|------------------------------+-------|
+| URL Base                     |       |
+|------------------------------+-------|
+| Instance Name                |       |
+|------------------------------+-------|
+| Application URL              |       |
+|------------------------------+-------|
+| Update Automatically         |       |
+|------------------------------+-------|
+| Update Mechanism             |       |
+|------------------------------+-------|
+| Update Script Path           |       |
+|------------------------------+-------|
+| Proxy Enabled                |       |
+|------------------------------+-------|
+| Proxy Type                   |       |
+|------------------------------+-------|
+| Proxy Hostname               |       |
+|------------------------------+-------|
+| Proxy Port                   |       |
+|------------------------------+-------|
+| Proxy Username               |       |
+|------------------------------+-------|
+| Proxy Password               |       |
+|------------------------------+-------|
+| Proxy Bypass Filter          |       |
+|------------------------------+-------|
+| Proxy Bypass Local Addresses |       |
+|------------------------------+-------|
+| Certificate Validation       |       |
+|------------------------------+-------|
+| Backup Folder                |       |
+|------------------------------+-------|
+| Backup Interval              |       |
+|------------------------------+-------|
+| Backup Retention             |       |
+|------------------------------+-------|
+| History Cleanup Days         |       |
+|------------------------------+-------|
+| Trust CGNAT IP Addresses     |       |
+|------------------------------+-------|
+| Allowed Hosts                |       |
+|------------------------------+-------|
+| Trusted Networks             |       |
++------------------------------+-------+
+---END---
+=== empty csv: exit 0
+id,bind_address,port,ssl_port,enable_ssl,launch_browser,authentication_method,authentication_required,analytics_enabled,username,password,password_confirmation,log_level,log_size_limit,console_log_level,branch,api_key,ssl_cert_path,ssl_cert_password,url_base,instance_name,application_url,update_automatically,update_mechanism,update_script_path,proxy_enabled,proxy_type,proxy_hostname,proxy_port,proxy_username,proxy_password,proxy_bypass_filter,proxy_bypass_local_addresses,certificate_validation,backup_folder,backup_interval,backup_retention,history_cleanup_days,trust_cgnat_ip_addresses,allowed_hosts,trusted_networks
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++------------------------------+----------------------------------+
+| Field                        | Value                            |
++=================================================================+
+| ID                           | 1                                |
+|------------------------------+----------------------------------|
+| Bind Address                 | *                                |
+|------------------------------+----------------------------------|
+| Port                         | 9696                             |
+|------------------------------+----------------------------------|
+| SSL Port                     | 6969                             |
+|------------------------------+----------------------------------|
+| Enable SSL                   | No                               |
+|------------------------------+----------------------------------|
+| Launch Browser               | Yes                              |
+|------------------------------+----------------------------------|
+| Authentication Method        | forms                            |
+|------------------------------+----------------------------------|
+| Authentication Required      | enabled                          |
+|------------------------------+----------------------------------|
+| Analytics Enabled            | No                               |
+|------------------------------+----------------------------------|
+| Username                     | admin                            |
+|------------------------------+----------------------------------|
+| Password                     | hunter2                          |
+|------------------------------+----------------------------------|
+| Password Confirmation        |                                  |
+|------------------------------+----------------------------------|
+| Log Level                    | info                             |
+|------------------------------+----------------------------------|
+| Log Size Limit               |                                  |
+|------------------------------+----------------------------------|
+| Console Log Level            |                                  |
+|------------------------------+----------------------------------|
+| Branch                       | master                           |
+|------------------------------+----------------------------------|
+| API Key                      | 0123456789abcdef0123456789abcdef |
+|------------------------------+----------------------------------|
+| SSL Cert Path                |                                  |
+|------------------------------+----------------------------------|
+| SSL Cert Password            |                                  |
+|------------------------------+----------------------------------|
+| URL Base                     |                                  |
+|------------------------------+----------------------------------|
+| Instance Name                | Prowlarr                         |
+|------------------------------+----------------------------------|
+| Application URL              |                                  |
+|------------------------------+----------------------------------|
+| Update Automatically         | No                               |
+|------------------------------+----------------------------------|
+| Update Mechanism             | docker                           |
+|------------------------------+----------------------------------|
+| Update Script Path           |                                  |
+|------------------------------+----------------------------------|
+| Proxy Enabled                | No                               |
+|------------------------------+----------------------------------|
+| Proxy Type                   | http                             |
+|------------------------------+----------------------------------|
+| Proxy Hostname               |                                  |
+|------------------------------+----------------------------------|
+| Proxy Port                   | 8080                             |
+|------------------------------+----------------------------------|
+| Proxy Username               |                                  |
+|------------------------------+----------------------------------|
+| Proxy Password               |                                  |
+|------------------------------+----------------------------------|
+| Proxy Bypass Filter          |                                  |
+|------------------------------+----------------------------------|
+| Proxy Bypass Local Addresses | Yes                              |
+|------------------------------+----------------------------------|
+| Certificate Validation       | enabled                          |
+|------------------------------+----------------------------------|
+| Backup Folder                | Backups                          |
+|------------------------------+----------------------------------|
+| Backup Interval              | 7                                |
+|------------------------------+----------------------------------|
+| Backup Retention             | 28                               |
+|------------------------------+----------------------------------|
+| History Cleanup Days         | 365                              |
+|------------------------------+----------------------------------|
+| Trust CGNAT IP Addresses     |                                  |
+|------------------------------+----------------------------------|
+| Allowed Hosts                |                                  |
+|------------------------------+----------------------------------|
+| Trusted Networks             |                                  |
++------------------------------+----------------------------------+
+---END---
+=== populated csv: exit 0
+id,bind_address,port,ssl_port,enable_ssl,launch_browser,authentication_method,authentication_required,analytics_enabled,username,password,password_confirmation,log_level,log_size_limit,console_log_level,branch,api_key,ssl_cert_path,ssl_cert_password,url_base,instance_name,application_url,update_automatically,update_mechanism,update_script_path,proxy_enabled,proxy_type,proxy_hostname,proxy_port,proxy_username,proxy_password,proxy_bypass_filter,proxy_bypass_local_addresses,certificate_validation,backup_folder,backup_interval,backup_retention,history_cleanup_days,trust_cgnat_ip_addresses,allowed_hosts,trusted_networks
+1,*,9696,6969,false,true,forms,enabled,false,admin,hunter2,,info,,,master,0123456789abcdef0123456789abcdef,,,,Prowlarr,,false,docker,,false,http,,8080,,,,true,enabled,Backups,7,28,365,,,
+---END---
+=== populated json: exit 0
+{
+  "analyticsEnabled": false,
+  "apiKey": "0123456789abcdef0123456789abcdef",
+  "authenticationMethod": "forms",
+  "authenticationRequired": "enabled",
+  "backupFolder": "Backups",
+  "backupInterval": 7,
+  "backupRetention": 28,
+  "bindAddress": "*",
+  "branch": "master",
+  "certificateValidation": "enabled",
+  "consoleLogLevel": "",
+  "enableSsl": false,
+  "historyCleanupDays": 365,
+  "id": 1,
+  "instanceName": "Prowlarr",
+  "launchBrowser": true,
+  "logLevel": "info",
+  "password": "hunter2",
+  "port": 9696,
+  "proxyBypassLocalAddresses": true,
+  "proxyEnabled": false,
+  "proxyHostname": "",
+  "proxyPassword": "",
+  "proxyPort": 8080,
+  "proxyType": "http",
+  "proxyUsername": "",
+  "sslCertPassword": "",
+  "sslCertPath": "",
+  "sslPort": 6969,
+  "updateAutomatically": false,
+  "updateMechanism": "docker",
+  "urlBase": "",
+  "username": "admin"
+}
+---END---

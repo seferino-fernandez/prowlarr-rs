@@ -1,0 +1,56 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+------+----------------+---------------+-----------------+
+| ID     | Name | Implementation | OnHealthIssue | IncludeWarnings |
++==================================================================+
+| (none) |      |                |               |                 |
++--------+------+----------------+---------------+-----------------+
+---END---
+=== empty csv: exit 0
+id,name,implementation,on_health_issue,include_health_warnings
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++----+----------------+----------------+---------------+-----------------+
+| ID | Name           | Implementation | OnHealthIssue | IncludeWarnings |
++========================================================================+
+| 5  | FlareSolverr 5 | FlareSolverr   |               |                 |
++----+----------------+----------------+---------------+-----------------+
+---END---
+=== populated csv: exit 0
+id,name,implementation,on_health_issue,include_health_warnings
+5,FlareSolverr 5,FlareSolverr,,
+---END---
+=== populated json: exit 0
+[
+  {
+    "configContract": "FlareSolverrSettings",
+    "enable": true,
+    "fields": [
+      {
+        "name": "host",
+        "privacy": "normal",
+        "value": "localhost"
+      },
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "secret-value"
+      }
+    ],
+    "id": 5,
+    "implementation": "FlareSolverr",
+    "implementationName": "FlareSolverr",
+    "name": "FlareSolverr 5",
+    "priority": 25,
+    "tags": [
+      1
+    ]
+  }
+]
+---END---

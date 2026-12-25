@@ -1,7 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-version,branch,release_date,installed,installable,latest
-2.0.1.5101,master,2026-07-16T00:00:00Z,false,true,true
----END---

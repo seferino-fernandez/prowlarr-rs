@@ -1,0 +1,41 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+
+| Field  | Value |
++================+
+| (none) |       |
++--------+-------+
+---END---
+=== empty csv: exit 0
+
+
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++-----------------+--------+
+| Field           | Value  |
++==========================+
+| options.0.name  | Movies |
+|-----------------+--------|
+| options.0.value | 1      |
++-----------------+--------+
+---END---
+=== populated csv: exit 0
+options.0.name,options.0.value
+Movies,1
+---END---
+=== populated json: exit 0
+{
+  "options": [
+    {
+      "name": "Movies",
+      "value": 1
+    }
+  ]
+}
+---END---

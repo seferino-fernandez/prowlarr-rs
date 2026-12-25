@@ -1,7 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-added,app_profile_id,fields.0.name,fields.0.privacy,fields.0.value,fields.1.name,fields.1.privacy,fields.2.name,fields.2.privacy,fields.2.value,id,implementation_name,name,privacy,protocol
-2026-07-15T19:20:30Z,1,apiKey,apiKey,test-key,vipExpiration,normal,seedRatio,normal,1.5,4,Newznab,Example Indexer,semiPrivate,torrent
----END---

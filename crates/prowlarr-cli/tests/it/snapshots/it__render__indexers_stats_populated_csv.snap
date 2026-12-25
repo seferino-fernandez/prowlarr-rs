@@ -1,7 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-hosts.0.host,hosts.0.number_of_grabs,hosts.0.number_of_queries,id,indexers.0.average_response_time,indexers.0.indexer_id,indexers.0.indexer_name,indexers.0.number_of_failed_queries,indexers.0.number_of_grabs,indexers.0.number_of_queries,user_agents.0.number_of_grabs,user_agents.0.number_of_queries,user_agents.0.user_agent
-sonarr,2,10,1,215,4,Example Indexer,1,2,12,2,10,Sonarr/4
----END---

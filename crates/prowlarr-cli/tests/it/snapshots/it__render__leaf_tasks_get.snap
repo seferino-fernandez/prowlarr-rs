@@ -1,0 +1,41 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++----+------+-----------+----------+----------------+----------------+---------------+
+| ID | Name | Task Name | Interval | Last Execution | Next Execution | Last Duration |
++====================================================================================+
+|    |      |           |          |                |                |               |
++----+------+-----------+----------+----------------+----------------+---------------+
+---END---
+=== empty csv: exit 0
+id,name,task_name,interval,last_execution,next_execution,last_duration
+,,,,,,
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++----+--------+-----------+----------+----------------------+----------------------+---------------+
+| ID | Name   | Task Name | Interval | Last Execution       | Next Execution       | Last Duration |
++==================================================================================================+
+| 3  | Backup | Backup    | 10080    | 2026-07-14T03:00:00Z | 2026-07-21T03:00:00Z | 00:00:12      |
++----+--------+-----------+----------+----------------------+----------------------+---------------+
+---END---
+=== populated csv: exit 0
+id,name,task_name,interval,last_execution,next_execution,last_duration
+3,Backup,Backup,10080,2026-07-14T03:00:00Z,2026-07-21T03:00:00Z,00:00:12
+---END---
+=== populated json: exit 0
+{
+  "id": 3,
+  "interval": 10080,
+  "lastDuration": "00:00:12",
+  "lastExecution": "2026-07-14T03:00:00Z",
+  "lastStartTime": "2026-07-14T03:00:00Z",
+  "name": "Backup",
+  "nextExecution": "2026-07-21T03:00:00Z",
+  "taskName": "Backup"
+}
+---END---

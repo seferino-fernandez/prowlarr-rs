@@ -1,0 +1,79 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+------+----------------+-----------+
+| ID     | Name | Implementation | SyncLevel |
++============================================+
+| (none) |      |                |           |
++--------+------+----------------+-----------+
+---END---
+=== empty csv: exit 0
+id,name,implementation,sync_level
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++----+--------+----------------+-----------+
+| ID | Name   | Implementation | SyncLevel |
++==========================================+
+| 3  | Sonarr | Sonarr         | fullSync  |
+|----+--------+----------------+-----------|
+| 4  | Sonarr | Sonarr         | fullSync  |
++----+--------+----------------+-----------+
+---END---
+=== populated csv: exit 0
+id,name,implementation,sync_level
+3,Sonarr,Sonarr,fullSync
+4,Sonarr,Sonarr,fullSync
+---END---
+=== populated json: exit 0
+[
+  {
+    "fields": [
+      {
+        "name": "baseUrl",
+        "privacy": "normal",
+        "value": "http://sonarr:8989"
+      },
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "test-key"
+      }
+    ],
+    "id": 3,
+    "implementation": "Sonarr",
+    "name": "Sonarr",
+    "syncLevel": "fullSync",
+    "tags": [
+      1,
+      2
+    ]
+  },
+  {
+    "fields": [
+      {
+        "name": "baseUrl",
+        "privacy": "normal",
+        "value": "http://sonarr:8989"
+      },
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "test-key"
+      }
+    ],
+    "id": 4,
+    "implementation": "Sonarr",
+    "name": "Sonarr",
+    "syncLevel": "fullSync",
+    "tags": [
+      1,
+      2
+    ]
+  }
+]
+---END---

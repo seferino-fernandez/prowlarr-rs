@@ -1,0 +1,82 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+
+| Field  | Value |
++================+
+| (none) |       |
++--------+-------+
+---END---
+=== empty csv: exit 0
+
+
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++----------------------------------+-----------------+
+| Field                            | Value           |
++====================================================+
+| hosts.0.host                     | sonarr          |
+|----------------------------------+-----------------|
+| hosts.0.numberOfGrabs            | 2               |
+|----------------------------------+-----------------|
+| hosts.0.numberOfQueries          | 10              |
+|----------------------------------+-----------------|
+| id                               | 1               |
+|----------------------------------+-----------------|
+| indexers.0.averageResponseTime   | 215             |
+|----------------------------------+-----------------|
+| indexers.0.indexerId             | 4               |
+|----------------------------------+-----------------|
+| indexers.0.indexerName           | Example Indexer |
+|----------------------------------+-----------------|
+| indexers.0.numberOfFailedQueries | 1               |
+|----------------------------------+-----------------|
+| indexers.0.numberOfGrabs         | 2               |
+|----------------------------------+-----------------|
+| indexers.0.numberOfQueries       | 12              |
+|----------------------------------+-----------------|
+| userAgents.0.numberOfGrabs       | 2               |
+|----------------------------------+-----------------|
+| userAgents.0.numberOfQueries     | 10              |
+|----------------------------------+-----------------|
+| userAgents.0.userAgent           | Sonarr/4        |
++----------------------------------+-----------------+
+---END---
+=== populated csv: exit 0
+hosts.0.host,hosts.0.number_of_grabs,hosts.0.number_of_queries,id,indexers.0.average_response_time,indexers.0.indexer_id,indexers.0.indexer_name,indexers.0.number_of_failed_queries,indexers.0.number_of_grabs,indexers.0.number_of_queries,user_agents.0.number_of_grabs,user_agents.0.number_of_queries,user_agents.0.user_agent
+sonarr,2,10,1,215,4,Example Indexer,1,2,12,2,10,Sonarr/4
+---END---
+=== populated json: exit 0
+{
+  "hosts": [
+    {
+      "host": "sonarr",
+      "numberOfGrabs": 2,
+      "numberOfQueries": 10
+    }
+  ],
+  "id": 1,
+  "indexers": [
+    {
+      "averageResponseTime": 215,
+      "indexerId": 4,
+      "indexerName": "Example Indexer",
+      "numberOfFailedQueries": 1,
+      "numberOfGrabs": 2,
+      "numberOfQueries": 12
+    }
+  ],
+  "userAgents": [
+    {
+      "numberOfGrabs": 2,
+      "numberOfQueries": 10,
+      "userAgent": "Sonarr/4"
+    }
+  ]
+}
+---END---

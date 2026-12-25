@@ -1,7 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-id,name,verdict,reasons,failed_queries,failed_grabs,disabled_till
-4,Example Indexer,disabled,indexer is not enabled,1,,2026-07-18T00:00:00Z
----END---

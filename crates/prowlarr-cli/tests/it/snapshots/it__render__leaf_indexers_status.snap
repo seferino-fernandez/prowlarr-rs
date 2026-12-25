@@ -1,0 +1,39 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++-----------+--------------+-------------------+----------------+
+| IndexerID | DisabledTill | MostRecentFailure | InitialFailure |
++===============================================================+
+| (none)    |              |                   |                |
++-----------+--------------+-------------------+----------------+
+---END---
+=== empty csv: exit 0
+indexer_id,disabled_till,most_recent_failure,initial_failure
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++-----------+----------------------+----------------------+----------------------+
+| IndexerID | DisabledTill         | MostRecentFailure    | InitialFailure       |
++================================================================================+
+| 4         | 2026-07-18T00:00:00Z | 2026-07-17T11:00:00Z | 2026-07-17T09:00:00Z |
++-----------+----------------------+----------------------+----------------------+
+---END---
+=== populated csv: exit 0
+indexer_id,disabled_till,most_recent_failure,initial_failure
+4,2026-07-18T00:00:00Z,2026-07-17T11:00:00Z,2026-07-17T09:00:00Z
+---END---
+=== populated json: exit 0
+[
+  {
+    "disabledTill": "2026-07-18T00:00:00Z",
+    "id": 1,
+    "indexerId": 4,
+    "initialFailure": "2026-07-17T09:00:00Z",
+    "mostRecentFailure": "2026-07-17T11:00:00Z"
+  }
+]
+---END---

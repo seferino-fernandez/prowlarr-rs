@@ -1,0 +1,84 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+
+| Field  | Value |
++================+
+| (none) |       |
++--------+-------+
+---END---
+=== empty csv: exit 0
+
+
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++--------------------+----------------------+
+| Field              | Value                |
++===========================================+
+| added              | 2026-07-15T19:20:30Z |
+|--------------------+----------------------|
+| appProfileId       | 1                    |
+|--------------------+----------------------|
+| fields.0.name      | apiKey               |
+|--------------------+----------------------|
+| fields.0.privacy   | apiKey               |
+|--------------------+----------------------|
+| fields.0.value     | test-key             |
+|--------------------+----------------------|
+| fields.1.name      | vipExpiration        |
+|--------------------+----------------------|
+| fields.1.privacy   | normal               |
+|--------------------+----------------------|
+| fields.2.name      | seedRatio            |
+|--------------------+----------------------|
+| fields.2.privacy   | normal               |
+|--------------------+----------------------|
+| fields.2.value     | 1.5                  |
+|--------------------+----------------------|
+| id                 | 4                    |
+|--------------------+----------------------|
+| implementationName | Newznab              |
+|--------------------+----------------------|
+| name               | Example Indexer      |
+|--------------------+----------------------|
+| privacy            | semiPrivate          |
+|--------------------+----------------------|
+| protocol           | torrent              |
++--------------------+----------------------+
+---END---
+=== populated csv: exit 0
+added,app_profile_id,fields.0.name,fields.0.privacy,fields.0.value,fields.1.name,fields.1.privacy,fields.2.name,fields.2.privacy,fields.2.value,id,implementation_name,name,privacy,protocol
+2026-07-15T19:20:30Z,1,apiKey,apiKey,test-key,vipExpiration,normal,seedRatio,normal,1.5,4,Newznab,Example Indexer,semiPrivate,torrent
+---END---
+=== populated json: exit 0
+{
+  "added": "2026-07-15T19:20:30Z",
+  "appProfileId": 1,
+  "fields": [
+    {
+      "name": "apiKey",
+      "privacy": "apiKey",
+      "value": "test-key"
+    },
+    {
+      "name": "vipExpiration",
+      "privacy": "normal"
+    },
+    {
+      "name": "seedRatio",
+      "privacy": "normal",
+      "value": 1.5
+    }
+  ],
+  "id": 4,
+  "implementationName": "Newznab",
+  "name": "Example Indexer",
+  "privacy": "semiPrivate",
+  "protocol": "torrent"
+}
+---END---

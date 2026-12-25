@@ -1,0 +1,81 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+
+| Field  | Value |
++================+
+| (none) |       |
++--------+-------+
+---END---
+=== empty csv: exit 0
+
+
+---END---
+=== empty json: exit 0
+{}
+---END---
+=== populated table: exit 0
++--------------------+---------------------+
+| Field              | Value               |
++==========================================+
+| configContract     | QBittorrentSettings |
+|--------------------+---------------------|
+| enable             | Yes                 |
+|--------------------+---------------------|
+| fields.0.name      | host                |
+|--------------------+---------------------|
+| fields.0.privacy   | normal              |
+|--------------------+---------------------|
+| fields.0.value     | localhost           |
+|--------------------+---------------------|
+| fields.1.name      | apiKey              |
+|--------------------+---------------------|
+| fields.1.privacy   | apiKey              |
+|--------------------+---------------------|
+| fields.1.value     | secret-value        |
+|--------------------+---------------------|
+| id                 | 2                   |
+|--------------------+---------------------|
+| implementation     | QBittorrent         |
+|--------------------+---------------------|
+| implementationName | QBittorrent         |
+|--------------------+---------------------|
+| name               | QBittorrent 2       |
+|--------------------+---------------------|
+| priority           | 25                  |
+|--------------------+---------------------|
+| tags               | 1                   |
++--------------------+---------------------+
+---END---
+=== populated csv: exit 0
+config_contract,enable,fields.0.name,fields.0.privacy,fields.0.value,fields.1.name,fields.1.privacy,fields.1.value,id,implementation,implementation_name,name,priority,tags
+QBittorrentSettings,true,host,normal,localhost,apiKey,apiKey,secret-value,2,QBittorrent,QBittorrent,QBittorrent 2,25,1
+---END---
+=== populated json: exit 0
+{
+  "configContract": "QBittorrentSettings",
+  "enable": true,
+  "fields": [
+    {
+      "name": "host",
+      "privacy": "normal",
+      "value": "localhost"
+    },
+    {
+      "name": "apiKey",
+      "privacy": "apiKey",
+      "value": "secret-value"
+    }
+  ],
+  "id": 2,
+  "implementation": "QBittorrent",
+  "implementationName": "QBittorrent",
+  "name": "QBittorrent 2",
+  "priority": 25,
+  "tags": [
+    1
+  ]
+}
+---END---

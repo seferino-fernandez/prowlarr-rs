@@ -1,0 +1,57 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+------+----------------+---------+----------+----------+
+| ID     | Name | Implementation | Enabled | Protocol | Priority |
++================================================================+
+| (none) |      |                |         |          |          |
++--------+------+----------------+---------+----------+----------+
+---END---
+=== empty csv: exit 0
+id,name,implementation,enable,protocol,priority
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++----+-----------------+----------------+---------+----------+----------+
+| ID | Name            | Implementation | Enabled | Protocol | Priority |
++=======================================================================+
+| 4  | Example Indexer |                |         | torrent  |          |
++----+-----------------+----------------+---------+----------+----------+
+---END---
+=== populated csv: exit 0
+id,name,implementation,enable,protocol,priority
+4,Example Indexer,,,torrent,
+---END---
+=== populated json: exit 0
+[
+  {
+    "added": "2026-07-15T19:20:30Z",
+    "appProfileId": 1,
+    "fields": [
+      {
+        "name": "apiKey",
+        "privacy": "apiKey",
+        "value": "test-key"
+      },
+      {
+        "name": "vipExpiration",
+        "privacy": "normal"
+      },
+      {
+        "name": "seedRatio",
+        "privacy": "normal",
+        "value": 1.5
+      }
+    ],
+    "id": 4,
+    "implementationName": "Newznab",
+    "name": "Example Indexer",
+    "privacy": "semiPrivate",
+    "protocol": "torrent"
+  }
+]
+---END---

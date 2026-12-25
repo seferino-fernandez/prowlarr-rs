@@ -1,0 +1,28 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++------------------------+-------------------+-------+--------+
+| Operation              | Indexer Proxy IDs | Count | Queued |
++=============================================================+
+| indexer_proxies_delete | 5                 | 1     | No     |
++------------------------+-------------------+-------+--------+
+---END---
+=== empty csv: exit 0
+operation,indexer_proxy_ids,count,queued
+indexer_proxies_delete,5,1,false
+---END---
+=== empty json: exit 0
+{
+  "operation": "indexer_proxies_delete",
+  "indexerProxyIds": [
+    5
+  ],
+  "count": 1,
+  "queued": false
+}
+---END---
+=== populated table: same as empty table
+=== populated csv: same as empty csv
+=== populated json: same as empty json

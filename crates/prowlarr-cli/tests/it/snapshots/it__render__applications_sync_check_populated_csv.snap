@@ -1,7 +1,0 @@
----
-source: crates/prowlarr-cli/tests/it/render.rs
-expression: "format!(\"{}{MARKER}\\n{}\", pinned(&out), err)"
----
-name,sync_level,test,tags,eligible_indexers
-Sonarr,fullSync,valid,"movies, 2",0
----END---

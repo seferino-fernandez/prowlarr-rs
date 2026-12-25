@@ -1,0 +1,44 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-------+
+| ID     | Label |
++================+
+| (none) |       |
++--------+-------+
+---END---
+=== empty csv: exit 0
+id,label
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++----+------------+
+| ID | Label      |
++=================+
+| 1  | movies     |
+|----+------------|
+| 2  | line break |
++----+------------+
+---END---
+=== populated csv: exit 0
+id,label
+1,movies
+2,"line
+break"
+---END---
+=== populated json: exit 0
+[
+  {
+    "id": 1,
+    "label": "movies"
+  },
+  {
+    "id": 2,
+    "label": "line\r\nbreak"
+  }
+]
+---END---

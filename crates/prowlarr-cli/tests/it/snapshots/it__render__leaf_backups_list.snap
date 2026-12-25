@@ -1,0 +1,40 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+------+------+------+------+
+| ID     | Name | Type | Size | Time |
++====================================+
+| (none) |      |      |      |      |
++--------+------+------+------+------+
+---END---
+=== empty csv: exit 0
+id,name,type,size,time
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++----+------------------------------------------------+-----------+---------+----------------------+
+| ID | Name                                           | Type      | Size    | Time                 |
++==================================================================================================+
+| 1  | prowlarr_backup_v2.0.0_2026.07.14_03.00.00.zip | scheduled | 1048576 | 2026-07-14T03:00:00Z |
++----+------------------------------------------------+-----------+---------+----------------------+
+---END---
+=== populated csv: exit 0
+id,name,type,size,time
+1,prowlarr_backup_v2.0.0_2026.07.14_03.00.00.zip,scheduled,1048576,2026-07-14T03:00:00Z
+---END---
+=== populated json: exit 0
+[
+  {
+    "id": 1,
+    "name": "prowlarr_backup_v2.0.0_2026.07.14_03.00.00.zip",
+    "path": "/backup/scheduled/prowlarr_backup.zip",
+    "size": 1048576,
+    "time": "2026-07-14T03:00:00Z",
+    "type": "scheduled"
+  }
+]
+---END---

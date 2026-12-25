@@ -1,0 +1,51 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++---------+--------+--------------+-----------+-------------+--------+
+| Version | Branch | Release Date | Installed | Installable | Latest |
++====================================================================+
+| (none)  |        |              |           |             |        |
++---------+--------+--------------+-----------+-------------+--------+
+---END---
+=== empty csv: exit 0
+version,branch,release_date,installed,installable,latest
+---END---
+=== empty json: exit 0
+[]
+---END---
+=== populated table: exit 0
++------------+--------+----------------------+-----------+-------------+--------+
+| Version    | Branch | Release Date         | Installed | Installable | Latest |
++===============================================================================+
+| 2.0.1.5101 | master | 2026-07-16T00:00:00Z | No        | Yes         | Yes    |
++------------+--------+----------------------+-----------+-------------+--------+
+---END---
+=== populated csv: exit 0
+version,branch,release_date,installed,installable,latest
+2.0.1.5101,master,2026-07-16T00:00:00Z,false,true,true
+---END---
+=== populated json: exit 0
+[
+  {
+    "branch": "master",
+    "changes": {
+      "fixed": [
+        "Indexer paging"
+      ],
+      "new": [
+        "Faster searches"
+      ]
+    },
+    "fileName": "Prowlarr.master.2.0.1.5101.linux-core-x64.tar.gz",
+    "hash": "abc123",
+    "installable": true,
+    "installed": false,
+    "latest": true,
+    "releaseDate": "2026-07-16T00:00:00Z",
+    "url": "https://prowlarr.servarr.com/v1/update/master/updatefile",
+    "version": "2.0.1.5101"
+  }
+]
+---END---

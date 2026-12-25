@@ -1,10 +1,10 @@
-//! Snapshots of every leaf command's output in table, CSV and JSON, once
-//! with Prowlarr answering every request with a populated body and once with
-//! the empty body of the same JSON type (`[]`, `{}`, or nothing).
+//! One snapshot per leaf command: its exit code and output in table, CSV and
+//! JSON, once with Prowlarr answering every request with a populated body and
+//! once with the empty body of the same JSON type (`[]`, `{}`, or nothing).
 //!
-//! Each snapshot is standard output, an end marker, then standard error. The
-//! marker keeps trailing newlines and spaces visible, which insta would
-//! otherwise trim.
+//! Each run is a heading, standard output, an end marker, then standard error.
+//! The marker keeps trailing newlines and spaces visible. A run that matches
+//! an earlier one names it instead of repeating it.
 
 #![expect(
     clippy::indexing_slicing,
@@ -14,12 +14,13 @@
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::Path;
+use std::process::ExitCode;
 
 use prowlarr_core::Method;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::common::{Prowlarr, fixture, spawn, unreachable_url};
+use crate::common::{Prowlarr, Run, fixture, spawn, unreachable_url};
 use crate::structure::leaves;
 
 const FORMATS: [&str; 3] = ["table", "csv", "json"];
@@ -101,13 +102,13 @@ impl Case {
         self
     }
 
-    fn name(&self, state: &str, format: &str) -> String {
-        format!("{}_{state}_{format}", self.leaf.replace([' ', '-'], "_"))
+    fn name(&self) -> String {
+        format!("leaf_{}", self.leaf.replace([' ', '-'], "_"))
     }
 
     /// Runs the leaf in `format` against a Prowlarr answering each reply with
     /// its populated or emptied body.
-    fn run(&self, format: &str, populated: bool) -> (String, String) {
+    fn run(&self, format: &str, populated: bool) -> Run {
         let server = Prowlarr::new();
         for reply in &self.replies {
             let body = if populated {
@@ -122,13 +123,12 @@ impl Case {
                 Body::Nothing => mock.empty(reply.status),
             });
         }
-        let run = server
+        server
             .command()
             .args(["--output", format])
             .args(self.args.iter().map(OsString::from))
             .write_stdin(self.stdin.clone())
-            .assert();
-        (run.out, run.err)
+            .assert()
     }
 }
 
@@ -177,23 +177,42 @@ fn has_bare_carriage_return(text: &str, csv: bool) -> bool {
     false
 }
 
+/// The number `code` exits with, which [`ExitCode`] does not give back.
+fn number(code: ExitCode) -> Option<u8> {
+    (0..=u8::MAX).find(|number| ExitCode::from(*number) == code)
+}
+
 #[test]
 fn every_leaf_renders_each_format_empty_and_populated() {
     let mut carriage_returns = Vec::new();
     for case in cases() {
+        let mut sections = Vec::new();
+        let mut seen: Vec<(String, String)> = Vec::new();
         for (state, populated) in [("empty", false), ("populated", true)] {
             for format in FORMATS {
-                let name = case.name(state, format);
-                let (out, err) = case.run(format, populated);
-                let out = without_clock(&out);
+                let label = format!("{state} {format}");
+                let run = case.run(format, populated);
+                let out = without_clock(&run.out);
                 if has_bare_carriage_return(&out, format == "csv")
-                    || has_bare_carriage_return(&err, false)
+                    || has_bare_carriage_return(&run.err, false)
                 {
-                    carriage_returns.push(name.clone());
+                    carriage_returns.push(format!("{} {label}", case.leaf));
                 }
-                insta::assert_snapshot!(name, format!("{}{MARKER}\n{}", pinned(&out), err));
+                let result = format!(
+                    "exit {}\n{}{MARKER}\n{}",
+                    number(run.code).map_or("unknown".to_owned(), |code| code.to_string()),
+                    pinned(&out),
+                    run.err
+                );
+                if let Some((earlier, _)) = seen.iter().find(|(_, other)| *other == result) {
+                    sections.push(format!("=== {label}: same as {earlier}\n"));
+                } else {
+                    sections.push(format!("=== {label}: {result}"));
+                    seen.push((label, result));
+                }
             }
         }
+        insta::assert_snapshot!(case.name(), sections.concat());
     }
     assert!(
         carriage_returns.is_empty(),
@@ -213,20 +232,19 @@ fn every_leaf_has_one_render_case() {
 }
 
 #[test]
-fn there_is_one_snapshot_per_leaf_format_and_state() {
+fn there_is_one_snapshot_per_leaf() {
     let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/it/snapshots");
     let snapshots = std::fs::read_dir(directory)
         .expect("the snapshot directory exists")
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.starts_with("it__render__"))
+        .filter(|name| name.starts_with("it__render__leaf_"))
         .filter(|name| {
             Path::new(name)
                 .extension()
                 .is_some_and(|extension| extension == "snap")
         })
-        .filter(|name| name.contains("_empty_") || name.contains("_populated_"))
         .count();
-    assert_eq!(snapshots, leaves().len() * FORMATS.len() * 2);
+    assert_eq!(snapshots, leaves().len());
 }
 
 #[test]

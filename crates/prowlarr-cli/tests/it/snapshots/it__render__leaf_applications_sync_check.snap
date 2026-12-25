@@ -1,0 +1,61 @@
+---
+source: crates/prowlarr-cli/tests/it/render.rs
+expression: sections.concat()
+---
+=== empty table: exit 0
++--------+-----------+------+------+------------------+
+| Name   | SyncLevel | Test | Tags | EligibleIndexers |
++=====================================================+
+| (none) |           |      |      |                  |
++--------+-----------+------+------+------------------+
+---END---
+=== empty csv: exit 0
+name,sync_level,test,tags,eligible_indexers
+---END---
+=== empty json: exit 0
+{
+  "applications": [],
+  "sync": null,
+  "unsyncedIndexers": []
+}
+---END---
+=== populated table: exit 0
++--------+-----------+-------+-----------+------------------+
+| Name   | SyncLevel | Test  | Tags      | EligibleIndexers |
++===========================================================+
+| Sonarr | fullSync  | valid | movies, 2 | 0                |
++--------+-----------+-------+-----------+------------------+
+---END---
+=== populated csv: exit 0
+name,sync_level,test,tags,eligible_indexers
+Sonarr,fullSync,valid,"movies, 2",0
+---END---
+=== populated json: exit 0
+{
+  "applications": [
+    {
+      "eligibleIndexers": [],
+      "id": 3,
+      "implementation": "Sonarr",
+      "name": "Sonarr",
+      "syncLevel": "fullSync",
+      "tags": [
+        {
+          "id": 1,
+          "label": "movies"
+        },
+        {
+          "id": 2,
+          "label": null
+        }
+      ],
+      "test": {
+        "isValid": true,
+        "validationFailures": []
+      }
+    }
+  ],
+  "sync": null,
+  "unsyncedIndexers": []
+}
+---END---
