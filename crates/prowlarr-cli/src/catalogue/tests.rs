@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use clap::error::ErrorKind;
 use clap::{Arg, Command, CommandFactory, FromArgMatches, Parser as _};
 use prowlarr_catalog::cli::{CliOperation, Outcome};
 use prowlarr_catalog::ops::{applications, commands, history, indexers, logs, releases};
@@ -311,22 +312,27 @@ fn every_curated_command_parses_into_its_own_invocation() {
     impl Visitor for Paths {
         fn cli<O: CliOperation>(&mut self) {
             let face = O::SPEC.cli.face().expect("CLI face");
-            let argv = match face.name {
-                "get" | "delete" => "7",
+            let argument = match (face.group, face.name) {
+                ("settings", "get") => "host",
+                ("log-files", "get") => "prowlarr.txt",
+                (_, "get" | "delete") => "7",
                 _ => "",
             };
-            self.0.push((face.group, face.name, argv));
+            self.0.push((face.group, face.name, argument));
         }
     }
     let mut paths = Paths(Vec::new());
     visit(&mut paths);
-    for (group, leaf, id) in paths.0 {
+    for (group, leaf, argument) in paths.0 {
         let mut argv = vec!["prowlarr", group, leaf];
-        if !id.is_empty() {
-            argv.push(id);
+        if !argument.is_empty() {
+            argv.push(argument);
         }
-        let Ok(cli) = Cli::try_parse_from(&argv) else {
-            continue; // Required arguments; covered by the per-family tests.
+        let cli = match Cli::try_parse_from(&argv) {
+            Ok(cli) => cli,
+            // Covered by the per-family tests.
+            Err(error) if error.kind() == ErrorKind::MissingRequiredArgument => continue,
+            Err(error) => panic!("{argv:?}: {error}"),
         };
         let crate::args::Command::Operation(invocation) = cli.command else {
             panic!("{argv:?} is a curated command");

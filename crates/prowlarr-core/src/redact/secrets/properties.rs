@@ -72,7 +72,11 @@ fn orders() -> Vec<Vec<SecretString>> {
 
 /// `text` as an error message: from a plain body and from a JSON body.
 fn outputs(text: &str, secrets: &[SecretString]) -> [String; 2] {
-    let secrets = &super::PreparedSecrets::new(secrets);
+    masked(text, &super::PreparedSecrets::new(secrets))
+}
+
+/// [`outputs`] with the matchers of the secrets already built.
+fn masked(text: &str, secrets: &super::PreparedSecrets) -> [String; 2] {
     let api = |body: &str| {
         let Error::Api(error) = Error::api_with_secrets(500, body, secrets) else {
             panic!("API error")
@@ -124,11 +128,14 @@ fn assert_no_secret(output: &str, secrets: &[SecretString]) {
 
 #[test]
 fn exhaustive_secret_orders_and_representations() {
-    let orders = orders();
+    let orders = orders()
+        .into_iter()
+        .map(|secrets| (super::PreparedSecrets::new(&secrets), secrets))
+        .collect::<Vec<_>>();
     for text in texts() {
         let mut expected = std::collections::BTreeMap::new();
-        for secrets in &orders {
-            let actual = outputs(&text, secrets);
+        for (prepared, secrets) in &orders {
+            let actual = masked(&text, prepared);
             let mut key = secrets
                 .iter()
                 .map(ExposeSecret::expose_secret)

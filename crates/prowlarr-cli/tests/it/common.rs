@@ -48,11 +48,12 @@ pub(crate) fn fixture(name: &str) -> serde_json::Value {
 
 /// A base URL on a local port nothing listens on, so every request fails to
 /// connect without leaving the machine.
+///
+/// Port 1 is privileged, so no other test can take it. A port that is bound
+/// but not listening would not do: macOS lets such a connection time out
+/// instead of refusing it.
 pub(crate) fn unreachable_url() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a local port binds");
-    let address = listener.local_addr().expect("a bound port has an address");
-    drop(listener);
-    format!("http://{address}")
+    "http://127.0.0.1:1".to_string()
 }
 
 /// A base URL on a local port that accepts one HTTP request and answers it

@@ -1075,12 +1075,7 @@ async fn provider_saves_without_secret_echo_preserve_response() {
             &[("forceSave", "false")],
             Some(&to_json(&candidate)),
         );
-        let plain: DownloadClient = serde_json::from_value(response).unwrap();
-        assert_eq!(saved, plain);
-        assert_eq!(
-            serde_json::to_string(&saved).unwrap(),
-            serde_json::to_string(&plain).unwrap()
-        );
+        assert_eq!(to_json(&saved), response);
     }
 }
 

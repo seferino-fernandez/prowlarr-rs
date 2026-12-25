@@ -35,7 +35,7 @@ fn file_path(file: &tempfile::NamedTempFile) -> &str {
 }
 
 #[test]
-fn app_profiles_list_get_and_schema_use_exact_routes_and_all_output_formats() {
+fn app_profiles_list_get_and_schema_use_exact_routes_and_print_json() {
     let server = Prowlarr::new();
     server
         .on(Method::GET, "/api/v1/appprofile")

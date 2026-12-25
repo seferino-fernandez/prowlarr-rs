@@ -388,17 +388,19 @@ fn rows() -> Vec<Row> {
         // A command body is built from an allow-listed command with no
         // sensitive-named field, so its only request secret is the API key.
         secret: API_KEY,
-        // A command record keeps no unknown fields.
-        success: Success::ErrorOnly,
+        success: Success::AsSent {
+            modelled: json!({"id": 1, "message": format!("echo {API_KEY}")}),
+            list: false,
+        },
         call: |client, _| {
             Box::pin(async move {
                 let command = client.commands().run(AllowedCommand::CheckHealth).await?;
-                Ok(encode(&command.id))
+                Ok(encode(&command))
             })
         },
     });
     // A release has no sensitive-named field, so a grab's only request secret
-    // is the API key; a release keeps no unknown fields.
+    // is the API key.
     rows.push(Row {
         name: "search grab",
         method: Method::POST,
@@ -406,7 +408,10 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/search",
         body: json!({"guid": "row-guid", "indexerId": 1, "title": "Row Release"}),
         secret: API_KEY,
-        success: Success::ErrorOnly,
+        success: Success::AsSent {
+            modelled: json!({"title": format!("echo {API_KEY}")}),
+            list: false,
+        },
         call: |client, body| {
             Box::pin(async move {
                 let release: Release = serde_json::from_value(body).unwrap();
@@ -422,12 +427,15 @@ fn rows() -> Vec<Row> {
         route: "/api/v1/search/bulk",
         body: json!([{"guid": "row-guid", "indexerId": 1, "title": "Row Release"}]),
         secret: API_KEY,
-        success: Success::ErrorOnly,
+        success: Success::AsSent {
+            modelled: json!({"title": format!("echo {API_KEY}")}),
+            list: true,
+        },
         call: |client, body| {
             Box::pin(async move {
                 let releases: Vec<Release> = serde_json::from_value(body).unwrap();
                 let grabbed = client.search().grab_bulk(&releases).await?;
-                Ok(encode(&grabbed))
+                Ok(encode(first(&grabbed)))
             })
         },
     });
