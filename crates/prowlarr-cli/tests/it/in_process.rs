@@ -105,6 +105,20 @@ fn man_pages_are_written_to_the_directory_without_config() {
 }
 
 #[test]
+fn a_man_page_directory_that_cannot_be_made_is_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    let pages = file.join("man");
+
+    let run = run(&["man", pages.to_str().unwrap()], &missing_config(&dir), "");
+
+    assert_eq!(run.code, ExitCode::FAILURE);
+    let expected = format!("prowlarr: writing man pages to '{}': ", pages.display());
+    assert!(run.err.starts_with(&expected), "{}", run.err);
+}
+
+#[test]
 fn help_exits_0_and_is_written_to_out() {
     let run = run(&["--help"], &MapEnv::new(), "");
 

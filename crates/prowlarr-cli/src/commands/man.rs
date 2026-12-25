@@ -11,7 +11,12 @@ use clap::Command;
 ///
 /// Needs no config or API client, so this can run before any client is built.
 pub(crate) fn run(cmd: Command, out_dir: &Path) -> Result<(), CliError> {
-    fs::create_dir_all(out_dir)?;
-    clap_mangen::generate_to(cmd, out_dir)?;
-    Ok(())
+    fs::create_dir_all(out_dir)
+        .and_then(|()| clap_mangen::generate_to(cmd, out_dir))
+        .map_err(|error| {
+            CliError::Runtime(format!(
+                "writing man pages to '{}': {error}",
+                out_dir.display()
+            ))
+        })
 }
