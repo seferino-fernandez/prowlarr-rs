@@ -19,9 +19,11 @@ use crate::base_url::BaseUrl;
 use crate::client::{DEFAULT_TIMEOUT, DEFAULT_TRANSFER_TIMEOUT};
 use crate::env::{Env, SystemEnv, env_non_empty, invalid};
 use crate::error::{ConfigError, Error};
+use crate::redact::redact_text;
 use crate::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IntoDeserializer};
+use std::fmt;
 use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -114,12 +116,23 @@ impl Default for Config {
 /// );
 /// # Ok::<(), prowlarr_core::Error>(())
 /// ```
-#[derive(Debug, Default, Clone)]
+#[derive(Default, Clone)]
 pub struct ConfigOverrides {
     /// Overrides the Prowlarr API base URL.
     pub base_url: Option<String>,
     /// Overrides the API key sent in the `X-Api-Key` header.
     pub api_key: Option<SecretString>,
+}
+
+/// Masks the user information that a base URL not checked yet can carry.
+impl fmt::Debug for ConfigOverrides {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ConfigOverrides")
+            .field("base_url", &self.base_url.as_deref().map(redact_text))
+            .field("api_key", &self.api_key)
+            .finish()
+    }
 }
 
 /// On-disk TOML shape. All fields optional; missing fields use defaults.
@@ -696,6 +709,19 @@ mod tests {
 
     const TOML_BOTH_KEY_SOURCES: &str =
         "api_key = \"from-toml\"\napi_key_file = \"/nonexistent/api-key\"\n";
+
+    #[test]
+    fn overrides_debug_hides_the_password_and_the_key() {
+        let debug = format!(
+            "{:?}",
+            overrides(
+                Some("http://bob:sentinel-pass@h:9696"),
+                Some("sentinel-key")
+            )
+        );
+        assert!(debug.contains("http://bob:********@h:9696"), "{debug}");
+        assert!(!debug.contains("sentinel"), "{debug}");
+    }
 
     #[test]
     fn api_key_override_never_opens_the_env_secret_file() {
