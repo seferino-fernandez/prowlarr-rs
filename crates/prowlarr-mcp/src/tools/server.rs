@@ -760,6 +760,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_malformed_body_fails_before_any_confirmation() {
+        let server = InMemory::new();
+        let tools = tools_for(&server);
+        let bulk_delete = || {
+            request(
+                "prowlarr_bulk_delete_providers",
+                json!({"kind": "indexer", "body": {"ids": "all"}}),
+            )
+        };
+        // No responder: the connection panics when it is asked to confirm.
+        let mut legacy = McpConnection::open_legacy(
+            &tools,
+            LEGACY_ELICITATION_PROTOCOL,
+            json!({ "elicitation": {} }),
+            None,
+        )
+        .await;
+
+        for result in [
+            legacy.call(bulk_delete()).await,
+            call_as(&tools, Client::Eliciting, bulk_delete()).await,
+        ] {
+            let result = complete(result);
+            assert!(error_text(&result).contains("ids"), "{result:?}");
+        }
+        assert_sent(&server, &[]);
+    }
+
+    #[tokio::test]
     async fn legacy_2025_06_18_invalid_arguments_fail_before_elicitation() {
         let server = deletable_indexer();
         let tools = tools_for(&server);

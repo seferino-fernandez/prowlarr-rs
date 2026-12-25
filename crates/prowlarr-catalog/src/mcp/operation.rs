@@ -29,18 +29,18 @@ pub trait McpOperation: Operation {
     /// Shapes the shared output into the tool result.
     fn result(output: Self::Output, shape: Self::Shape) -> Self::Result;
 
-    /// Runs the tool and serializes its shaped result to JSON.
+    /// Runs the tool on what [`McpOperation::params`] returned and serializes
+    /// its shaped result to JSON.
     ///
     /// # Errors
     ///
-    /// Returns the [`Failure`] of [`McpOperation::params`], of the call, or of
-    /// serializing the result.
+    /// Returns the [`Failure`] of the call or of serializing the result.
     fn handle_tool(
         client: &ProwlarrClient,
-        args: Self::Args,
+        params: Self::Params,
+        shape: Self::Shape,
     ) -> impl Future<Output = Result<Value, Failure>> + Send {
         async move {
-            let (params, shape) = Self::params(args)?;
             let output = Self::call(client, params).await?;
             Ok(serde_json::to_value(Self::result(output, shape))?)
         }
