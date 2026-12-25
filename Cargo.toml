@@ -79,19 +79,8 @@ sha2 = "0.11.3"
 stats_alloc = "0.1.10"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
-tokio = {
-  version = "1.55.0",
-  features = [
-    "fs",
-    "io-util",
-    "macros",
-    "net",
-    "rt-multi-thread",
-    "signal",
-    "sync",
-    "time",
-  ]
-}
+# Each crate names the features it uses, so the library asks its users for few.
+tokio = "1.55.0"
 toml = "1.2.3"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }

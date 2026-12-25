@@ -44,7 +44,7 @@ serde.workspace = true
 serde_json.workspace = true
 serde_path_to_error.workspace = true
 sha2.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
@@ -58,7 +58,7 @@ prowlarr-catalog = { workspace = true, features = ["cli", "mcp"] }
 prowlarr-core = { workspace = true, features = ["test-util"] }
 stats_alloc.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["test-util"] }
+tokio = { workspace = true, features = ["io-util", "test-util", "time"] }
 
 [lints]
 workspace = true
