@@ -87,7 +87,10 @@ impl PreparedSecrets {
             .iter()
             .map(std::borrow::Borrow::borrow)
             .map(ExposeSecret::expose_secret)
-            .filter(|raw| !raw.is_empty())
+            // Prowlarr sends its own placeholder for a stored secret, and a
+            // resource saved back carries it. It hides nothing, and it would
+            // count as a secret that survived every mask.
+            .filter(|raw| !MASKED_VALUE.contains(raw))
             .collect::<Vec<_>>();
         raw.sort_unstable();
         raw.dedup();
@@ -295,6 +298,16 @@ mod tests {
             .mask(text, false)
             .into_owned();
         assert_eq!((forward.as_str(), backward.as_str()), (expected, expected));
+    }
+
+    #[test]
+    fn a_submitted_placeholder_leaves_the_message_readable() {
+        assert_scrubbed_in_both_orders(
+            "API key hunter2 was refused by Radarr",
+            &["********", "hunter2"],
+            "API key ******** was refused by Radarr",
+        );
+        assert_scrubbed_in_both_orders("5 * 3", &["*", ""], "5 * 3");
     }
 
     #[test]
