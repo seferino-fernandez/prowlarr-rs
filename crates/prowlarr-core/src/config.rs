@@ -19,7 +19,7 @@ use crate::base_url::BaseUrl;
 use crate::client::{DEFAULT_TIMEOUT, DEFAULT_TRANSFER_TIMEOUT};
 use crate::env::{Env, SystemEnv, env_non_empty, invalid};
 use crate::error::{ConfigError, Error};
-use crate::redact::redact_text;
+use crate::redact::MASKED_VALUE;
 use crate::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IntoDeserializer};
@@ -124,12 +124,16 @@ pub struct ConfigOverrides {
     pub api_key: Option<SecretString>,
 }
 
-/// Masks the user information that a base URL not checked yet can carry.
+/// Shows a usable base URL as it is parsed, without its query, and masks any
+/// other: either can hold a password.
 impl fmt::Debug for ConfigOverrides {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let base_url = self.base_url.as_deref().map(|raw| {
+            BaseUrl::parse(raw).map_or_else(|_| MASKED_VALUE.to_string(), |url| url.to_string())
+        });
         formatter
             .debug_struct("ConfigOverrides")
-            .field("base_url", &self.base_url.as_deref().map(redact_text))
+            .field("base_url", &base_url)
             .field("api_key", &self.api_key)
             .finish()
     }
@@ -712,15 +716,19 @@ mod tests {
 
     #[test]
     fn overrides_debug_hides_the_password_and_the_key() {
-        let debug = format!(
-            "{:?}",
-            overrides(
-                Some("http://bob:sentinel-pass@h:9696"),
-                Some("sentinel-key")
-            )
-        );
-        assert!(debug.contains("http://bob:********@h:9696"), "{debug}");
-        assert!(!debug.contains("sentinel"), "{debug}");
+        for base_url in [
+            "http://bob:sentinel-pass@h:9696",
+            "ftp://bob:sentinel-pass@h",
+            "bob:sentinel-pass@h:9696",
+            "//bob:sentinel-pass@h",
+            "http://bob:sentinel/pass@h",
+            "http://h:9696/?apikey=sentinel",
+        ] {
+            let debug = format!("{:?}", overrides(Some(base_url), Some("sentinel-key")));
+            assert!(!debug.contains("sentinel"), "{debug}");
+        }
+        let debug = format!("{:?}", overrides(Some("http://h:9696/prowlarr"), None));
+        assert!(debug.contains("http://h:9696/prowlarr"), "{debug}");
     }
 
     #[test]
