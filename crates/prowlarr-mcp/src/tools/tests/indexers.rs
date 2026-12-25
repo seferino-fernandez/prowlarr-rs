@@ -124,13 +124,14 @@ mod read_tests {
     }
 
     #[tokio::test]
-    async fn stats_rejects_nonpositive_ids_and_reversed_dates_before_io() {
+    async fn stats_rejects_unusable_filters_before_io() {
         let server = Upstream::new();
         let tools = tools_for(&server);
 
         for arguments in [
             json!({ "indexers": [0] }),
             json!({ "tags": [-1] }),
+            json!({ "protocols": ["magnet"] }),
             json!({
                 "start": "2026-07-18T00:00:00Z",
                 "end": "2026-07-17T00:00:00Z"

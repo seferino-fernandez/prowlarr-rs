@@ -278,6 +278,25 @@ mod mcp_args {
     use crate::Failure;
     use crate::mcp::McpOperation;
 
+    /// Download protocol of an indexer. Closed, because Prowlarr answers a
+    /// protocol it does not know with empty statistics instead of an error.
+    #[derive(Clone, Copy, Debug, Deserialize, JsonSchema)]
+    #[serde(rename_all = "snake_case")]
+    #[schemars(inline)]
+    enum ProtocolParam {
+        Torrent,
+        Usenet,
+    }
+
+    impl From<ProtocolParam> for DownloadProtocol {
+        fn from(protocol: ProtocolParam) -> Self {
+            match protocol {
+                ProtocolParam::Torrent => Self::Torrent,
+                ProtocolParam::Usenet => Self::Usenet,
+            }
+        }
+    }
+
     #[derive(Debug, Deserialize, JsonSchema)]
     #[serde(deny_unknown_fields)]
     pub struct IndexerStatsParams {
@@ -293,9 +312,9 @@ mod mcp_args {
         #[serde(default)]
         #[schemars(transform = crate::mcp::id_list_schema)]
         indexers: Vec<IndexerId>,
-        /// Ordered Prowlarr download protocols.
+        /// Ordered download protocols.
         #[serde(default)]
-        protocols: Vec<DownloadProtocol>,
+        protocols: Vec<ProtocolParam>,
         /// Ordered positive persisted tag identifiers.
         #[serde(default)]
         #[schemars(transform = crate::mcp::id_list_schema)]
@@ -325,7 +344,7 @@ mod mcp_args {
                 query = query.indexer(id);
             }
             for protocol in params.protocols {
-                query = query.protocol(protocol);
+                query = query.protocol(protocol.into());
             }
             for id in params.tags {
                 query = query.tag(id);
