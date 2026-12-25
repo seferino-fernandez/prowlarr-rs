@@ -927,6 +927,20 @@ fn model_ids_read_zero_as_none() {
         serde_json::from_value::<ApplicationBulk>(json!({"ids": [id]})).unwrap_err();
         serde_json::from_value::<DownloadClientBulk>(json!({"ids": [id]})).unwrap_err();
     }
+    // Prowlarr would accept each of these and change nothing.
+    let refused = [
+        serde_json::from_value::<IndexerBulk>(json!({"ids": [4], "enabled": false})).unwrap_err(),
+        serde_json::from_value::<ApplicationBulk>(json!({"ids": [4], "enabled": 1})).unwrap_err(),
+        serde_json::from_value::<DownloadClientBulk>(json!({"ids": [4], "enabled": 1}))
+            .unwrap_err(),
+    ];
+    for error in refused {
+        assert!(
+            error.to_string().starts_with("unknown field `enabled`"),
+            "{error}"
+        );
+    }
+    serde_json::from_value::<IndexerBulk>(json!({"ids": [4], "appProfileId": 0})).unwrap_err();
     serde_json::from_value::<IndexerBulk>(json!({})).unwrap_err();
     serde_json::from_value::<IndexerBulk>(json!({"ids": null})).unwrap_err();
 }

@@ -615,7 +615,7 @@ fn bulk_cases(group: &str, route: &str, item: &Value) -> Vec<Case> {
                 Body::Json(json!([item, second])),
             )],
         )
-        .stdin(&json!({"ids": [item["id"], second["id"]], "enable": false})),
+        .stdin(&json!({"ids": [item["id"], second["id"]], "tags": [2], "applyTags": "add"})),
         case(
             format!("{group} bulk-delete"),
             &[],
