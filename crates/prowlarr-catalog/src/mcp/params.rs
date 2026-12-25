@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use crate::Failure;
+use crate::decode::describe;
 
 /// What a timestamp argument must be, named in every rejection.
 const TIMESTAMP: &str = "an RFC 3339 timestamp";
@@ -91,13 +92,15 @@ pub struct VerboseParams {
 ///
 /// # Errors
 ///
-/// Returns [`Failure::Input`] naming `parameter` and `model` when the body
-/// does not decode.
+/// Returns [`Failure::Input`] naming `parameter`, `model` and what is wrong
+/// where when the body does not decode.
 pub fn decode_body<T: DeserializeOwned>(
     value: serde_json::Value,
     parameter: &str,
     model: &str,
 ) -> Result<T, Failure> {
-    serde_json::from_value(value)
-        .map_err(|_error| Failure::Input(format!("invalid {parameter}: expected {model}")))
+    serde_path_to_error::deserialize(value).map_err(|error| {
+        let reason = describe(&error, |_custom| "invalid value".to_string());
+        Failure::Input(format!("invalid {parameter}: expected {model}: {reason}"))
+    })
 }
