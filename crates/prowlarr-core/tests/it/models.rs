@@ -11,24 +11,25 @@ use jiff::Timestamp;
 use jiff::tz::Offset;
 use prowlarr_core::Method;
 use prowlarr_core::models::{
-    ActionResult, ApiInfo, AppProfile, AppProfileId, Application, ApplicationBulk, ApplicationId,
+    ApiInfo, AppProfile, AppProfileId, Application, ApplicationBulk, ApplicationId,
     ApplicationSyncLevel, ApplyTags, AuthenticationRequiredType, AuthenticationType, Backup,
     BackupId, BackupType, BookSearchParam, CategoryId, CertificateValidationType, Command,
     CommandId, CommandName, CommandPriority, CommandStatus, CommandTrigger, CustomFilter,
     CustomFilterId, DatabaseType, DevelopmentConfig, DevelopmentConfigId, DownloadClient,
     DownloadClientBulk, DownloadClientCategory, DownloadClientConfig, DownloadClientConfigId,
     DownloadClientId, DownloadProtocol, FileSystemEntityType, FileSystemEntry, FileSystemResult,
-    FileSystemType, Health, HealthCheckResult, HealthId, History, HistoryEventType, HistoryId,
-    HistoryPage, HostConfig, HostConfigId, HostStatistics, Indexer, IndexerBulk, IndexerCapability,
-    IndexerCategory, IndexerId, IndexerPrivacy, IndexerProxy, IndexerProxyId, IndexerStatistics,
-    IndexerStats, IndexerStatsId, IndexerStatus, IndexerStatusId, Localization, LocalizationOption,
-    Log, LogFile, LogFileId, LogId, LogPage, MovieSearchParam, MusicSearchParam, Notification,
-    NotificationId, Ping, PrivacyLevel, ProviderActionResult, ProviderField, ProviderMessage,
-    ProviderMessageType, ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
-    ProxyType, Reference, Release, ReleaseId, RestartResult, RestoreResult, RuntimeMode,
-    SearchParam, SearchType, SelectOption, ShutdownResult, SortDirection, SystemStatus, Tag,
-    TagDetails, TagId, Task, TaskId, TvSearchParam, UiConfig, UiConfigId, Update, UpdateChanges,
-    UpdateId, UpdateMechanism, UserAgentStatistics,
+    FileSystemType, Health, HealthCheckResult, HealthId, History, HistoryEventFilter,
+    HistoryEventType, HistoryId, HistoryPage, HostConfig, HostConfigId, HostStatistics, Indexer,
+    IndexerBulk, IndexerCapability, IndexerCategory, IndexerId, IndexerPrivacy, IndexerProxy,
+    IndexerProxyId, IndexerStatistics, IndexerStats, IndexerStatsId, IndexerStatus,
+    IndexerStatusId, Localization, LocalizationOption, Log, LogFile, LogFileId, LogId, LogPage,
+    MovieSearchParam, MusicSearchParam, Notification, NotificationId, Ping, PrivacyLevel,
+    ProviderActionResult, ProviderField, ProviderMessage, ProviderMessageType,
+    ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure, ProxyType, Reference,
+    Release, ReleaseId, RestartResult, RestoreResult, RuntimeMode, SearchParam, SearchType,
+    SelectOption, ShutdownResult, SortDirection, SystemStatus, Tag, TagDetails, TagId, Task,
+    TaskId, TvSearchParam, UiConfig, UiConfigId, Update, UpdateChanges, UpdateId, UpdateMechanism,
+    UserAgentStatistics,
 };
 use prowlarr_core::testing::InMemory;
 use prowlarr_core::{Error, ExposeSecret, LogLevel, SecretString};
@@ -85,7 +86,6 @@ fn all_70_owned_schema_names_are_public() {
     assert_model_contract::<HistoryPage>();
     assert_model_contract::<HostConfig>();
     assert_model_contract::<HostStatistics>();
-    assert_model_contract::<ActionResult>();
     assert_model_contract::<IndexerBulk>();
     assert_model_contract::<IndexerCapability>();
     assert_model_contract::<IndexerCategory>();
@@ -169,13 +169,6 @@ fn representative_fixtures_preserve_wire_fields_and_utc_timestamps() {
         serde_json::to_value(statistics).unwrap(),
         fixture("indexer_stats")
     );
-}
-
-#[test]
-fn action_result_is_the_closed_empty_object_from_the_snapshot() {
-    let result: ActionResult = serde_json::from_value(json!({})).unwrap();
-    assert_eq!(serde_json::to_value(result).unwrap(), json!({}));
-    serde_json::from_value::<ActionResult>(json!({"unexpected": true})).unwrap_err();
 }
 
 #[test]
@@ -434,17 +427,13 @@ fn closed_request_enums_still_reject_unrecognized_values() {
 }
 
 #[test]
-fn history_event_types_expose_pinned_numeric_codes() {
-    assert_eq!(HistoryEventType::Unknown.code(), Some(0));
-    assert_eq!(HistoryEventType::ReleaseGrabbed.code(), Some(1));
-    assert_eq!(HistoryEventType::IndexerQuery.code(), Some(2));
-    assert_eq!(HistoryEventType::IndexerRss.code(), Some(3));
-    assert_eq!(HistoryEventType::IndexerAuth.code(), Some(4));
-    assert_eq!(HistoryEventType::IndexerInfo.code(), Some(5));
-    assert_eq!(
-        HistoryEventType::Other("indexerPurge".to_string()).code(),
-        None
-    );
+fn history_event_filters_expose_pinned_numeric_codes() {
+    assert_eq!(HistoryEventFilter::Unknown.code(), 0);
+    assert_eq!(HistoryEventFilter::ReleaseGrabbed.code(), 1);
+    assert_eq!(HistoryEventFilter::IndexerQuery.code(), 2);
+    assert_eq!(HistoryEventFilter::IndexerRss.code(), 3);
+    assert_eq!(HistoryEventFilter::IndexerAuth.code(), 4);
+    assert_eq!(HistoryEventFilter::IndexerInfo.code(), 5);
 }
 
 fn assert_id<T>(id: T, get: fn(T) -> i32, raw: i32)

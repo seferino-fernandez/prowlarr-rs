@@ -24,25 +24,6 @@ super::wire_enum::wire_enum! {
     }
 }
 
-impl HistoryEventType {
-    /// Returns the numeric value accepted by the paged history endpoint.
-    ///
-    /// Returns `None` for [`HistoryEventType::Other`], whose numeric value is
-    /// not known to this client.
-    #[must_use]
-    pub const fn code(&self) -> Option<i32> {
-        match self {
-            Self::Unknown => Some(0),
-            Self::ReleaseGrabbed => Some(1),
-            Self::IndexerQuery => Some(2),
-            Self::IndexerRss => Some(3),
-            Self::IndexerAuth => Some(4),
-            Self::IndexerInfo => Some(5),
-            Self::Other(_) => None,
-        }
-    }
-}
-
 super::wire_enum::wire_enum! {
     request
     #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -100,7 +81,7 @@ mod tests {
     use super::{HistoryEventFilter, HistoryEventType};
 
     #[test]
-    fn filters_match_the_response_spelling_and_code() {
+    fn filters_match_the_response_spelling() {
         for filter in [
             HistoryEventFilter::Unknown,
             HistoryEventFilter::ReleaseGrabbed,
@@ -111,7 +92,6 @@ mod tests {
         ] {
             let event_type = HistoryEventType::from(filter);
             assert_eq!(filter.as_str(), event_type.as_str());
-            assert_eq!(Some(filter.code()), event_type.code());
             assert_eq!(
                 filter.as_str().parse::<HistoryEventFilter>().ok(),
                 Some(filter)
