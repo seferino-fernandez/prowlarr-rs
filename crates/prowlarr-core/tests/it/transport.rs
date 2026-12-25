@@ -380,26 +380,30 @@ async fn failed_provider_tests_are_read_past_the_error_cap() {
 /// Prowlarr answers a test it cannot run with an HTTP 400 error object, which
 /// is an error and not a test result.
 #[tokio::test]
-async fn an_http_400_error_object_from_a_provider_test_is_an_api_error() {
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .respond_with(
-            ResponseTemplate::new(400)
-                .set_body_json(serde_json::json!({"message": "Invalid provider"})),
-        )
-        .mount(&server)
-        .await;
-    let client = client_for_server(&server.uri()).unwrap();
-    let clients = client.download_clients();
-
-    for error in [
-        clients
-            .test(&DownloadClient::default(), ForceTest::No)
-            .await
-            .unwrap_err(),
-        clients.test_all().await.unwrap_err(),
+async fn an_http_400_without_test_results_is_an_api_error() {
+    for (body, message) in [
+        (r#"{"message": "Invalid provider"}"#, "Invalid provider"),
+        ("<h1>Bad Request</h1>", "<h1>Bad Request</h1>"),
+        ("null", "null"),
+        ("", "upstream returned an empty error response"),
     ] {
-        assert_eq!(error.to_string(), "API error (400): Invalid provider");
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(400).set_body_string(body))
+            .mount(&server)
+            .await;
+        let client = client_for_server(&server.uri()).unwrap();
+        let clients = client.download_clients();
+
+        for error in [
+            clients
+                .test(&DownloadClient::default(), ForceTest::No)
+                .await
+                .unwrap_err(),
+            clients.test_all().await.unwrap_err(),
+        ] {
+            assert_eq!(error.to_string(), format!("API error (400): {message}"));
+        }
     }
 }
 
@@ -583,23 +587,21 @@ async fn malformed_json_includes_the_route_context() {
 #[tokio::test]
 async fn provider_test_deserialization_error_omits_body_values() {
     let sentinel = "sentinel-provider-secret";
-    for body in [serde_json::json!(sentinel), serde_json::json!([sentinel])] {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/api/v1/downloadclient/test"))
-            .respond_with(ResponseTemplate::new(400).set_body_json(body))
-            .mount(&server)
-            .await;
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/downloadclient/test"))
+        .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!([sentinel])))
+        .mount(&server)
+        .await;
 
-        let client = client_for_server(&server.uri()).unwrap();
-        let error = client
-            .download_clients()
-            .test(&DownloadClient::default(), ForceTest::No)
-            .await
-            .unwrap_err();
+    let client = client_for_server(&server.uri()).unwrap();
+    let error = client
+        .download_clients()
+        .test(&DownloadClient::default(), ForceTest::No)
+        .await
+        .unwrap_err();
 
-        assert_deserialization_omits(&error, sentinel, "/api/v1/downloadclient/test");
-    }
+    assert_deserialization_omits(&error, sentinel, "/api/v1/downloadclient/test");
 }
 
 #[tokio::test]
@@ -633,27 +635,29 @@ async fn json_decode_error_scrubs_configured_api_key() {
     let client = client_for_key(&server.uri(), "sequence");
     let error = client.tags().list().await.unwrap_err();
 
-    assert_api_key_scrubbed(&error, "/api/v1/tag");
+    assert_api_key_scrubbed(&error, "sequence", "/api/v1/tag");
 }
 
-/// The key deliberately equals "sequence", text the redaction keeps, so only the secret scrub removes it.
+/// The key deliberately equals "string", text the redaction keeps, so only the secret scrub removes it.
 #[tokio::test]
 async fn provider_test_decode_error_scrubs_configured_api_key() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/api/v1/downloadclient/test"))
-        .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!("not-a-list")))
+        .respond_with(
+            ResponseTemplate::new(400).set_body_json(serde_json::json!([{"propertyName": 5}])),
+        )
         .mount(&server)
         .await;
 
-    let client = client_for_key(&server.uri(), "sequence");
+    let client = client_for_key(&server.uri(), "string");
     let error = client
         .download_clients()
         .test(&DownloadClient::default(), ForceTest::No)
         .await
         .unwrap_err();
 
-    assert_api_key_scrubbed(&error, "/api/v1/downloadclient/test");
+    assert_api_key_scrubbed(&error, "string", "/api/v1/downloadclient/test");
 }
 
 /// Joins the `Display` of `error` and every error in its source chain.
@@ -668,19 +672,19 @@ fn chain_text(error: &Error) -> String {
     text
 }
 
-fn assert_api_key_scrubbed(error: &Error, route: &str) {
+fn assert_api_key_scrubbed(error: &Error, key: &str, route: &str) {
     assert!(matches!(
         error,
         Error::Deserialization { endpoint, .. } if *endpoint == route
     ));
     let display = chain_text(error);
     assert!(display.contains("********"), "{display}");
-    assert!(!display.contains("sequence"), "{display}");
-    assert!(!format!("{error:?}").contains("sequence"), "{error:?}");
+    assert!(!display.contains(key), "{display}");
+    assert!(!format!("{error:?}").contains(key), "{error:?}");
     let mut source = std::error::Error::source(error);
     while let Some(cause) = source {
-        assert!(!cause.to_string().contains("sequence"), "{cause}");
-        assert!(!format!("{cause:?}").contains("sequence"), "{cause:?}");
+        assert!(!cause.to_string().contains(key), "{cause}");
+        assert!(!format!("{cause:?}").contains(key), "{cause:?}");
         source = cause.source();
     }
 }

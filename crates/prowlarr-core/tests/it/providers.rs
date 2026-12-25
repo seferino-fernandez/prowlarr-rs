@@ -508,7 +508,12 @@ fn assert_one_request_to(server: &InMemory, method: &Method, path: &str) {
 async fn exercise_test_errors<R: ProviderResource>(routes: Routes) {
     let candidate = resource::<R>(None);
 
-    let malformed_server = answering(Method::POST, routes.test, 400, "not json".to_owned());
+    let malformed_server = answering(
+        Method::POST,
+        routes.test,
+        400,
+        r#"["not a failure"]"#.to_owned(),
+    );
     let malformed = expect_err(
         client_for(&malformed_server)
             .providers::<R>()
