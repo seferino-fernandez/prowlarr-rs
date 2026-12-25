@@ -172,8 +172,10 @@ impl Config {
 
     /// Loads configuration using an explicit environment-variable source.
     ///
-    /// This has the same precedence and missing-file behavior as [`Self::load`],
-    /// but is deterministic when used with [`crate::env::MapEnv`].
+    /// This has the same precedence and missing-file behavior as [`Self::load`].
+    /// Without a `path` or `PROWLARR_CONFIG` in `env` it still reads the
+    /// platform default file, so name a file for a load that does not depend
+    /// on the machine it runs on.
     ///
     /// # Examples
     ///
@@ -646,21 +648,29 @@ mod tests {
         Config::load_with_env(Some(file.path()), overrides, env)
     }
 
+    /// Loads `overrides` and `env` alone, so the configuration file of
+    /// whoever runs the tests is never read.
+    fn load_without_file(overrides: &ConfigOverrides, env: &MapEnv) -> Result<Config> {
+        Config::load_from::<NoExtension>(None, overrides, env, |path| {
+            Err(std::io::Error::other(format!("read {}", path.display())))
+        })
+        .map(|(config, _)| config)
+    }
+
     const TOML_BOTH_KEY_SOURCES: &str =
         "api_key = \"from-toml\"\napi_key_file = \"/nonexistent/api-key\"\n";
 
     #[test]
     fn api_key_override_never_opens_the_env_secret_file() {
         let env = MapEnv::new().with("PROWLARR_API_KEY_FILE", "/nonexistent/api-key");
-        let config = Config::load_with_env(None, &overrides(None, Some("cli-key")), &env).unwrap();
+        let config = load_without_file(&overrides(None, Some("cli-key")), &env).unwrap();
         assert_eq!(key(&config), Some("cli-key"));
     }
 
     #[test]
     fn base_url_override_never_parses_the_env_value() {
         let env = MapEnv::new().with(ENV_BASE_URL, "not a url");
-        let config = Config::load_with_env(
-            None,
+        let config = load_without_file(
             &overrides(Some("https://cli.example.test/root"), None),
             &env,
         )
@@ -675,8 +685,7 @@ mod tests {
             ("ftp://cli.example.test", "BaseUrlNotHttp"),
             ("http://user:pass@cli.example.test", "BaseUrlHasUserInfo"),
         ] {
-            let err = Config::load_with_env(None, &overrides(Some(url), None), &MapEnv::new())
-                .unwrap_err();
+            let err = load_without_file(&overrides(Some(url), None), &MapEnv::new()).unwrap_err();
             assert!(
                 format!("{err:?}").contains(expected),
                 "{url}: unexpected error {err:?}"
@@ -714,7 +723,7 @@ mod tests {
         let env = MapEnv::new()
             .with("PROWLARR_API_KEY", "from-env")
             .with("PROWLARR_API_KEY_FILE", "/nonexistent/api-key");
-        let config = Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap();
+        let config = load_without_file(&ConfigOverrides::default(), &env).unwrap();
         assert_eq!(key(&config), Some("from-env"));
     }
 
@@ -745,7 +754,7 @@ mod tests {
     #[test]
     fn whitespace_only_api_key_override_is_empty_api_key() {
         let env = MapEnv::new().with("PROWLARR_API_KEY", "from-env");
-        let err = Config::load_with_env(None, &overrides(None, Some(" \t ")), &env).unwrap_err();
+        let err = load_without_file(&overrides(None, Some(" \t ")), &env).unwrap_err();
         assert!(
             matches!(err, Error::Config(ConfigError::EmptyApiKey)),
             "unexpected error: {err:?}"
@@ -772,7 +781,7 @@ mod tests {
     #[test]
     fn missing_winning_env_secret_file_names_the_variable_and_path() {
         let env = MapEnv::new().with("PROWLARR_API_KEY_FILE", "/nonexistent/api-key");
-        let err = Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap_err();
+        let err = load_without_file(&ConfigOverrides::default(), &env).unwrap_err();
         assert!(
             matches!(
                 err,
@@ -922,7 +931,7 @@ mod tests {
     #[test]
     fn prowlarr_base_url_env_overrides_default() {
         let env = MapEnv::new().with("PROWLARR_BASE_URL", "https://api.example.test");
-        let config = Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap();
+        let config = load_without_file(&ConfigOverrides::default(), &env).unwrap();
         assert_eq!(config.base_url.as_str(), "https://api.example.test/");
     }
 
@@ -1053,7 +1062,7 @@ mod tests {
         let path = file.path().to_str().unwrap().to_string();
 
         let env = MapEnv::new().with("PROWLARR_API_KEY_FILE", path);
-        let config = Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap();
+        let config = load_without_file(&ConfigOverrides::default(), &env).unwrap();
         assert_eq!(key(&config), Some("secret-key"));
     }
 
@@ -1073,8 +1082,7 @@ mod tests {
         ] {
             for value in ["abc", "3O", "-1", "1.5"] {
                 let env = MapEnv::new().with(name, value);
-                let err =
-                    Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap_err();
+                let err = load_without_file(&ConfigOverrides::default(), &env).unwrap_err();
                 assert_invalid_env(&err, name);
                 assert!(err.to_string().contains(crate::env::EXPECTED_U64), "{err}");
                 assert!(!err.to_string().contains(value), "echoed the value: {err}");
@@ -1084,8 +1092,7 @@ mod tests {
 
     #[test]
     fn timeouts_default_to_thirty_seconds_and_five_minutes() {
-        let config =
-            Config::load_with_env(None, &ConfigOverrides::default(), &MapEnv::new()).unwrap();
+        let config = load_without_file(&ConfigOverrides::default(), &MapEnv::new()).unwrap();
         assert_eq!(config.http.timeout, Duration::from_secs(30));
         assert_eq!(config.http.transfer_timeout, Duration::from_secs(300));
     }
@@ -1125,7 +1132,7 @@ mod tests {
         let env = MapEnv::new()
             .with("PROWLARR_HTTP_REQUEST_TIMEOUT_SECS", "abc")
             .with("PROWLARR_HTTP_CONNECT_TIMEOUT_SECS", "abc");
-        let config = Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap();
+        let config = load_without_file(&ConfigOverrides::default(), &env).unwrap();
         assert_eq!(config.http.timeout, Duration::from_secs(30));
     }
 
@@ -1138,7 +1145,7 @@ mod tests {
             "mailto:someone@example.test",
         ] {
             let env = MapEnv::new().with(ENV_BASE_URL, value);
-            let err = Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap_err();
+            let err = load_without_file(&ConfigOverrides::default(), &env).unwrap_err();
             assert_invalid_env(&err, ENV_BASE_URL);
             assert!(!format!("{err} {err:?}").contains("sentinel"), "{err:?}");
         }
@@ -1172,11 +1179,10 @@ mod tests {
     #[test]
     fn base_url_is_normalised_at_load() {
         let env = MapEnv::new().with(ENV_BASE_URL, "https://h.example.test/root?q=1#frag");
-        let config = Config::load_with_env(None, &ConfigOverrides::default(), &env).unwrap();
+        let config = load_without_file(&ConfigOverrides::default(), &env).unwrap();
         assert_eq!(config.base_url.as_str(), "https://h.example.test/root/");
         let slashed_env = MapEnv::new().with(ENV_BASE_URL, "http://h.example.test/root/");
-        let slashed =
-            Config::load_with_env(None, &ConfigOverrides::default(), &slashed_env).unwrap();
+        let slashed = load_without_file(&ConfigOverrides::default(), &slashed_env).unwrap();
         assert_eq!(slashed.base_url.as_str(), "http://h.example.test/root/");
     }
 

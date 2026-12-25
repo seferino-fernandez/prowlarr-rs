@@ -95,6 +95,18 @@ fn non_http_base_url_is_rejected_at_config_load() {
     );
 }
 
+/// The error of loading `env` over an empty configuration file, so the file of
+/// whoever runs the tests is never read.
+fn env_only_error(env: &prowlarr_core::env::MapEnv) -> Error {
+    let empty = tempfile::NamedTempFile::new().unwrap();
+    Config::load_with_env(
+        Some(empty.path()),
+        &prowlarr_core::ConfigOverrides::default(),
+        env,
+    )
+    .unwrap_err()
+}
+
 #[test]
 fn config_rejects_an_unparsable_base_url_at_load() {
     let error = file_base_url_error("not a url");
@@ -103,8 +115,7 @@ fn config_rejects_an_unparsable_base_url_at_load() {
         "{error:?}"
     );
     let env = prowlarr_core::env::MapEnv::new().with("PROWLARR_BASE_URL", "not a url");
-    let load_error =
-        Config::load_with_env(None, &prowlarr_core::ConfigOverrides::default(), &env).unwrap_err();
+    let load_error = env_only_error(&env);
     assert!(
         matches!(
             load_error,
@@ -138,8 +149,7 @@ fn base_url_userinfo_is_rejected_at_config_load_without_echoing_credentials() {
         "{from_file:?}"
     );
     let env = prowlarr_core::env::MapEnv::new().with("PROWLARR_BASE_URL", url);
-    let from_env =
-        Config::load_with_env(None, &prowlarr_core::ConfigOverrides::default(), &env).unwrap_err();
+    let from_env = env_only_error(&env);
     assert!(
         matches!(
             from_env,

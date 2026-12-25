@@ -247,8 +247,12 @@ mod tests {
     fn malformed_confirm_destructive_env_is_a_typed_error_not_the_default() {
         for value in ["maybe", "true", "false", "1", "enabled"] {
             let env = MapEnv::new().with(ENV_MCP_CONFIRM_DESTRUCTIVE, value);
-            let error =
-                ServerConfig::load_with_env(None, &ConfigOverrides::default(), &env).unwrap_err();
+            let error = ServerConfig::load_with_env(
+                Some(config_file("").path()),
+                &ConfigOverrides::default(),
+                &env,
+            )
+            .unwrap_err();
             assert_invalid_env(&error, ENV_MCP_CONFIRM_DESTRUCTIVE, "auto, require or off");
         }
     }
@@ -262,8 +266,12 @@ mod tests {
             (" Require ", ConfirmDestructive::Require),
         ] {
             let env = MapEnv::new().with(ENV_MCP_CONFIRM_DESTRUCTIVE, value);
-            let config =
-                ServerConfig::load_with_env(None, &ConfigOverrides::default(), &env).unwrap();
+            let config = ServerConfig::load_with_env(
+                Some(config_file("").path()),
+                &ConfigOverrides::default(),
+                &env,
+            )
+            .unwrap();
             assert_eq!(config.mcp.confirm_destructive, expected, "{value:?}");
         }
     }
@@ -303,8 +311,12 @@ mod tests {
     fn malformed_max_response_bytes_env_is_a_typed_error_not_the_default() {
         for value in ["1MiB", "-1", "4096.0"] {
             let env = MapEnv::new().with(ENV_MCP_MAX_RESPONSE_BYTES, value);
-            let error =
-                ServerConfig::load_with_env(None, &ConfigOverrides::default(), &env).unwrap_err();
+            let error = ServerConfig::load_with_env(
+                Some(config_file("").path()),
+                &ConfigOverrides::default(),
+                &env,
+            )
+            .unwrap_err();
             assert_invalid_env(&error, ENV_MCP_MAX_RESPONSE_BYTES, EXPECTED_U64);
         }
     }
@@ -417,7 +429,12 @@ mod tests {
     #[test]
     fn max_response_bytes_env_override_applies() {
         let env = MapEnv::new().with("PROWLARR_MCP_MAX_RESPONSE_BYTES", "4096");
-        let config = ServerConfig::load_with_env(None, &ConfigOverrides::default(), &env).unwrap();
+        let config = ServerConfig::load_with_env(
+            Some(config_file("").path()),
+            &ConfigOverrides::default(),
+            &env,
+        )
+        .unwrap();
         assert_eq!(config.mcp.max_response_bytes, 4096);
     }
 
