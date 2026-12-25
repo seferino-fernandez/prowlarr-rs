@@ -22,10 +22,18 @@ impl TableWidth {
         if is_terminal {
             // Only the process's own terminal is ever passed as a terminal
             // stream, and comfy-table reads that terminal's size.
-            Table::new().width().map_or(Self::Unbounded, Self::Terminal)
+            Self::of_terminal(Table::new().width())
         } else {
             Self::Unbounded
         }
+    }
+
+    /// The width of a terminal that reports `columns`. Serial consoles and
+    /// some terminal emulators report 0, which says nothing about their width.
+    fn of_terminal(columns: Option<u16>) -> Self {
+        columns
+            .filter(|columns| *columns > 0)
+            .map_or(Self::Unbounded, Self::Terminal)
     }
 }
 
@@ -76,4 +84,20 @@ pub(super) fn write_table(
         table.add_row(row);
     }
     writeln!(out, "{table}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TableWidth;
+
+    #[test]
+    fn a_terminal_without_a_size_gets_unbounded_tables() {
+        for (columns, expected) in [
+            (None, TableWidth::Unbounded),
+            (Some(0), TableWidth::Unbounded),
+            (Some(80), TableWidth::Terminal(80)),
+        ] {
+            assert_eq!(TableWidth::of_terminal(columns), expected, "{columns:?}");
+        }
+    }
 }
