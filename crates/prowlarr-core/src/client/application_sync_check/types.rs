@@ -1,53 +1,10 @@
-//! Options and report types for an application sync check.
+//! Report types for an application sync check.
 
 use serde::{Deserialize, Serialize};
 
-use crate::client::CommandWaitOptions;
-use crate::models::{
-    ApplicationId, ApplicationSyncLevel, Command, IndexerId, ProviderTestResult, TagId,
-};
+use crate::models::{ApplicationId, ApplicationSyncLevel, IndexerId, ProviderTestResult, TagId};
 
-/// Chooses whether [`Applications::sync_check`](crate::client::Applications::sync_check)
-/// also runs an application indexer sync.
-///
-/// The default checks only and queues no command.
-///
-/// # Examples
-///
-/// ```
-/// use std::time::Duration;
-///
-/// use prowlarr_core::CommandWaitOptions;
-/// use prowlarr_core::client::{ApplicationSyncCheckOptions, ApplicationSyncRequest};
-///
-/// let check_only = ApplicationSyncCheckOptions::default();
-/// let with_sync = ApplicationSyncCheckOptions {
-///     sync: Some(ApplicationSyncRequest {
-///         force_sync: false,
-///         wait: CommandWaitOptions::new(Duration::from_secs(1), Duration::from_secs(300))?,
-///     }),
-/// };
-///
-/// assert!(check_only.sync.is_none());
-/// assert!(with_sync.sync.is_some());
-/// # Ok::<(), prowlarr_core::Error>(())
-/// ```
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct ApplicationSyncCheckOptions {
-    /// Sync to run after the checks, or `None` to only check.
-    pub sync: Option<ApplicationSyncRequest>,
-}
-
-/// Describes the application indexer sync that a sync check runs and waits for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ApplicationSyncRequest {
-    /// Value sent as the command's `forceSync` argument.
-    pub force_sync: bool,
-    /// How to wait for the sync to finish.
-    pub wait: CommandWaitOptions,
-}
-
-/// Reports application tests, tag eligibility, and an optional sync result.
+/// Reports application tests and tag eligibility.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -56,10 +13,6 @@ pub struct ApplicationSyncCheck {
     pub applications: Vec<ApplicationSyncEntry>,
     /// Enabled indexers that no application is eligible to receive.
     pub unsynced_indexers: Vec<IndexerSummary>,
-    /// Last record read for the requested sync, or `None` when no sync was
-    /// requested. Its `status` is `completed` only when the sync succeeded in
-    /// time.
-    pub sync: Option<Command>,
 }
 
 /// Describes one application's test result and the indexers it is eligible for.

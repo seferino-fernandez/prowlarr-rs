@@ -60,7 +60,7 @@ fn indexers_triage_help_names_the_window_and_history_limit_options() {
 }
 
 #[test]
-fn applications_sync_check_help_states_tag_eligibility_and_sync_options() {
+fn applications_sync_check_help_states_tag_eligibility_and_how_to_sync() {
     cli()
         .args(["applications", "sync-check", "--help"])
         .assert()
@@ -68,10 +68,7 @@ fn applications_sync_check_help_states_tag_eligibility_and_sync_options() {
         .stdout(
             contains("eligible for every enabled indexer")
                 .and(contains("share at least one tag"))
-                .and(contains("--sync"))
-                .and(contains("--force-sync"))
-                .and(contains("--timeout <SECONDS>"))
-                .and(contains("[default: 300]")),
+                .and(contains("commands run application-indexer-sync --wait")),
         );
 }
 

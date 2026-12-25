@@ -224,58 +224,17 @@ mod profile_tests {
 }
 
 mod sync_check_tests {
-    use std::time::Duration;
-
     use crate::tools::test_support::{
-        Mock, Reply, Upstream, assert_sent, call_tool, method_named, structured, tools_for,
+        Mock, Reply, Upstream, assert_sent, call_tool, structured, tools_for,
     };
     use crate::tools::tests::provider_fixtures;
-    use prowlarr_catalog::mcp::McpOperation as _;
-    use prowlarr_catalog::ops::applications::SyncCheck;
-    use prowlarr_core::ApplicationSyncCheckOptions;
     use prowlarr_core::Method;
-    use prowlarr_core::client::ApplicationSyncRequest;
     use rmcp::ServerHandler as _;
     use rmcp::model::CallToolResult;
     use serde_json::{Value, json};
 
     const SENTINEL: &str = "sentinel-application-secret";
     const TOOL: &str = "prowlarr_check_application_sync";
-
-    /// No `sync` checks without syncing; `sync` requests one, with
-    /// `force_sync` as its argument and a 60-second default timeout. The
-    /// command those options queue is the catalogue's contract.
-    #[test]
-    fn sync_check_arguments_become_the_requested_sync() {
-        let sync = |force_sync, seconds| {
-            Some(ApplicationSyncRequest {
-                force_sync,
-                wait: prowlarr_core::CommandWaitOptions::new(
-                    Duration::from_secs(1),
-                    Duration::from_secs(seconds),
-                )
-                .unwrap(),
-            })
-        };
-        for (arguments, expected) in [
-            (json!({}), None),
-            (
-                json!({"sync": true, "force_sync": true, "timeout_secs": 5}),
-                sync(true, 5),
-            ),
-            (json!({"sync": true, "timeout_secs": 1}), sync(false, 1)),
-            (json!({"sync": true}), sync(false, 60)),
-        ] {
-            let (options, ()) =
-                SyncCheck::params(serde_json::from_value(arguments.clone()).expect("decodes"))
-                    .expect("sync-check params");
-            assert_eq!(
-                options,
-                ApplicationSyncCheckOptions { sync: expected },
-                "{arguments}"
-            );
-        }
-    }
 
     /// The shared application fixture at `sync_level` with `tags`.
     fn application(id: i32, name: &str, sync_level: &str, tags: &[i32]) -> Value {
@@ -301,18 +260,6 @@ mod sync_check_tests {
             "priority": 25,
             "appProfileId": 1,
             "added": "2026-07-15T12:20:30Z"
-        })
-    }
-
-    fn command_record(status: &str) -> Value {
-        json!({
-            "id": 42,
-            "name": "ApplicationIndexerSync",
-            "commandName": "Application Indexer Sync",
-            "message": format!("synced via https://radarr.invalid/api?apikey={SENTINEL}"),
-            "status": status,
-            "queued": "2026-10-21T18:00:00Z",
-            "trigger": "manual"
         })
     }
 
@@ -384,13 +331,21 @@ mod sync_check_tests {
     }
 
     #[tokio::test]
-    async fn check_without_sync_reports_tag_eligibility_and_tests_without_a_command() {
+    async fn sync_arguments_are_rejected_before_any_request() {
+        let server = Upstream::new();
+        let tools = tools_for(&server);
+        for argument in ["sync", "force_sync", "timeout_secs"] {
+            let result = call_tool(&tools, TOOL, json!({argument: true})).await;
+            let text = error_text(&result);
+            assert!(text.contains("unknown argument"), "{argument}: {text}");
+        }
+        assert_sent(&server, &[]);
+    }
+
+    #[tokio::test]
+    pub(super) async fn check_reports_tag_eligibility_and_tests_without_a_command() {
         let server = Upstream::new();
         mount_configuration(&server);
-        Mock::given(Method::POST, "/api/v1/command")
-            .respond_with(Reply::new(201).json(command_record("queued")))
-            .expect(0)
-            .mount(&server);
         let tools = tools_for(&server);
 
         let report = structured(call_tool(&tools, TOOL, json!({})).await);
@@ -413,7 +368,6 @@ mod sync_check_tests {
         );
         assert_eq!(report["applications"][2]["test"], Value::Null);
         assert_eq!(report["unsyncedIndexers"], json!([]));
-        assert_eq!(report["sync"], Value::Null);
         assert_eq!(
             report["applications"][1]["test"],
             json!({
@@ -432,146 +386,6 @@ mod sync_check_tests {
                 ]
             })
         );
-    }
-
-    #[tokio::test]
-    pub(super) async fn check_with_sync_queues_one_sync_and_returns_the_final_command() {
-        let server = Upstream::new();
-        mount_configuration(&server);
-        Mock::given(Method::POST, "/api/v1/command")
-            .respond_with(Reply::new(201).json(command_record("queued")))
-            .expect(1)
-            .mount(&server);
-        Mock::given(Method::GET, "/api/v1/command/42")
-            .respond_with(Reply::new(200).json(command_record("completed")))
-            .expect(1)
-            .mount(&server);
-        let tools = tools_for(&server);
-
-        let report = structured(
-            call_tool(
-                &tools,
-                TOOL,
-                json!({"sync": true, "force_sync": true, "timeout_secs": 5}),
-            )
-            .await,
-        );
-
-        assert_eq!(report["sync"]["id"], 42);
-        assert_eq!(report["sync"]["status"], "completed");
-        assert_eq!(
-            report["sync"]["message"],
-            format!("synced via https://radarr.invalid/api?apikey={SENTINEL}")
-        );
-    }
-
-    #[tokio::test]
-    async fn a_failed_sync_poll_names_the_queued_command_id() {
-        let server = Upstream::new();
-        mount_configuration(&server);
-        Mock::given(Method::POST, "/api/v1/command")
-            .respond_with(Reply::new(201).json(command_record("queued")))
-            .expect(1)
-            .mount(&server);
-        Mock::given(Method::GET, "/api/v1/command/42")
-            .respond_with(Reply::new(500).text("test-key leaked"))
-            .expect(1)
-            .mount(&server);
-        let tools = tools_for(&server);
-
-        let result = call_tool(&tools, TOOL, json!({"sync": true})).await;
-
-        assert_eq!(
-            error_text(&result),
-            "Prowlarr API request failed with status 500; command 42 is already queued; \
-             check with prowlarr_get_command"
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_sync_still_running_at_timeout_secs_returns_its_last_status() {
-        let server = Upstream::new();
-        mount_configuration_with(
-            &server,
-            Reply::new(200).json(json!([
-                {"id": 1, "isValid": true, "validationFailures": []},
-                {"id": 2, "isValid": true, "validationFailures": []}
-            ])),
-        );
-        Mock::given(Method::POST, "/api/v1/command")
-            .respond_with(Reply::new(201).json(command_record("queued")))
-            .expect(1)
-            .mount(&server);
-        Mock::given(Method::GET, "/api/v1/command/42")
-            .respond_with(Reply::new(200).json(command_record("started")))
-            .expect(1..=2)
-            .mount(&server);
-        let tools = tools_for(&server);
-
-        let report =
-            structured(call_tool(&tools, TOOL, json!({"sync": true, "timeout_secs": 1})).await);
-
-        assert_eq!(report["sync"]["id"], 42);
-        assert_eq!(report["sync"]["status"], "started");
-        server.verify();
-    }
-
-    #[tokio::test]
-    async fn a_failed_application_list_with_sync_has_no_queued_wording_and_queues_no_sync() {
-        let server = Upstream::new();
-        Mock::given(Method::GET, "/api/v1/applications")
-            .respond_with(Reply::new(500).text("database is locked"))
-            .expect(1)
-            .mount(&server);
-        for (method_name, route) in [
-            ("GET", "/api/v1/indexer"),
-            ("GET", "/api/v1/tag/detail"),
-            ("POST", "/api/v1/applications/testall"),
-        ] {
-            Mock::given(method_named(method_name), route)
-                .respond_with(Reply::new(200).json(json!([])))
-                .mount(&server);
-        }
-        Mock::given(Method::POST, "/api/v1/command")
-            .respond_with(Reply::new(201).json(command_record("queued")))
-            .expect(0)
-            .mount(&server);
-        let tools = tools_for(&server);
-
-        let result = call_tool(&tools, TOOL, json!({"sync": true})).await;
-
-        let text = error_text(&result);
-        assert_eq!(text, "Prowlarr API request failed with status 500");
-        assert!(!text.contains("queued"), "{text}");
-    }
-
-    #[tokio::test]
-    async fn sync_options_without_sync_and_out_of_range_timeouts_are_rejected_before_any_request() {
-        let server = Upstream::new();
-        let tools = tools_for(&server);
-
-        for (arguments, reason) in [
-            (json!({"force_sync": true}), "force_sync requires sync"),
-            (json!({"timeout_secs": 5}), "timeout_secs requires sync"),
-            (
-                json!({"sync": true, "timeout_secs": 0}),
-                "timeout_secs must be from 1 to 120",
-            ),
-            (
-                json!({"sync": true, "timeout_secs": 121}),
-                "timeout_secs must be from 1 to 120",
-            ),
-            (json!({"sync": "yes"}), "invalid type"),
-            (json!({"wait_seconds": 5}), "unknown argument"),
-        ] {
-            let result = call_tool(&tools, TOOL, arguments.clone()).await;
-            let text = error_text(&result);
-            assert!(
-                text.starts_with("invalid_arguments:") && text.contains(reason),
-                "{arguments}: {text}"
-            );
-        }
-        assert_sent(&server, &[]);
     }
 
     #[tokio::test]
@@ -596,11 +410,10 @@ mod sync_check_tests {
 
         let input = Value::Object((*tool.input_schema).clone());
         assert_eq!(input["additionalProperties"], false);
-        assert_eq!(input["properties"]["timeout_secs"]["maximum"], 120);
         crate::tools::schema::test_support::assert_every_object_is_closed(&input, TOOL, "input");
         let output = tool.output_schema.as_ref().expect("typed output");
         let output = Value::Object((**output).clone());
-        for property in ["applications", "unsyncedIndexers", "sync"] {
+        for property in ["applications", "unsyncedIndexers"] {
             assert!(
                 output["properties"].get(property).is_some(),
                 "output omits {property}: {output}"
@@ -638,6 +451,6 @@ pub(super) const COVERAGE: Coverage = &[
     ),
     (
         "prowlarr_check_application_sync",
-        sync_check_tests::check_with_sync_queues_one_sync_and_returns_the_final_command,
+        sync_check_tests::check_reports_tag_eligibility_and_tests_without_a_command,
     ),
 ];

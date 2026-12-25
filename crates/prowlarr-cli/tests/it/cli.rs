@@ -1178,18 +1178,10 @@ fn sync_check_all_valid() -> (u16, String) {
     )
 }
 
-fn sync_record(status: &str) -> serde_json::Value {
-    command_record("ApplicationIndexerSync", status)
-}
-
 #[test]
-fn applications_sync_check_renders_one_row_per_app_in_table_csv_and_json_without_syncing() {
+fn applications_sync_check_json_reports_each_app_without_syncing() {
     let server = Prowlarr::new();
     mount_sync_check(&server, sync_check_all_valid(), 1);
-    server
-        .on(Method::POST, "/api/v1/command")
-        .json(201, &sync_record("queued"))
-        .expect(0);
 
     let output = server
         .command()
@@ -1211,7 +1203,7 @@ fn applications_sync_check_renders_one_row_per_app_in_table_csv_and_json_without
     );
     assert_eq!(report["applications"][2]["test"], serde_json::Value::Null);
     assert_eq!(report["unsyncedIndexers"], serde_json::json!([]));
-    assert_eq!(report["sync"], serde_json::Value::Null);
+    assert_eq!(server.sent().len(), 4, "only the four reads are sent");
 }
 
 #[test]
@@ -1250,153 +1242,33 @@ fn applications_sync_check_reports_failed_tests_then_exits_non_zero() {
         .stderr(contains("application validation failed").and(contains("sentinel-").not()));
 }
 
+/// `commands run` is the one command that syncs, and it asks first.
 #[test]
-fn applications_sync_check_rejects_sync_options_without_sync_before_any_request() {
+fn applications_sync_check_has_no_sync_option() {
     let server = Prowlarr::new();
-
-    for arguments in [
-        &["applications", "sync-check", "--force-sync"][..],
-        &["applications", "sync-check", "--timeout", "5"][..],
-    ] {
+    for option in ["--sync", "--force-sync", "--timeout"] {
         server
             .command()
-            .args(arguments)
+            .args(["applications", "sync-check", option])
             .assert()
             .code(2)
-            .stderr(contains("--sync"));
+            .stderr(contains(format!("unexpected argument '{option}'")));
     }
-    server
-        .command()
-        .args(["applications", "sync-check", "--sync", "--timeout", "0"])
-        .assert()
-        .code(2)
-        .stderr(contains("invalid value '0' for '--timeout <SECONDS>'"));
-
     assert_eq!(server.sent(), []);
 }
 
 #[test]
-fn applications_sync_check_with_sync_and_force_sync_succeeds_when_it_completes() {
-    let server = Prowlarr::new();
-    mount_sync_check(&server, sync_check_all_valid(), 1);
-    server
-        .on(Method::POST, "/api/v1/command")
-        .json(201, &sync_record("queued"))
-        .expect(1);
-    server
-        .on(Method::GET, "/api/v1/command/42")
-        .json(200, &sync_record("completed"))
-        .expect(1);
-
-    server
-        .command()
-        .args([
-            "--output",
-            "json",
-            "applications",
-            "sync-check",
-            "--sync",
-            "--force-sync",
-        ])
-        .assert()
-        .success()
-        .stdout(contains("\"status\": \"completed\""));
-}
-
-#[test]
-fn applications_sync_check_exits_non_zero_with_the_message_when_the_sync_fails() {
-    let server = Prowlarr::new();
-    mount_sync_check(&server, sync_check_all_valid(), 1);
-    server
-        .on(Method::POST, "/api/v1/command")
-        .json(201, &sync_record("queued"))
-        .expect(1);
-    let mut failed = sync_record("failed");
-    failed["message"] = serde_json::json!("Radarr refused the indexer list");
-    server
-        .on(Method::GET, "/api/v1/command/42")
-        .json(200, &failed)
-        .expect(1);
-
-    server
-        .command()
-        .args(["applications", "sync-check", "--sync"])
-        .assert()
-        .code(3)
-        .stdout(contains("Radarr"))
-        .stderr(contains(
-            "application indexer sync failed: Radarr refused the indexer list",
-        ));
-}
-
-#[test]
-fn applications_sync_check_exits_non_zero_with_a_follow_up_hint_when_the_sync_times_out() {
-    let server = Prowlarr::new();
-    mount_sync_check(&server, sync_check_all_valid(), 1);
-    server
-        .on(Method::POST, "/api/v1/command")
-        .json(201, &sync_record("queued"))
-        .expect(1);
-    server
-        .on(Method::GET, "/api/v1/command/42")
-        .json(200, &sync_record("started"))
-        .expect(1..=2);
-
-    server
-        .command()
-        .args(["applications", "sync-check", "--sync", "--timeout", "1"])
-        .assert()
-        .code(4)
-        .stderr(contains(
-            "application indexer sync still started after 1s; \
-             check with prowlarr commands get 42",
-        ));
-}
-
-#[test]
-fn applications_sync_check_names_the_queued_id_when_the_sync_poll_fails() {
-    let server = Prowlarr::new();
-    mount_sync_check(&server, sync_check_all_valid(), 1);
-    server
-        .on(Method::POST, "/api/v1/command")
-        .json(201, &sync_record("queued"))
-        .expect(1);
-    server
-        .on(Method::GET, "/api/v1/command/42")
-        .text(500, "test-key leaked")
-        .expect(1);
-
-    server
-        .command()
-        .args(["applications", "sync-check", "--sync"])
-        .assert()
-        .code(4)
-        .stderr(
-            ends_with(
-                "Prowlarr API request failed with status 500; \
-                 command 42 is already queued; check with prowlarr commands get 42\n",
-            )
-            .and(contains("test-key").not()),
-        );
-}
-
-#[test]
-fn applications_sync_check_fails_without_queued_wording_or_a_sync_when_test_all_fails() {
+fn applications_sync_check_fails_when_test_all_does() {
     let server = Prowlarr::new();
     mount_sync_check(&server, (500, "test-key leaked".to_owned()), 0..=1);
-    server
-        .on(Method::POST, "/api/v1/command")
-        .json(201, &sync_record("queued"))
-        .expect(0);
 
     server
         .command()
-        .args(["applications", "sync-check", "--sync"])
+        .args(["applications", "sync-check"])
         .assert()
         .code(1)
         .stderr(
             ends_with("Prowlarr API request failed with status 500\n")
-                .and(contains("queued").not())
                 .and(contains("test-key").not()),
         );
 }

@@ -608,81 +608,22 @@ fn app_profiles_command_tree_parses_all_six_operations_and_validates_ids() {
 }
 
 #[test]
-fn sync_check_waits_only_with_sync_and_classifies_its_outcome() {
+fn sync_check_fails_when_an_application_test_does() {
+    let parsed = args::<applications::SyncCheck>(&["prowlarr", "applications", "sync-check"]);
+    let invalid = json!({"applications": [{"test": {"isValid": false}}]});
     assert_eq!(
-        params::<applications::SyncCheck>(&["prowlarr", "applications", "sync-check"]),
-        format!(
-            "{:?}",
-            prowlarr_core::ApplicationSyncCheckOptions::default()
-        )
-    );
-    let synced = args::<applications::SyncCheck>(&[
-        "prowlarr",
-        "applications",
-        "sync-check",
-        "--sync",
-        "--force-sync",
-        "--timeout",
-        "9",
-    ]);
-    let options =
-        applications::SyncCheck::params(&synced, &mut std::io::empty()).expect("converts");
-    let request = options.sync.expect("a sync is requested");
-    assert!(request.force_sync);
-    assert_eq!(request.wait.timeout(), std::time::Duration::from_secs(9));
-    assert_eq!(
-        request.wait.poll_interval(),
-        std::time::Duration::from_secs(1)
-    );
-    assert!(
-        Cli::try_parse_from(["prowlarr", "applications", "sync-check", "--force-sync"]).is_err()
-    );
-    let sync = |force_sync, seconds| prowlarr_core::ApplicationSyncCheckOptions {
-        sync: Some(prowlarr_core::client::ApplicationSyncRequest {
-            force_sync,
-            wait: prowlarr_core::CommandWaitOptions::new(
-                std::time::Duration::from_secs(1),
-                std::time::Duration::from_secs(seconds),
-            )
-            .unwrap(),
-        }),
-    };
-    for (argv, expected) in [
-        (&["--sync", "--force-sync"][..], sync(true, 300)),
-        (&["--sync"][..], sync(false, 300)),
-        (&["--sync", "--timeout", "1"][..], sync(false, 1)),
-    ] {
-        let mut full = vec!["prowlarr", "applications", "sync-check"];
-        full.extend(argv);
-        assert_eq!(
-            applications::SyncCheck::params(
-                &args::<applications::SyncCheck>(&full),
-                &mut std::io::empty()
-            )
-            .expect("converts"),
-            expected,
-            "{full:?}"
-        );
-    }
-
-    let invalid = json!({"applications": [{"test": {"isValid": false}}], "sync": null});
-    assert_eq!(
-        applications::SyncCheck::outcome(&synced, &invalid),
+        applications::SyncCheck::outcome(&parsed, &invalid),
         Outcome::Failed("application validation failed".to_string())
     );
-    let untested = json!({"applications": [{"test": null}], "sync": null});
-    assert_eq!(
-        applications::SyncCheck::outcome(&synced, &untested),
-        Outcome::Success
-    );
-    let running = json!({"applications": [], "sync": {"id": 5, "status": "started"}});
-    assert_eq!(
-        applications::SyncCheck::outcome(&synced, &running),
-        Outcome::Pending(
-            "application indexer sync still started after 9s; check with prowlarr commands get 5"
-                .to_string()
-        )
-    );
+    for passing in [
+        json!({"applications": [{"test": null}]}),
+        json!({"applications": [{"test": {"isValid": true}}]}),
+    ] {
+        assert_eq!(
+            applications::SyncCheck::outcome(&parsed, &passing),
+            Outcome::Success
+        );
+    }
 }
 
 #[test]

@@ -2,11 +2,10 @@
 
 use std::time::Duration;
 
-use crate::common::{client_for, json_body, query};
-use prowlarr_core::client::{ApplicationSyncCheckOptions, ApplicationSyncRequest};
-use prowlarr_core::models::{ApplicationSyncLevel, CommandStatus};
+use crate::common::{client_for, query};
+use prowlarr_core::Method;
+use prowlarr_core::models::ApplicationSyncLevel;
 use prowlarr_core::testing::{InMemory, PreparedBody, PreparedRequest};
-use prowlarr_core::{CommandWaitOptions, Method};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
@@ -53,17 +52,6 @@ fn indexer(id: i32, name: &str, enable: bool, tags: &[i32]) -> Value {
         "priority": 25,
         "appProfileId": 1,
         "added": "2026-07-15T12:20:30Z"
-    })
-}
-
-fn command_record(status: &str) -> Value {
-    json!({
-        "id": 42,
-        "name": "ApplicationIndexerSync",
-        "commandName": "Application Indexer Sync",
-        "status": status,
-        "queued": "2026-10-21T18:00:00Z",
-        "trigger": "manual"
     })
 }
 
@@ -156,26 +144,6 @@ fn assert_configuration_read_once(server: &InMemory) -> Vec<PreparedRequest> {
         .collect()
 }
 
-/// Asserts `request` queued an application indexer sync with `force_sync`.
-fn assert_sync_command(request: &PreparedRequest, force_sync: bool) {
-    assert_eq!(request.method, Method::POST);
-    assert_eq!(request.path, "/api/v1/command");
-    assert_eq!(query(request), [] as [(&str, &str); 0]);
-    assert_eq!(
-        json_body(request),
-        Some(json!({
-            "name": "ApplicationIndexerSync",
-            "forceSync": force_sync
-        }))
-    );
-}
-
-/// Asserts `request` polled command 42.
-fn assert_command_poll(request: &PreparedRequest) {
-    assert_eq!(request.method, Method::GET);
-    assert_eq!(request.path, "/api/v1/command/42");
-}
-
 fn eligible_ids(report: &prowlarr_core::client::ApplicationSyncCheck) -> Vec<Vec<i32>> {
     report
         .applications
@@ -190,11 +158,7 @@ async fn eligibility_follows_sync_level_and_shared_tags_over_enabled_indexers() 
     queue_configuration(&server, 200, &all_valid());
     let client = client_for(&server);
 
-    let report = client
-        .applications()
-        .sync_check(ApplicationSyncCheckOptions::default())
-        .await
-        .unwrap();
+    let report = client.applications().sync_check().await.unwrap();
 
     let rest = assert_configuration_read_once(&server);
     assert_eq!(rest, [] as [PreparedRequest; 0]);
@@ -203,7 +167,6 @@ async fn eligibility_follows_sync_level_and_shared_tags_over_enabled_indexers() 
         report.unsynced_indexers,
         [] as [prowlarr_core::client::IndexerSummary; 0]
     );
-    assert!(report.sync.is_none());
 
     let sonarr = &report.applications[0];
     assert_eq!(sonarr.id.get(), 1);
@@ -263,11 +226,7 @@ async fn validation_failures_in_a_400_test_all_body_are_invalid_results_as_sent(
     );
     let client = client_for(&server);
 
-    let report = client
-        .applications()
-        .sync_check(ApplicationSyncCheckOptions::default())
-        .await
-        .unwrap();
+    let report = client.applications().sync_check().await.unwrap();
 
     let rest = assert_configuration_read_once(&server);
     assert_eq!(rest, [] as [PreparedRequest; 0]);
@@ -289,100 +248,8 @@ async fn validation_failures_in_a_400_test_all_body_are_invalid_results_as_sent(
     );
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_requested_sync_posts_force_sync_polls_to_completion_and_is_reported() {
-    let server = InMemory::new();
-    queue_configuration(&server, 200, &all_valid());
-    server.respond_json(
-        Method::POST,
-        "/api/v1/command",
-        201,
-        &command_record("queued"),
-    );
-    server.respond_json(
-        Method::GET,
-        "/api/v1/command/{id}",
-        200,
-        &command_record("started"),
-    );
-    server.respond_json(
-        Method::GET,
-        "/api/v1/command/{id}",
-        200,
-        &command_record("completed"),
-    );
-    let client = client_for(&server);
-
-    let report = client
-        .applications()
-        .sync_check(ApplicationSyncCheckOptions {
-            sync: Some(ApplicationSyncRequest {
-                force_sync: true,
-                wait: CommandWaitOptions::new(Duration::from_secs(1), Duration::from_secs(10))
-                    .unwrap(),
-            }),
-        })
-        .await
-        .unwrap();
-
-    let sync_requests = assert_configuration_read_once(&server);
-    assert_eq!(sync_requests.len(), 3);
-    assert_sync_command(&sync_requests[0], true);
-    assert_command_poll(&sync_requests[1]);
-    assert_command_poll(&sync_requests[2]);
-    let sync = report.sync.as_ref().unwrap();
-    assert_eq!(
-        sync.id,
-        Some(prowlarr_core::models::CommandId::new(42).unwrap())
-    );
-    assert_eq!(sync.status, Some(CommandStatus::Completed));
-    assert_eq!(eligible_ids(&report), [vec![10, 11], vec![10], vec![]]);
-}
-
-#[tokio::test(start_paused = true)]
-async fn an_unforced_sync_that_outlives_the_timeout_reports_its_last_status() {
-    let server = InMemory::new();
-    queue_configuration(&server, 200, &all_valid());
-    server.respond_json(
-        Method::POST,
-        "/api/v1/command",
-        201,
-        &command_record("queued"),
-    );
-    server.respond_json(
-        Method::GET,
-        "/api/v1/command/{id}",
-        200,
-        &command_record("started"),
-    );
-    let client = client_for(&server);
-    let started = Instant::now();
-
-    let report = client
-        .applications()
-        .sync_check(ApplicationSyncCheckOptions {
-            sync: Some(ApplicationSyncRequest {
-                force_sync: false,
-                // Polls at 0 s and 2 s; the next would be due after the
-                // 3 s timeout.
-                wait: CommandWaitOptions::new(Duration::from_secs(2), Duration::from_secs(3))
-                    .unwrap(),
-            }),
-        })
-        .await
-        .unwrap();
-
-    assert_eq!(started.elapsed(), Duration::from_secs(3));
-    let sync_requests = assert_configuration_read_once(&server);
-    assert_eq!(sync_requests.len(), 3);
-    assert_sync_command(&sync_requests[0], false);
-    assert_command_poll(&sync_requests[1]);
-    assert_command_poll(&sync_requests[2]);
-    assert_eq!(report.sync.unwrap().status, Some(CommandStatus::Started));
-}
-
 #[tokio::test]
-async fn a_failed_read_is_an_error_and_queues_no_sync() {
+async fn a_failed_read_is_an_error() {
     let server = InMemory::new();
     server.respond(
         Method::GET,
@@ -397,25 +264,9 @@ async fn a_failed_read_is_an_error_and_queues_no_sync() {
     ] {
         server.respond_json(method, route, 200, &json!([]));
     }
-    server.respond_json(
-        Method::POST,
-        "/api/v1/command",
-        201,
-        &command_record("queued"),
-    );
     let client = client_for(&server);
 
-    let error = client
-        .applications()
-        .sync_check(ApplicationSyncCheckOptions {
-            sync: Some(ApplicationSyncRequest {
-                force_sync: false,
-                wait: CommandWaitOptions::new(Duration::from_secs(1), Duration::from_secs(5))
-                    .unwrap(),
-            }),
-        })
-        .await
-        .unwrap_err();
+    let error = client.applications().sync_check().await.unwrap_err();
 
     assert!(matches!(
         error,
@@ -429,50 +280,6 @@ async fn a_failed_read_is_an_error_and_queues_no_sync() {
             .count(),
         1
     );
-    assert!(
-        requests
-            .iter()
-            .all(|request| request.route != "/api/v1/command")
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_failed_sync_poll_is_command_queued_with_the_id() {
-    let server = InMemory::new();
-    queue_configuration(&server, 200, &all_valid());
-    server.respond_json(
-        Method::POST,
-        "/api/v1/command",
-        201,
-        &command_record("queued"),
-    );
-    server.respond(Method::GET, "/api/v1/command/{id}", 500, "");
-    let client = client_for(&server);
-
-    let error = client
-        .applications()
-        .sync_check(ApplicationSyncCheckOptions {
-            sync: Some(ApplicationSyncRequest {
-                force_sync: true,
-                wait: CommandWaitOptions::new(Duration::from_secs(1), Duration::from_secs(10))
-                    .unwrap(),
-            }),
-        })
-        .await
-        .unwrap_err();
-
-    let sync_requests = assert_configuration_read_once(&server);
-    assert_eq!(sync_requests.len(), 2);
-    assert_sync_command(&sync_requests[0], true);
-    assert_command_poll(&sync_requests[1]);
-    let prowlarr_core::Error::CommandQueued { id, source } = error else {
-        panic!("expected CommandQueued, got {error:?}");
-    };
-    assert_eq!(id.get(), 42);
-    assert!(matches!(
-        *source,
-        prowlarr_core::Error::Api(api) if api.status() == 500
-    ));
 }
 
 #[tokio::test(start_paused = true)]
@@ -485,11 +292,7 @@ async fn sync_check_sends_all_four_requests_before_any_responds() {
     let client = client_for(&server);
     let started = Instant::now();
 
-    client
-        .applications()
-        .sync_check(ApplicationSyncCheckOptions::default())
-        .await
-        .unwrap();
+    client.applications().sync_check().await.unwrap();
 
     // Four 60 s reads one after another would take 240 s.
     assert_eq!(started.elapsed(), Duration::from_secs(60));

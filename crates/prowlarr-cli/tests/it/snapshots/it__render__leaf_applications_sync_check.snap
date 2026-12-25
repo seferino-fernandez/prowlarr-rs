@@ -15,7 +15,6 @@ name,sync_level,test,tags,eligible_indexers
 === empty json: exit 0
 {
   "applications": [],
-  "sync": null,
   "unsyncedIndexers": []
 }
 ---END---
@@ -55,7 +54,6 @@ Sonarr,fullSync,valid,"movies, 2",0
       }
     }
   ],
-  "sync": null,
   "unsyncedIndexers": []
 }
 ---END---

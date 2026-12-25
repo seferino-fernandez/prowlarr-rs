@@ -44,11 +44,10 @@ pub mod testing;
 
 pub use base_url::BaseUrl;
 pub use client::{
-    ApplicationSyncCheckOptions, ApplicationSyncRequest, CommandWaitOptions, ForceSave, ForceTest,
-    HistoryQuery, IndexerStatisticsQuery, IndexerTriage, IndexerTriageEntry, IndexerTriageQuery,
-    IndexerVerdict, LogFileName, LogLevel, LogQuery, ProviderActionResult, ProviderTestAllResult,
-    ProviderTestResult, ProviderValidationFailure, ProwlarrClient, ProwlarrClientBuilder, Request,
-    SchemaFilter, SearchQuery,
+    CommandWaitOptions, ForceSave, ForceTest, HistoryQuery, IndexerStatisticsQuery, IndexerTriage,
+    IndexerTriageEntry, IndexerTriageQuery, IndexerVerdict, LogFileName, LogLevel, LogQuery,
+    ProviderActionResult, ProviderTestAllResult, ProviderTestResult, ProviderValidationFailure,
+    ProwlarrClient, ProwlarrClientBuilder, Request, SchemaFilter, SearchQuery,
 };
 #[cfg(feature = "config")]
 pub use config::{Config, ConfigOverrides};
