@@ -96,15 +96,16 @@ fn prepare<'a, O: McpOperation>(
     tools: &'a AppTools,
     arguments: &Value,
 ) -> Result<Call<'a>, String> {
+    let read_only = O::SPEC.policy.read_only;
     let args = decode::<O::Args>(arguments)?;
     let (params, shape) =
-        O::params(args).map_err(|failure| ToolError::from(failure).to_string())?;
+        O::params(args).map_err(|failure| ToolError::of(failure, read_only).to_string())?;
     Ok(Call {
         action: O::action(&params),
         run: Box::pin(async move {
             match O::handle_tool(&tools.client, params, shape).await {
                 Ok(result) => tool_result(result),
-                Err(failure) => ToolError::from(failure).into_result(),
+                Err(failure) => ToolError::of(failure, read_only).into_result(),
             }
         }),
     })
