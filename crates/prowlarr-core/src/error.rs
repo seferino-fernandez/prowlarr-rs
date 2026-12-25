@@ -454,6 +454,15 @@ pub enum ConfigError {
     #[error("config file not found: {}", .0.display())]
     FileNotFound(PathBuf),
 
+    /// The configuration file exists but cannot be read.
+    #[error("cannot read config file {}: {kind}", .path.display())]
+    FileUnreadable {
+        /// Path of the configuration file.
+        path: PathBuf,
+        /// Kind of the read failure.
+        kind: std::io::ErrorKind,
+    },
+
     /// The configuration file is not valid TOML for the expected shape.
     ///
     /// The message never quotes the offending line or value, because a
@@ -466,7 +475,7 @@ pub enum ConfigError {
         line: usize,
         /// One-based column of the error, or zero when unknown.
         column: usize,
-        /// Parser message with quoted values masked.
+        /// Parser message with the values it quotes masked.
         message: String,
     },
 
@@ -481,6 +490,18 @@ pub enum ConfigError {
         var: String,
         /// Description of the accepted values.
         expected: &'static str,
+    },
+
+    /// The environment variable that sets the base URL holds an unusable one.
+    ///
+    /// The message gives the reason but never the value, because a URL can
+    /// carry credentials.
+    #[error("invalid {var}: {reason}")]
+    InvalidEnvBaseUrl {
+        /// Name of the environment variable.
+        var: &'static str,
+        /// Why the value was refused.
+        reason: Box<Self>,
     },
 
     /// The base URL cannot be parsed.
