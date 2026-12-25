@@ -43,6 +43,22 @@ fn man_generates_pages() {
 }
 
 #[test]
+fn a_man_page_directory_that_cannot_be_made_is_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    let pages = file.join("man");
+    command()
+        .args(["man", pages.to_str().unwrap()])
+        .assert()
+        .failure()
+        .stderr(contains(format!(
+            "writing man pages to '{}'",
+            pages.display()
+        )));
+}
+
+#[test]
 fn dynamic_completion_registration() {
     command()
         .env("COMPLETE", "bash")
