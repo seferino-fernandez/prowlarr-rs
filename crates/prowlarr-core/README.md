@@ -25,9 +25,9 @@ is parsed or deserialized, before any request, and takes an optional tighter
   limiting, upstream responses, and decoding.
 - Response values returned unmasked and complete: a property a model does not
   define is kept in its `extra` field and serializes back with the rest. Errors
-  mask credentials, and so does the `Debug` output of providers, settings and
-  test results; other models, such as `Release`, print their fields as they
-  are.
+  mask credentials, and so does the `Debug` output of providers, settings,
+  test results, releases and history records; other models, such as `Log`,
+  print their fields as they are.
 
 ## Installation
 

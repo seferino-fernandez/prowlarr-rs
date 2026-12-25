@@ -55,6 +55,6 @@ pub struct ProviderField {
 
 impl std::fmt::Debug for ProviderField {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::redact::fmt_redacted_provider("ProviderField", self, formatter)
+        crate::redact::fmt_redacted("ProviderField", self, formatter)
     }
 }

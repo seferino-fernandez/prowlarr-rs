@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 
 #[serde_with::skip_serializing_none]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// Records an indexer query or grab event in Prowlarr's history.
+///
+/// `Debug` output masks the credentials in its `data`.
 pub struct History {
     /// Upstream `id` property.
     #[serde(default, deserialize_with = "super::id::deserialize_optional_id")]
@@ -31,4 +33,10 @@ pub struct History {
     /// API.
     #[serde(flatten)]
     pub extra: models::UnknownFields,
+}
+
+impl std::fmt::Debug for History {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::redact::fmt_redacted("History", self, formatter)
+    }
 }

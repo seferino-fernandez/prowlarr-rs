@@ -73,7 +73,7 @@ pub(super) fn redact_json_with(
 /// Writes `value` as `Debug` output named `name`, with its credentials, every
 /// provider-field value and every property it does not model, nested ones
 /// included, masked.
-pub(crate) fn fmt_redacted_provider<T>(
+pub(crate) fn fmt_redacted<T>(
     name: &str,
     value: &T,
     formatter: &mut std::fmt::Formatter<'_>,
