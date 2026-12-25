@@ -447,8 +447,8 @@ mod tests {
         assert_eq!(result.is_error, Some(true), "{result:?}");
         assert_eq!(
             error_text(&result),
-            "response_too_large: the call was carried out, so do not repeat it; \
-             read the result with a get tool"
+            "response_too_large: the call was carried out, so do not repeat it to see its result; \
+             read the current state with a get, list or history tool"
         );
         assert_sent(&server, &[("POST", "/api/v1/system/restart")]);
     }

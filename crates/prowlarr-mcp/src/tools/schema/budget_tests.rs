@@ -191,7 +191,10 @@ fn an_oversize_write_says_that_it_was_carried_out() {
         assert_eq!(guarded.is_error, Some(true));
         let text = serde_json::to_string(&guarded.content).unwrap();
         assert!(text.contains("response_too_large"), "got: {text}");
-        assert!(text.contains("do not repeat it"), "got: {text}");
+        assert!(
+            text.contains("do not repeat it to see its result"),
+            "got: {text}"
+        );
     }
 
     let mut failed = big();

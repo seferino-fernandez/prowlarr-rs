@@ -46,6 +46,7 @@ read_only = false
 confirm_destructive = "auto"
 
 # Largest tool result in bytes; a larger result becomes a
-# `response_too_large` error telling the agent how to narrow the call.
+# `response_too_large` error. It tells the agent how to narrow a read, and that
+# any other call was carried out.
 # Env: PROWLARR_MCP_MAX_RESPONSE_BYTES
 max_response_bytes = 65536

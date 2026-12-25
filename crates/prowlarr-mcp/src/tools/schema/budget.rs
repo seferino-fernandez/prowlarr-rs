@@ -33,8 +33,8 @@ const NARROW: &str = "narrow: use page_size, a filter, or a get tool";
 
 /// What the agent should do next when the result of a write is too large:
 /// the write happened, so repeating it could apply it twice.
-const CARRIED_OUT: &str =
-    "the call was carried out, so do not repeat it; read the result with a get tool";
+const CARRIED_OUT: &str = "the call was carried out, so do not repeat it to see its result; read the current state \
+     with a get, list or history tool";
 
 /// The exact compact JSON size of `value`, measured by streaming it into a
 /// [`ByteCount`]; `None` when it does not serialize.
