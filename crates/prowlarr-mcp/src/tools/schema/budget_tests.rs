@@ -28,7 +28,7 @@ fn the_budget_check_allocates_no_second_full_serialization() {
     let bound = size / 100;
 
     let result = large();
-    let (guarded, allocated) = allocated_during(|| enforce_response_budget(result, size));
+    let (guarded, allocated) = allocated_during(|| enforce_response_budget(result, size, true));
     assert!(
         guarded.structured_content.is_some(),
         "a result of exactly the budget passes"
@@ -40,7 +40,7 @@ fn the_budget_check_allocates_no_second_full_serialization() {
 
     let oversized = large();
     let (replaced, replacing_allocated) =
-        allocated_during(|| enforce_response_budget(oversized, size.saturating_sub(1)));
+        allocated_during(|| enforce_response_budget(oversized, size.saturating_sub(1), true));
     let text = serde_json::to_string(&replaced.content).unwrap();
     assert!(text.contains("response_too_large"), "got: {text}");
     assert!(
@@ -78,7 +78,7 @@ fn the_budget_is_measured_by_a_byte_counting_writer_without_a_second_serializati
 #[test]
 fn passes_small_results_through() {
     let original = CallToolResult::success(vec![ContentBlock::text("{\"ok\":true}".to_string())]);
-    let guarded = enforce_response_budget(original, 1024);
+    let guarded = enforce_response_budget(original, 1024, true);
     let text = serde_json::to_string(&guarded.content).unwrap();
     assert!(text.contains("ok"));
 }
@@ -87,7 +87,7 @@ fn passes_small_results_through() {
 fn replaces_oversized_results() {
     let big = "x".repeat(2048);
     let original = CallToolResult::success(vec![ContentBlock::text(big)]);
-    let guarded = enforce_response_budget(original, 256);
+    let guarded = enforce_response_budget(original, 256, true);
     assert!(serde_json::to_vec(&guarded).unwrap().len() <= 256);
     let text = serde_json::to_string(&guarded.content).unwrap();
     assert!(text.contains("response_too_large"), "got: {text}");
@@ -105,7 +105,7 @@ fn guards_oversized_structured_results() {
     // on an oversized structured payload.
     let big = serde_json::json!({ "blob": "x".repeat(2048) });
     let original = tool_result(big);
-    let guarded = enforce_response_budget(original, 256);
+    let guarded = enforce_response_budget(original, 256, true);
     assert!(serde_json::to_vec(&guarded).unwrap().len() <= 256);
     let text = serde_json::to_string(&guarded.content).unwrap();
     assert!(text.contains("response_too_large"), "got: {text}");
@@ -121,7 +121,7 @@ fn guards_oversized_structured_results() {
 fn budget_counts_content_and_structured_content_together() {
     let payload = serde_json::json!({ "blob": "x".repeat(200) });
     let original = tool_result(payload);
-    let guarded = enforce_response_budget(original, 300);
+    let guarded = enforce_response_budget(original, 300, true);
     let text = serde_json::to_string(&guarded.content).unwrap();
     assert!(
         text.contains("response_too_large"),
@@ -142,12 +142,12 @@ fn budget_uses_the_exact_serialized_call_tool_result_boundary() {
     // rmcp 3 constructors add `,"resultType":"complete"` (24 bytes) to the
     // whole result; the separately serialized selected fields are unchanged.
     assert_eq!((selected_fields_size, exact_size), (453, 526));
-    let exact_boundary = enforce_response_budget(original.clone(), exact_size);
+    let exact_boundary = enforce_response_budget(original.clone(), exact_size, true);
     assert_eq!(
         serde_json::to_vec(&exact_boundary).unwrap().len(),
         exact_size
     );
-    let guarded = enforce_response_budget(original, selected_fields_size);
+    let guarded = enforce_response_budget(original, selected_fields_size, true);
     let text = serde_json::to_string(&guarded.content).unwrap();
     assert!(
         text.contains("response_too_large"),
@@ -158,7 +158,7 @@ fn budget_uses_the_exact_serialized_call_tool_result_boundary() {
 #[test]
 fn a_cap_too_small_for_the_diagnostic_gives_a_fixed_tool_error() {
     let original = CallToolResult::success(vec![ContentBlock::text("x".repeat(2048))]);
-    let guarded = enforce_response_budget(original, 16);
+    let guarded = enforce_response_budget(original, 16, true);
 
     assert_eq!(guarded.is_error, Some(true));
     assert_eq!(
@@ -171,7 +171,7 @@ fn a_cap_too_small_for_the_diagnostic_gives_a_fixed_tool_error() {
 fn an_oversize_error_stays_an_error() {
     let mut original = CallToolResult::success(vec![ContentBlock::text("x".repeat(2048))]);
     original.is_error = Some(true);
-    let guarded = enforce_response_budget(original, 256);
+    let guarded = enforce_response_budget(original, 256, true);
     assert_eq!(
         guarded.is_error,
         Some(true),
@@ -179,4 +179,24 @@ fn an_oversize_error_stays_an_error() {
     );
     let text = serde_json::to_string(&guarded.content).unwrap();
     assert!(text.contains("response_too_large"), "got: {text}");
+}
+
+#[test]
+fn an_oversize_write_says_that_it_was_carried_out() {
+    let big = || CallToolResult::success(vec![ContentBlock::text("x".repeat(2048))]);
+    // The second budget cannot hold even the diagnostic.
+    for max_bytes in [512, 16] {
+        let guarded = enforce_response_budget(big(), max_bytes, false);
+
+        assert_eq!(guarded.is_error, Some(true));
+        let text = serde_json::to_string(&guarded.content).unwrap();
+        assert!(text.contains("response_too_large"), "got: {text}");
+        assert!(text.contains("do not repeat it"), "got: {text}");
+    }
+
+    let mut failed = big();
+    failed.is_error = Some(true);
+    let guarded = enforce_response_budget(failed, 512, false);
+    let text = serde_json::to_string(&guarded.content).unwrap();
+    assert!(!text.contains("carried out"), "a failed write: {text}");
 }

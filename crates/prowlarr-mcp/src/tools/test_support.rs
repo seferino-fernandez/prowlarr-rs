@@ -33,8 +33,9 @@ const LEGACY_PROTOCOL: &str = "2025-11-25";
 /// The first protocol version with stateless requests and confirmation.
 const MODERN_PROTOCOL: &str = "2026-07-28";
 
-/// The production default response budget, 1 MiB.
-const DEFAULT_RESPONSE_BYTES: usize = 1024 * 1024;
+/// The response budget of [`tools_for`]: 1 MiB, more than any test result
+/// needs. The production default is 64 KiB.
+const TEST_RESPONSE_BYTES: usize = 1024 * 1024;
 
 /// The number of catalogue operations the MCP server exposes as tools.
 pub(crate) fn catalogue_tool_count() -> usize {
@@ -58,10 +59,10 @@ pub(crate) fn client_over(upstream: &InMemory) -> ProwlarrClient {
         .expect("test client builds")
 }
 
-/// Tools answered by `upstream` with the 1 MiB budget and confirmation on:
-/// the production defaults.
+/// Tools answered by `upstream` with a 1 MiB budget and otherwise the
+/// production defaults.
 pub(crate) fn tools_for(upstream: &InMemory) -> AppTools {
-    tools_with_budget(upstream, DEFAULT_RESPONSE_BYTES)
+    tools_with_budget(upstream, TEST_RESPONSE_BYTES)
 }
 
 /// [`tools_for`] with a response budget of `max_response_bytes`.
