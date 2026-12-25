@@ -8,17 +8,17 @@ use aho_corasick::automaton::{Automaton, StateID};
 use aho_corasick::nfa::noncontiguous::NFA;
 
 use super::free_text::{apply_masks, collect_free_text_masks};
-use super::json::is_secret_privacy_name;
+use super::json::is_secret_field;
 use super::{MASKED_VALUE, is_sensitive_key};
 use crate::{ExposeSecret, SecretString};
 
 /// Collects the secrets a submitted body carries, from the serialized value
 /// that is sent.
 ///
-/// Only strings under sensitive-named keys and provider-field `value`s marked
-/// with `privacy` `password`, `apiKey`, or an unrecognized level count as
-/// secrets. Normal provider values are deliberately excluded so actionable
-/// result text remains intact.
+/// Only strings under sensitive-named keys and the `value` of a provider
+/// field that [holds a credential](is_secret_field) count as secrets. Other
+/// provider values are deliberately excluded so actionable result text
+/// remains intact.
 pub(crate) fn source_secrets(source: &serde_json::Value) -> Vec<SecretString> {
     let mut values = Vec::new();
     collect_source_secret_values(source, &mut values);
@@ -33,11 +33,9 @@ fn collect_source_secret_values(value: &serde_json::Value, secrets: &mut Vec<Str
             }
         }
         serde_json::Value::Object(object) => {
-            let secret_provider_field = object
-                .get("privacy")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(is_secret_privacy_name);
-            if secret_provider_field && let Some(field_value) = object.get("value") {
+            if is_secret_field(object)
+                && let Some(field_value) = object.get("value")
+            {
                 collect_secret_strings(field_value, secrets);
             }
             for (key, member) in object {

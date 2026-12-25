@@ -383,20 +383,38 @@ const fn is_key_character(character: char) -> bool {
 
 /// Finds the keys in a token: each run of key characters, which starts the
 /// token or follows a character that cannot be part of a key, so a key is
-/// never matched from the middle of a word.
+/// never matched from the middle of a word. A percent escape stands for such
+/// a character, so `%3Fapikey` holds the key `apikey`.
 fn free_text_keys(token: &str) -> impl Iterator<Item = Range<usize>> {
-    let mut characters = token.char_indices();
+    let mut position = 0_usize;
     std::iter::from_fn(move || {
-        let start = characters
-            .by_ref()
-            .find(|&(_, character)| is_key_character(character))?
-            .0;
-        let end = characters
-            .by_ref()
-            .find(|&(_, character)| !is_key_character(character))
-            .map_or(token.len(), |(index, _)| index);
-        Some(start..end)
+        loop {
+            let rest = token.get(position..)?;
+            let character = rest.chars().next()?;
+            if is_key_character(character) {
+                break;
+            }
+            let skipped = if is_percent_escape(rest) {
+                3
+            } else {
+                character.len_utf8()
+            };
+            position = position.saturating_add(skipped);
+        }
+        let start = position;
+        let rest = token.get(start..)?;
+        let length = rest
+            .find(|character| !is_key_character(character))
+            .unwrap_or(rest.len());
+        position = start.saturating_add(length);
+        Some(start..position)
     })
+}
+
+/// Whether `text` starts with a percent escape, such as `%3F`.
+fn is_percent_escape(text: &str) -> bool {
+    matches!(text.as_bytes(), [b'%', high, low, ..]
+        if high.is_ascii_hexdigit() && low.is_ascii_hexdigit())
 }
 
 /// Finds where the key that ends `text` starts, or `text.len()` when no key
