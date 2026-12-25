@@ -3,7 +3,7 @@
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::contains;
 
-use crate::common::command;
+use crate::common::{command, spawnable};
 
 #[test]
 fn help_lists_verbosity_flags() {
@@ -30,6 +30,44 @@ fn completions_generates_nushell_script() {
         .assert()
         .success()
         .stdout(contains("export extern prowlarr-mcp"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn completions_to_a_full_device_are_an_error() {
+    let output = spawnable()
+        .args(["completions", "bash"])
+        .stdout(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open("/dev/full")
+                .unwrap(),
+        )
+        .output()
+        .unwrap();
+
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.starts_with("Error: writing the completion script"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn completions_to_a_closed_pipe_are_no_error() {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+
+    let output = spawnable()
+        .args(["completions", "bash"])
+        .stdout(writer)
+        .output()
+        .unwrap();
+
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(stderr, "");
 }
 
 #[test]
